@@ -1,12 +1,185 @@
-// Settings -> Currencies: a stub until it is ported (the global is the section's own; the page batch replaces both).
-import { SectionStub } from "../../page.slint";
+// Settings -> Currencies (CurrenciesSection.tsx): the main currency, the currencies in use with their latest rate, the ECB
+// download, automatic updates and the rates typed in. `RateDialog` is the "Add a rate" form: the window puts it at its root
+// (app.slint), where a dialog can cover everything.
+import { Theme, Icons, Label, Badge, Button, Select, Switch, Field, Input, DateInput, FormDialog } from "@kb-ui";
 import { Tx } from "../../tx.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
 
-export global CurrenciesState {
-    in property <string> body;
+export struct CurrencyItem {
+    code: string,
+    hint: string,
+    converted: bool,
 }
 
-export component CurrenciesSection inherits SectionStub {
+export struct RateItem {
+    label: string,
+    hint: string,
+    // What the Remove button says to a screen reader: which rate it removes.
+    remove-description: string,
+}
+
+export global CurrenciesState {
+    // Every currency the app knows, by code.
+    in property <[string]> codes;
+    in-out property <int> main-index: -1;
+    in property <[CurrencyItem]> items;
+    in property <string> ecb-hint;
+    in property <bool> downloading: false;
+    in-out property <bool> auto-update: false;
+    in property <[RateItem]> rates;
+    callback main-chosen(int);
+    callback download();
+    callback auto-toggled(bool);
+    callback add-rate();
+    callback remove-rate(int);
+
+    // The "Add a rate" form.
+    in-out property <bool> dialog-open: false;
+    in-out property <int> rate-currency-index: -1;
+    in-out property <string> rate-date;
+    in-out property <string> rate-per-eur;
+    in property <string> rate-label;
+    in property <string> rate-example;
+    in property <string> rate-error;
+    in property <bool> rate-can-save: false;
+    in property <bool> rate-busy: false;
+    callback rate-edited();
+    callback rate-save();
+    callback rate-cancel();
+}
+
+export component CurrenciesSection inherits SettingsCard {
     title: Tx.tr("fx.title");
-    body: CurrenciesState.body;
+    description: Tx.tr("fx.hint");
+
+    SettingsRow {
+        label: Tx.tr("fx.main");
+        hint: Tx.tr("fx.mainHint");
+        Select {
+            width: 256px;
+            model: CurrenciesState.codes;
+            label: Tx.tr("fx.main");
+            current-index <=> CurrenciesState.main-index;
+            selected(i) => {
+                CurrenciesState.main-chosen(i);
+            }
+        }
+    }
+    for item in CurrenciesState.items: SettingsRow {
+        label: item.code;
+        hint: item.hint;
+        Badge {
+            text: item.converted ? Tx.tr("fx.converted") : Tx.tr("fx.notConverted");
+            tone: item.converted ? "accent" : "warning";
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("fx.ecb");
+        hint: CurrenciesState.ecb-hint;
+        Button {
+            small: true;
+            has-icon: true;
+            icon: Icons.download;
+            text: CurrenciesState.downloading ? Tx.tr("fx.downloading") : Tx.tr("fx.download");
+            enabled: !CurrenciesState.downloading;
+            clicked => {
+                CurrenciesState.download();
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("fx.auto");
+        hint: Tx.tr("fx.autoHint");
+        Switch {
+            label: Tx.tr("fx.auto");
+            checked <=> CurrenciesState.auto-update;
+            toggled(on) => {
+                CurrenciesState.auto-toggled(on);
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("fx.manual");
+        hint: Tx.tr("fx.manualHint");
+        last: CurrenciesState.rates.length == 0;
+        Button {
+            small: true;
+            has-icon: true;
+            icon: Icons.plus;
+            text: Tx.tr("fx.addRate");
+            clicked => {
+                CurrenciesState.add-rate();
+            }
+        }
+    }
+    for rate[i] in CurrenciesState.rates: SettingsRow {
+        label: rate.label;
+        hint: rate.hint;
+        last: i == CurrenciesState.rates.length - 1;
+        Button {
+            small: true;
+            variant: "ghost";
+            text: Tx.tr("fx.remove");
+            description: rate.remove-description;
+            clicked => {
+                CurrenciesState.remove-rate(i);
+            }
+        }
+    }
+}
+
+export component RateDialog inherits FormDialog {
+    open: true;
+    title: Tx.tr("fx.addRate");
+    primary-text: Tx.tr("settings.save");
+    secondary-text: Tx.tr("settings.cancel");
+    primary-enabled: CurrenciesState.rate-can-save;
+    busy: CurrenciesState.rate-busy;
+    error: CurrenciesState.rate-error;
+    dirty: CurrenciesState.rate-per-eur != "";
+    close-requested => {
+        CurrenciesState.rate-cancel();
+    }
+    submitted => {
+        CurrenciesState.rate-save();
+    }
+    opened => {
+        currency.focus();
+    }
+
+    Field {
+        label: Tx.tr("fx.currency");
+        currency := Select {
+            model: CurrenciesState.codes;
+            label: Tx.tr("fx.currency");
+            current-index <=> CurrenciesState.rate-currency-index;
+            selected(i) => {
+                CurrenciesState.rate-edited();
+            }
+        }
+    }
+    Field {
+        label: Tx.tr("fx.date");
+        hint: Tx.tr("fx.dateHint");
+        DateInput {
+            value <=> CurrenciesState.rate-date;
+            label: Tx.tr("fx.date");
+            example: CurrenciesState.rate-example;
+            changed-date(iso, ok) => {
+                CurrenciesState.rate-edited();
+            }
+        }
+    }
+    Field {
+        label: CurrenciesState.rate-label;
+        Input {
+            text <=> CurrenciesState.rate-per-eur;
+            label: CurrenciesState.rate-label;
+            placeholder: "1.0800";
+            numeric: true;
+            edited(t) => {
+                CurrenciesState.rate-edited();
+            }
+        }
+    }
 }

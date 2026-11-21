@@ -15,7 +15,7 @@ import { GoalsPage, GoalsState } from "pages/goals.slint";
 import { YearPage, YearState } from "pages/year.slint";
 import { NetworthPage, NetworthState } from "pages/networth.slint";
 import { ImportPage, ImportState } from "pages/import.slint";
-import { AccountsState } from "pages/settings/accounts.slint";
+import { AccountsState, SettingsDialogs } from "pages/settings/accounts.slint";
 import { AppearanceState } from "pages/settings/appearance.slint";
 import { FormatsState } from "pages/settings/formats.slint";
 import { CurrenciesState } from "pages/settings/currencies.slint";
@@ -271,6 +271,10 @@ export component App inherits Window {
         }
     }
     if root.screen == "welcome": WelcomeScreen {
+        width: parent.width;
+        height: parent.height;
+    }
+    if root.screen == "shell": SettingsDialogs {
         width: parent.width;
         height: parent.height;
     }

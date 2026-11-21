@@ -23,6 +23,21 @@
     "description": "Description",
     "amount": "Amount (negative for spending)",
     "badAmount": "Enter an amount like -12.50.",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "tx": {
+      "minus": "minus",
+      "loading": "Loading",
+      "type": "Type",
+      "allTypes": "All types",
+      "from": "From date",
+      "to": "To date",
+      "clearFilters": "Clear filters",
+      "actionEdit": "Edit",
+      "actionRule": "Create rule…",
+      "tooMany": "Select at most {{count}} transactions for one action.",
+      "ruleTitle": "Create a rule",
+      "rulePattern": "Text to look for in the counterparty",
+      "rulePreview": "{{matches}} transactions match, {{uncategorised}} without a category, {{other}} in another category."
+    }
   }
 }

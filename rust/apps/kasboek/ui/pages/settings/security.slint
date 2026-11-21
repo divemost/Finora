@@ -1,7 +1,7 @@
 // Settings -> Security (minimal): password, passwordless, a new recovery key, two-factor. Reads the globals below and those of
 // state.slint (Recovery, Totp, shared with Setup); messages and errors come as toasts. The Settings page scrolls and
 // holds the header and the tabs.
-import { Theme, Label, Button, Field, PasswordInput, CodeInput } from "@kb-ui";
+import { Theme, Label, Button, Field, PasswordInput, CodeInput, Select, Badge } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 import { StrengthMeter } from "../../parts.slint";
 import { RecoveryPanel, TotpPanel } from "../../panels.slint";
@@ -17,6 +17,15 @@ export global Sec {
     in property <bool> need-current;
     in property <bool> busy;
     in property <string> key-storage;
+    in property <string> key-storage-hint;
+    in property <bool> key-storage-weak: false;
+    in property <string> sign-in;
+    in property <string> sign-in-hint;
+    // The computer that was told to remember the two-factor code, and until when ("" = none).
+    in property <string> remembered-hint;
+    in property <bool> remembered: false;
+    in property <[string]> auto-lock-options;
+    in-out property <int> auto-lock-index: -1;
     in property <string> device-title;
     in property <string> device-note;
     in property <bool> device-enabled;
@@ -34,6 +43,8 @@ export global Sec {
     callback new-recovery-key(string);
     callback totp-begin();
     callback totp-disable(string);
+    callback forget-computer();
+    callback auto-lock-chosen(int);
     callback back();
 }
 
@@ -55,13 +66,52 @@ export component SecuritySection inherits VerticalLayout {
         accessible-role: AccessibleRole.text;
     }
     if Sec.view == "main": Section {
+        title: Tx.tr("settings.signIn");
+        hint: Sec.sign-in-hint;
+        HorizontalLayout {
+            alignment: start;
+            Badge {
+                text: Sec.sign-in;
+                tone: "accent";
+            }
+        }
+    }
+    if Sec.view == "main": Section {
         title: Tx.tr("settings.keyStorage");
-        Label {
-            text: Sec.key-storage;
-            font-size: Theme.fs-ui;
-            lh: Theme.lh-ui;
-            wrap: word-wrap;
-            accessible-role: AccessibleRole.text;
+        hint: Sec.key-storage-hint;
+        HorizontalLayout {
+            alignment: start;
+            Badge {
+                text: Sec.key-storage;
+                tone: Sec.key-storage-weak ? "warning" : "accent";
+            }
+        }
+    }
+    if Sec.view == "main": Section {
+        title: Tx.tr("settings.encryption");
+        hint: Tx.tr("settings.encryptionHint");
+        HorizontalLayout {
+            alignment: start;
+            Badge {
+                text: Tx.tr("settings.encryptionValue");
+                tone: "accent";
+            }
+        }
+    }
+    if Sec.view == "main": Section {
+        title: Tx.tr("settings.autoLock");
+        hint: Tx.tr("settings.autoLockHint");
+        HorizontalLayout {
+            alignment: start;
+            Select {
+                width: 176px;
+                model: Sec.auto-lock-options;
+                label: Tx.tr("settings.autoLock");
+                current-index <=> Sec.auto-lock-index;
+                selected(i) => {
+                    Sec.auto-lock-chosen(i);
+                }
+            }
         }
     }
     if Sec.view == "main" && Sec.need-current: Section {
@@ -161,7 +211,18 @@ export component SecuritySection inherits VerticalLayout {
     }
     if Sec.view == "main": Section {
         title: Tx.tr("settings.twoFactor");
-        hint: Tx.tr("settings.twoFactorHint");
+        hint: Sec.remembered ? Sec.remembered-hint : Tx.tr("settings.twoFactorHint");
+        if Sec.remembered: HorizontalLayout {
+            alignment: start;
+            Button {
+                variant: "ghost";
+                text: Tx.tr("settings.forgetComputer");
+                enabled: !Sec.busy;
+                clicked => {
+                    Sec.forget-computer();
+                }
+            }
+        }
         if !Sec.two-factor: HorizontalLayout {
             alignment: start;
             Button {

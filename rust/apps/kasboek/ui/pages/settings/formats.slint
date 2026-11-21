@@ -1,12 +1,37 @@
-// Settings -> Formats: a stub until it is ported (the global is the section's own; the page batch replaces both).
-import { SectionStub } from "../../page.slint";
+// Settings -> Formats (FormatsSection.tsx): one Select per part of the number, money and date formats, each option shown with
+// an example in that format. Rust builds the rows (the options depend on the other choices) and rebuilds them after a choice.
+import { Select } from "@kb-ui";
 import { Tx } from "../../tx.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
 
-export global FormatsState {
-    in property <string> body;
+export struct FormatRow {
+    label: string,
+    options: [string],
+    current: int,
 }
 
-export component FormatsSection inherits SectionStub {
+export global FormatsState {
+    // `settings.formatsHint` with the example amount and date.
+    in property <string> description;
+    in property <[FormatRow]> rows;
+    callback chosen(int, int);
+}
+
+export component FormatsSection inherits SettingsCard {
     title: Tx.tr("settings.formats");
-    body: FormatsState.body;
+    description: FormatsState.description;
+
+    for row[i] in FormatsState.rows: SettingsRow {
+        label: row.label;
+        last: i == FormatsState.rows.length - 1;
+        Select {
+            width: 256px;
+            model: row.options;
+            label: row.label;
+            current-index: row.current;
+            selected(index) => {
+                FormatsState.chosen(i, index);
+            }
+        }
+    }
 }

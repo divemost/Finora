@@ -11,6 +11,21 @@
     "notPortedBody": "{{page}} est en cours de transfert vers la nouvelle application native. Vos données ne sont pas touchées : ouvrez Kasboek 0.22 pour utiliser cette page.",
     "opNotPorted": "{{op}} n’est pas encore disponible dans cette version.",
     "holdToShowNumbers": "Maintenir pour afficher les numéros de compte",
-    "assistantNote": "L’assistant n’est pas encore disponible dans cette version."
+    "assistantNote": "L’assistant n’est pas encore disponible dans cette version.",
+    "tx": {
+      "minus": "moins",
+      "loading": "Chargement",
+      "type": "Type",
+      "allTypes": "Tous les types",
+      "from": "À partir du",
+      "to": "Jusqu’au",
+      "clearFilters": "Effacer les filtres",
+      "actionEdit": "Modifier",
+      "actionRule": "Créer une règle…",
+      "tooMany": "Sélectionnez au plus {{count}} transactions pour une action.",
+      "ruleTitle": "Créer une règle",
+      "rulePattern": "Texte à chercher chez le bénéficiaire",
+      "rulePreview": "{{matches}} transactions correspondent, {{uncategorised}} sans catégorie, {{other}} dans une autre catégorie."
+    }
   }
 }

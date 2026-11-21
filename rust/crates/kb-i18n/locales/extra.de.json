@@ -11,6 +11,21 @@
     "notPortedBody": "{{page}} wird noch in die neue native App übertragen. Deine Daten bleiben unberührt: Öffne Kasboek 0.22, um diese Seite zu nutzen.",
     "opNotPorted": "{{op}} ist in dieser Version noch nicht verfügbar.",
     "holdToShowNumbers": "Gedrückt halten, um die Kontonummern anzuzeigen",
-    "assistantNote": "Der Assistent ist in dieser Version noch nicht verfügbar."
+    "assistantNote": "Der Assistent ist in dieser Version noch nicht verfügbar.",
+    "tx": {
+      "minus": "minus",
+      "loading": "Wird geladen",
+      "type": "Art",
+      "allTypes": "Alle Arten",
+      "from": "Ab Datum",
+      "to": "Bis Datum",
+      "clearFilters": "Filter löschen",
+      "actionEdit": "Bearbeiten",
+      "actionRule": "Regel erstellen…",
+      "tooMany": "Wählen Sie höchstens {{count}} Buchungen für eine Aktion aus.",
+      "ruleTitle": "Regel erstellen",
+      "rulePattern": "Text, nach dem beim Zahlungspartner gesucht wird",
+      "rulePreview": "{{matches}} Buchungen passen, {{uncategorised}} ohne Kategorie, {{other}} in einer anderen Kategorie."
+    }
   }
 }

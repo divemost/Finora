@@ -11,6 +11,21 @@
     "notPortedBody": "{{page}} wordt nog naar de nieuwe native app verplaatst. Je gegevens blijven ongemoeid: open Kasboek 0.22 om deze pagina te gebruiken.",
     "opNotPorted": "{{op}} is nog niet beschikbaar in deze versie.",
     "holdToShowNumbers": "Houd ingedrukt om de rekeningnummers te tonen",
-    "assistantNote": "De assistent is nog niet beschikbaar in deze versie."
+    "assistantNote": "De assistent is nog niet beschikbaar in deze versie.",
+    "tx": {
+      "minus": "min",
+      "loading": "Laden",
+      "type": "Soort",
+      "allTypes": "Alle soorten",
+      "from": "Vanaf datum",
+      "to": "Tot datum",
+      "clearFilters": "Filters wissen",
+      "actionEdit": "Bewerken",
+      "actionRule": "Regel maken…",
+      "tooMany": "Selecteer hoogstens {{count}} transacties voor één actie.",
+      "ruleTitle": "Regel maken",
+      "rulePattern": "Tekst om te zoeken bij de tegenpartij",
+      "rulePreview": "{{matches}} transacties passen, {{uncategorised}} zonder categorie, {{other}} in een andere categorie."
+    }
   }
 }

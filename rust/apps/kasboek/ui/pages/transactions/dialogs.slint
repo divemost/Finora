@@ -1,0 +1,465 @@
+// The dialogs of the Transactions page: the transaction (with its split, transfer and exchange cost), the name prompt, the delete
+// question, the rule from a row and the transfers found. Each is instantiated only while it is open.
+import { Theme, Icons, Label, Button, IconButton, Input, AmountInput, Select, Field, DateInput, FormDialog, ConfirmDialog, Checkbox, Scrollbar } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { TransactionsState as S } from "state.slint";
+
+component SplitEditor inherits Rectangle {
+    height: col.preferred-height + 2px;
+    border-radius: Theme.r-lg;
+    border-width: 1px;
+    border-color: Theme.border;
+    col := VerticalLayout {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        padding: 12px;
+        spacing: 8px;
+        Label {
+            text: Tx.tr("splits.title");
+            font-size: Theme.fs-ui;
+            font-weight: 500;
+            lh: Theme.lh-ui;
+            accessible-role: text;
+        }
+        for part[i] in S.split-parts: HorizontalLayout {
+            spacing: 8px;
+            Select {
+                horizontal-stretch: 1;
+                label: Tx.tr("transactions.category");
+                model: S.edit-categories;
+                current-index: part.category;
+                selected(c) => {
+                    S.split-category(i, c);
+                }
+            }
+            AmountInput {
+                width: 112px;
+                label: Tx.tr("transactions.amount");
+                text: part.amount;
+                edited(t) => {
+                    S.split-amount(i, t);
+                }
+                committed(t) => {
+                    S.split-amount(i, t);
+                }
+            }
+            IconButton {
+                icon: Icons.trash-2;
+                label: Tx.tr("transactions.delete");
+                danger: true;
+                size: 32px;
+                icon-size: 14px;
+                clicked => {
+                    S.split-remove(i);
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                variant: "ghost";
+                small: true;
+                text: Tx.tr("splits.add");
+                clicked => {
+                    S.split-add();
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            Label {
+                text: S.split-status;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: S.split-balanced ? Theme.muted : Theme.warning;
+                accessible-role: text;
+                accessible-live-region: polite;
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            if S.split-exists: Button {
+                variant: "ghost";
+                small: true;
+                text: Tx.tr("splits.remove");
+                clicked => {
+                    S.split-clear();
+                }
+            }
+            Button {
+                variant: "primary";
+                small: true;
+                enabled: S.split-valid;
+                text: Tx.tr("splits.save");
+                clicked => {
+                    S.split-save();
+                }
+            }
+        }
+    }
+}
+
+export component EditDialog inherits FormDialog {
+    property <int> account: S.edit-account;
+    property <string> date: S.edit-date;
+    property <string> amount: S.edit-amount;
+    property <string> counterparty: S.edit-counterparty;
+    property <string> description: S.edit-description;
+    property <int> category: S.edit-category;
+    property <string> notes: S.edit-notes;
+    property <string> cost-value: S.cost-start;
+    open: true;
+    title: S.edit-title;
+    dialog-width: min(560px, self.width - 48px);
+    primary-text: Tx.tr("settings.save");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: S.edit-busy;
+    primary-enabled: S.amount-ok(root.amount) && root.description != "" && root.date != "";
+    dirty: root.date != S.edit-date || root.amount != S.edit-amount || root.counterparty != S.edit-counterparty || root.description != S.edit-description || root.category != S.edit-category || root.notes != S.edit-notes;
+    opened => {
+        first.focus();
+    }
+    submitted => {
+        S.edit-save(root.account, root.date, root.amount, root.counterparty, root.description, root.category, root.notes);
+    }
+    close-requested => {
+        S.edit-close();
+    }
+
+    if S.edit-new: Field {
+        label: Tx.tr("transactions.account");
+        Select {
+            label: Tx.tr("transactions.account");
+            model: S.edit-accounts;
+            current-index <=> root.account;
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Field {
+            label: Tx.tr("transactions.date");
+            DateInput {
+                value <=> root.date;
+                label: Tx.tr("transactions.date");
+                example: S.example-date;
+            }
+        }
+        Field {
+            label: Tx.tr("transactions.amount");
+            hint: Tx.tr("transactions.amountHint");
+            first := AmountInput {
+                label: Tx.tr("transactions.amount");
+                text <=> root.amount;
+                placeholder: "-12,50";
+            }
+        }
+    }
+    Field {
+        label: Tx.tr("transactions.counterparty");
+        Input {
+            label: Tx.tr("transactions.counterparty");
+            text <=> root.counterparty;
+        }
+    }
+    Field {
+        label: Tx.tr("transactions.description");
+        Input {
+            label: Tx.tr("transactions.description");
+            text <=> root.description;
+        }
+    }
+    Field {
+        label: Tx.tr("transactions.category");
+        hint: S.refund-hint(root.amount, root.category);
+        Select {
+            label: Tx.tr("transactions.category");
+            model: S.edit-categories;
+            current-index <=> root.category;
+        }
+    }
+    Field {
+        label: Tx.tr("transactions.notes");
+        Input {
+            label: Tx.tr("transactions.notes");
+            text <=> root.notes;
+        }
+    }
+    if S.edit-info != "": Label {
+        text: S.edit-info;
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+    if !S.edit-new && !S.split-open: Button {
+        variant: "ghost";
+        small: true;
+        text: Tx.tr("splits.start");
+        clicked => {
+            S.split-start();
+        }
+    }
+    if !S.edit-new && S.split-open: SplitEditor { }
+    if S.transfer-text != "": HorizontalLayout {
+        spacing: 8px;
+        Label {
+            text: "⇄ " + S.transfer-text;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            accessible-role: text;
+        }
+        Button {
+            variant: "ghost";
+            small: true;
+            text: Tx.tr("transfers.unpair");
+            clicked => {
+                S.unpair();
+            }
+        }
+    }
+    if S.cost-visible: HorizontalLayout {
+        spacing: 8px;
+        Label {
+            text: S.cost-text;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            accessible-role: text;
+        }
+        if !S.cost-editing: Button {
+            variant: "ghost";
+            small: true;
+            text: Tx.tr("transfers.changeCost");
+            clicked => {
+                S.cost-edit();
+            }
+        }
+        if S.cost-editing: AmountInput {
+            width: 112px;
+            label: Tx.tr("transfers.changeCost");
+            text <=> root.cost-value;
+            placeholder: S.cost-unit;
+        }
+        if S.cost-editing: Button {
+            variant: "primary";
+            small: true;
+            enabled: S.cost-ok(root.cost-value);
+            text: Tx.tr("settings.save");
+            clicked => {
+                S.cost-save(root.cost-value);
+            }
+        }
+        if S.cost-editing: Button {
+            variant: "ghost";
+            small: true;
+            text: Tx.tr("settings.cancel");
+            clicked => {
+                S.cost-editing = false;
+            }
+        }
+    }
+    if !S.edit-new: HorizontalLayout {
+        alignment: start;
+        Button {
+            variant: "danger";
+            small: true;
+            has-icon: true;
+            icon: Icons.trash-2;
+            text: Tx.tr("transactions.delete");
+            clicked => {
+                S.edit-delete();
+            }
+        }
+    }
+}
+
+export component PromptDialog inherits FormDialog {
+    property <string> value;
+    open: true;
+    title: S.prompt-title;
+    primary-text: S.prompt-submit-text;
+    secondary-text: Tx.tr("settings.cancel");
+    primary-enabled: root.value != "";
+    opened => {
+        field.focus();
+    }
+    submitted => {
+        S.prompt-submit(root.value);
+    }
+    close-requested => {
+        S.prompt-close();
+    }
+    Field {
+        label: S.prompt-label;
+        field := Input {
+            label: S.prompt-label;
+            text <=> root.value;
+        }
+    }
+}
+
+export component DeleteDialog inherits ConfirmDialog {
+    open: true;
+    title: Tx.tr("transactions.delete");
+    message: S.delete-message;
+    confirm-text: Tx.tr("transactions.delete");
+    cancel-text: Tx.tr("settings.cancel");
+    destructive: true;
+    confirmed => {
+        S.delete-confirmed();
+    }
+    close-requested => {
+        S.delete-cancelled();
+    }
+}
+
+export component RuleDialog inherits FormDialog {
+    property <string> pattern: S.rule-pattern;
+    property <int> category: S.rule-category;
+    open: true;
+    title: Tx.tr("native.tx.ruleTitle");
+    primary-text: Tx.tr("transactions.ruleCreate");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: S.rule-busy;
+    primary-enabled: root.pattern.character-count >= 2;
+    opened => {
+        field.focus();
+    }
+    submitted => {
+        S.rule-create(root.pattern, root.category);
+    }
+    close-requested => {
+        S.rule-close();
+    }
+    Field {
+        label: Tx.tr("native.tx.rulePattern");
+        field := Input {
+            label: Tx.tr("native.tx.rulePattern");
+            text <=> root.pattern;
+            edited(t) => {
+                S.rule-changed(t, root.category);
+            }
+        }
+    }
+    Field {
+        label: Tx.tr("transactions.category");
+        Select {
+            label: Tx.tr("transactions.category");
+            model: S.rule-categories;
+            current-index <=> root.category;
+            selected(i) => {
+                S.rule-changed(root.pattern, i);
+            }
+        }
+    }
+    Label {
+        text: S.rule-preview;
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-live-region: polite;
+    }
+}
+
+export component TransfersDialog inherits FormDialog {
+    open: true;
+    title: Tx.tr("transfers.title");
+    primary-text: S.transfers-pair-text;
+    secondary-text: Tx.tr("settings.cancel");
+    primary-enabled: S.transfers-pair-enabled;
+    dialog-width: min(560px, self.width - 48px);
+    submitted => {
+        S.transfers-pair();
+    }
+    close-requested => {
+        S.transfers-close();
+    }
+    Label {
+        text: Tx.tr("transfers.hint");
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+    if S.transfers-state == "loading": Label {
+        text: "…";
+        color: Theme.muted;
+        accessible-role: text;
+    }
+    if S.transfers-state == "none": Label {
+        text: Tx.tr("transfers.none");
+        font-size: Theme.fs-ui;
+        color: Theme.muted;
+        accessible-role: text;
+    }
+    if S.transfers-state == "list": Rectangle {
+        height: min(S.transfers.length * 52px, 320px);
+        fl := Flickable {
+            width: parent.width - 10px;
+            height: parent.height;
+            content-height: S.transfers.length * 52px;
+            for t[i] in S.transfers: Rectangle {
+                y: i * 52px;
+                height: 52px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Checkbox {
+                        checked: t.checked;
+                        label: t.label;
+                        toggled(on) => {
+                            S.transfer-toggled(i, on);
+                        }
+                    }
+                    Label {
+                        width: 88px;
+                        text: t.date;
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Label {
+                            text: t.route;
+                            overflow: elide;
+                        }
+                        Label {
+                            text: t.kind;
+                            font-size: Theme.fs-xs;
+                            color: Theme.muted;
+                            overflow: elide;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Label {
+                            text: t.amount;
+                            font-weight: 500;
+                            horizontal-alignment: right;
+                        }
+                        if t.converted != "": Label {
+                            text: t.converted;
+                            font-size: Theme.fs-xs;
+                            color: Theme.muted;
+                            horizontal-alignment: right;
+                        }
+                    }
+                }
+            }
+        }
+        Scrollbar {
+            x: parent.width - self.width;
+            height: parent.height;
+            content-height: fl.content-height;
+            visible-height: fl.height;
+            content-y <=> fl.content-y;
+        }
+    }
+}

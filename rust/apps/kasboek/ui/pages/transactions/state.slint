@@ -1,0 +1,172 @@
+// The state of the Transactions page: what Rust puts on screen and what the controls ask for. Texts that are plain words come from
+// `Tx.tr` in the components; texts with a number or a name in them are made in Rust and arrive here.
+import { TableRowData, TableColumn, MenuItemData } from "@kb-ui";
+
+// One part of a split (the category is an index of `edit-categories`).
+export struct TxPart {
+    category: int,
+    amount: string,
+}
+
+// One transfer the page found between the person's own accounts.
+export struct TxTransfer {
+    checked: bool,
+    date: string,
+    route: string,
+    kind: string,
+    amount: string,
+    converted: string,
+    label: string,
+}
+
+export global TransactionsState {
+    // ---- the list ----
+    in property <[TableRowData]> rows;
+    in property <[TableColumn]> columns;
+    in property <int> selected-count;
+    in property <int> selection-rev;
+    in property <[MenuItemData]> row-actions;
+    // The first answer is in; before it the table says so.
+    in property <bool> loaded: false;
+    // No transaction at all and no filter: the empty state with the link to Import.
+    in property <bool> empty-book: false;
+    // "12 transactions · In €1,200.00 · Out −€830.10"; empty while there is nothing to count.
+    in property <string> summary;
+    in property <string> table-label;
+    in property <string> empty-text;
+    in-out property <length> scroll-y;
+    pure callback is-selected(int) -> bool;
+    callback select(int, bool, bool);
+    callback select-all(bool);
+    callback layout-requested(length);
+    callback activated(int);
+    callback row-action(int, int);
+
+    // ---- the header ----
+    in property <bool> can-add: false;
+    in property <bool> can-transfers: false;
+    in property <string> export-note;
+    callback add-clicked();
+    callback transfers-clicked();
+
+    // ---- the filter (index 0 of a list is "all") ----
+    in-out property <string> search;
+    in property <[string]> accounts;
+    in-out property <int> account-index: 0;
+    in property <[string]> categories;
+    in-out property <int> category-index: 0;
+    in property <[string]> months;
+    in-out property <int> month-index: 0;
+    in property <[string]> directions;
+    in-out property <int> direction-index: 0;
+    in-out property <string> date-from;
+    in-out property <string> date-to;
+    in property <string> example-date;
+    in property <bool> filter-active: false;
+    callback search-edited(string);
+    callback account-picked(int);
+    callback category-picked(int);
+    callback month-picked(int);
+    callback direction-picked(int);
+    callback from-changed(string, bool);
+    callback to-changed(string, bool);
+    callback clear-filters();
+    // Saved searches.
+    in property <[string]> saved;
+    in property <int> saved-index: -1;
+    in property <bool> can-save-search: false;
+    in property <bool> has-current-search: false;
+    callback saved-picked(int);
+    callback save-search();
+    callback delete-search();
+
+    // ---- the rule the page offers after a category was chosen, and the bar over a selection ----
+    in property <string> suggest-text;
+    callback suggest-create();
+    callback suggest-dismiss();
+    in property <string> selected-text;
+    in property <[string]> bar-categories;
+    in property <bool> can-pair: false;
+    callback bulk-category(int);
+    callback bulk-rename();
+    callback bulk-pair();
+    callback bulk-delete();
+
+    // ---- the transaction dialog ----
+    in-out property <bool> edit-open: false;
+    in property <bool> edit-new: false;
+    in property <string> edit-title;
+    in property <[string]> edit-accounts;
+    in property <[string]> edit-categories;
+    // What the form starts with (read when the dialog opens).
+    in property <int> edit-account: 0;
+    in property <string> edit-date;
+    in property <string> edit-amount;
+    in property <string> edit-counterparty;
+    in property <string> edit-description;
+    in property <int> edit-category: 0;
+    in property <string> edit-notes;
+    in property <string> edit-info;
+    in property <bool> edit-busy: false;
+    pure callback amount-ok(string) -> bool;
+    pure callback refund-hint(string, int) -> string;
+    callback edit-save(int, string, string, string, string, int, string);
+    callback edit-delete();
+    callback edit-close();
+    // The split of the transaction.
+    in property <bool> split-open: false;
+    in property <[TxPart]> split-parts;
+    in property <string> split-status;
+    in property <bool> split-balanced: false;
+    in property <bool> split-valid: false;
+    in property <bool> split-exists: false;
+    callback split-start();
+    callback split-add();
+    callback split-remove(int);
+    callback split-category(int, int);
+    callback split-amount(int, string);
+    callback split-save();
+    callback split-clear();
+    // The transfer the transaction is half of.
+    in property <string> transfer-text;
+    callback unpair();
+    in property <bool> cost-visible: false;
+    in property <string> cost-text;
+    in-out property <bool> cost-editing: false;
+    in property <string> cost-start;
+    in property <string> cost-unit;
+    pure callback cost-ok(string) -> bool;
+    callback cost-edit();
+    callback cost-save(string);
+
+    // ---- the small dialogs ----
+    // "search" or "rename" while the name prompt is open.
+    in property <string> prompt-kind;
+    in property <string> prompt-title;
+    in property <string> prompt-label;
+    in property <string> prompt-submit-text;
+    callback prompt-submit(string);
+    callback prompt-close();
+    in property <bool> delete-open: false;
+    in property <string> delete-message;
+    callback delete-confirmed();
+    callback delete-cancelled();
+    in property <bool> rule-open: false;
+    in property <string> rule-pattern;
+    in property <[string]> rule-categories;
+    in property <int> rule-category: 0;
+    in property <string> rule-preview;
+    in property <bool> rule-busy: false;
+    callback rule-changed(string, int);
+    callback rule-create(string, int);
+    callback rule-close();
+    in property <bool> transfers-open: false;
+    // "loading", "none" or "list".
+    in property <string> transfers-state: "loading";
+    in property <[TxTransfer]> transfers;
+    in property <string> transfers-pair-text;
+    in property <bool> transfers-pair-enabled: false;
+    callback transfer-toggled(int, bool);
+    callback transfers-pair();
+    callback transfers-close();
+}
