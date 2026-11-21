@@ -1,14 +1,322 @@
-// Budgets page: a stub until it is ported (the global is the page's own; the page batch replaces both).
-import { PlaceholderPage } from "../page.slint";
+// The Budgets page (Budgets.tsx): the month, the budget of every category with what was spent, and the dialogs for the categories
+// and the rules (budgets/dialogs.slint). The global is in budgets/state.slint (exported from here, where app.slint imports it).
+import { Theme, Icons, Icon, Label, Button, Card, PageHeader, MonthNav, Meter, Scrollbar, AmountInput } from "@kb-ui";
 import { Tx } from "../tx.slint";
+import { BudgetsState, BudgetItem } from "budgets/state.slint";
+import { CategoriesDialog, RenameDialog, RulesDialog, RuleFormDialog, RuleDeleteDialog } from "budgets/dialogs.slint";
+export { BudgetsState }
 
-export global BudgetsState {
-    in property <string> heading;
-    in property <string> body;
+// The columns of the table (the header, the rows and the total line share them).
+global Cols {
+    out property <length> budget: 160px;
+    out property <length> spent: 120px;
+    out property <length> remaining: 272px;
+    out property <length> edge: 20px;
 }
 
-export component BudgetsPage inherits PlaceholderPage {
-    title: Tx.tr("nav.budgets");
-    heading: BudgetsState.heading;
-    body: BudgetsState.body;
+component HeaderCell inherits Label {
+    font-size: 12px;
+    font-weight: 500;
+    color: Theme.muted;
+    accessible-role: text;
+}
+
+component BudgetLine inherits Rectangle {
+    in property <BudgetItem> item;
+    in property <int> index;
+    in property <bool> last: false;
+    height: 49px;
+    HorizontalLayout {
+        padding-left: Cols.edge;
+        padding-right: Cols.edge;
+        spacing: 12px;
+        Label {
+            horizontal-stretch: 1;
+            text: root.item.name;
+            font-weight: 500;
+            overflow: elide;
+            accessible-role: text;
+        }
+        VerticalLayout {
+            alignment: center;
+            AmountInput {
+                width: Cols.budget;
+                text: root.item.budget;
+                label: root.item.input-label;
+                placeholder: Tx.tr("budgets.notSet");
+                committed(t) => {
+                    BudgetsState.set-budget(root.index, t);
+                }
+                changed has-focus => {
+                    if (!self.has-focus && self.text == "") {
+                        BudgetsState.set-budget(root.index, "");
+                    }
+                }
+            }
+        }
+        Label {
+            width: Cols.spent;
+            text: root.item.spent;
+            numeric: true;
+            horizontal-alignment: right;
+            accessible-role: text;
+        }
+        HorizontalLayout {
+            width: Cols.remaining;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Meter {
+                    value: root.item.value;
+                    limit: root.item.limit;
+                    label: root.item.meter-label;
+                }
+            }
+            Label {
+                width: 112px;
+                text: root.item.left;
+                numeric: true;
+                font-size: 13px;
+                font-weight: root.item.over ? 500 : 400;
+                color: root.item.over ? Theme.negative : Theme.muted;
+                horizontal-alignment: right;
+                accessible-role: text;
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+export component BudgetsPage inherits Rectangle {
+    property <length> content-w: min(944px, root.width - 80px);
+    background: Theme.bg;
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: 16px;
+        width: root.content-w;
+        height: parent.height - 32px;
+        spacing: 12px;
+        PageHeader {
+            title: Tx.tr("budgets.title");
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    has-icon: true;
+                    icon: Icons.tags;
+                    text: Tx.tr("budgets.categories");
+                    clicked => {
+                        BudgetsState.categories-clicked();
+                    }
+                }
+                Button {
+                    has-icon: true;
+                    icon: Icons.list-checks;
+                    text: Tx.tr("budgets.rules");
+                    clicked => {
+                        BudgetsState.rules-clicked();
+                    }
+                }
+                MonthNav {
+                    year <=> BudgetsState.year;
+                    month <=> BudgetsState.month;
+                    label: BudgetsState.month-label;
+                    month-names: BudgetsState.month-names;
+                    today-year: BudgetsState.today-year;
+                    today-month: BudgetsState.today-month;
+                    changed(y, m) => {
+                        BudgetsState.month-changed(y, m);
+                    }
+                }
+            }
+        }
+        if BudgetsState.show-empty-hint: Card {
+            height: hint.preferred-height + 24px;
+            hint := HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: 12px;
+                Label {
+                    horizontal-stretch: 1;
+                    text: Tx.tr("budgets.emptyHint");
+                    font-size: 13px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        small: true;
+                        has-icon: true;
+                        icon: Icons.copy;
+                        text: Tx.tr("budgets.copyPrevious");
+                        clicked => {
+                            BudgetsState.copy-previous();
+                        }
+                    }
+                }
+            }
+        }
+        if BudgetsState.over-text != "": HorizontalLayout {
+            spacing: 8px;
+            Icon {
+                source: Icons.triangle-exclamation-point;
+                size: 16px;
+                tint: Theme.negative;
+            }
+            Label {
+                horizontal-stretch: 1;
+                text: BudgetsState.over-text;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.negative;
+                wrap: word-wrap;
+                accessible-role: text;
+                accessible-live-region: polite;
+            }
+        }
+        // As tall as its rows, and no taller than the room there is (then the rows scroll).
+        Card {
+            vertical-stretch: 1;
+            max-height: 41px + BudgetsState.rows.length * 49px + 46px + 2px;
+            VerticalLayout {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                Rectangle {
+                    height: 41px;
+                    HorizontalLayout {
+                        padding-left: Cols.edge;
+                        padding-right: Cols.edge;
+                        spacing: 12px;
+                        HeaderCell {
+                            horizontal-stretch: 1;
+                            text: Tx.tr("budgets.category");
+                        }
+                        HeaderCell {
+                            width: Cols.budget;
+                            text: Tx.tr("budgets.budget");
+                            horizontal-alignment: right;
+                        }
+                        HeaderCell {
+                            width: Cols.spent;
+                            text: Tx.tr("budgets.spent");
+                            horizontal-alignment: right;
+                        }
+                        HeaderCell {
+                            width: Cols.remaining;
+                            text: Tx.tr("budgets.remaining");
+                        }
+                    }
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.border;
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    fl := Flickable {
+                        width: parent.width;
+                        height: parent.height;
+                        content-height: BudgetsState.rows.length * 49px;
+                        interactive: false;
+                        accessible-role: list;
+                        accessible-label: BudgetsState.table-label;
+                        for item[i] in BudgetsState.rows: BudgetLine {
+                            y: i * 49px;
+                            item: item;
+                            index: i;
+                            last: i == BudgetsState.rows.length - 1;
+                        }
+                    }
+                    Scrollbar {
+                        x: parent.width - self.width;
+                        height: parent.height;
+                        content-height: fl.content-height;
+                        visible-height: fl.height;
+                        content-y <=> fl.content-y;
+                    }
+                }
+                if BudgetsState.loaded: Rectangle {
+                    height: 46px;
+                    Rectangle {
+                        y: 0px;
+                        height: 1px;
+                        background: Theme.border-strong;
+                    }
+                    HorizontalLayout {
+                        padding-left: Cols.edge;
+                        padding-right: Cols.edge;
+                        spacing: 12px;
+                        Label {
+                            horizontal-stretch: 1;
+                            text: Tx.tr("budgets.total");
+                            font-weight: 600;
+                            accessible-role: text;
+                        }
+                        Label {
+                            width: Cols.budget;
+                            text: BudgetsState.total-budget;
+                            numeric: true;
+                            font-weight: 600;
+                            horizontal-alignment: right;
+                            accessible-role: text;
+                        }
+                        Label {
+                            width: Cols.spent;
+                            text: BudgetsState.total-spent;
+                            numeric: true;
+                            font-weight: 600;
+                            horizontal-alignment: right;
+                            accessible-role: text;
+                        }
+                        Rectangle {
+                            width: Cols.remaining;
+                        }
+                    }
+                }
+            }
+        }
+        Label {
+            text: Tx.tr("budgets.hint");
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+        // The room the card does not need.
+        Rectangle {
+            vertical-stretch: 0.001;
+        }
+    }
+    if BudgetsState.dialog == "categories": CategoriesDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if BudgetsState.dialog == "rename": RenameDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if BudgetsState.dialog == "rules": RulesDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if BudgetsState.dialog == "rule-form": RuleFormDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if BudgetsState.dialog == "rule-delete": RuleDeleteDialog {
+        width: root.width;
+        height: root.height;
+    }
 }
