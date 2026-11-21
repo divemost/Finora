@@ -20,6 +20,7 @@ mod update;
 
 pub use backup::OsZone;
 pub(crate) use backup::{run_auto_backup_if_due, run_auto_backup_sync};
+pub(crate) use transfer::clear_picked;
 
 /// Every service operation of the app.
 pub fn table() -> ServiceTable {
@@ -43,4 +44,4 @@ pub fn table() -> ServiceTable {
 /// The operations the service answers itself, without kb-core: `app.*` (answered ahead of the session in `core_service.rs`)
 /// and the registered ones. The contract test counts them together with the kb-core and `auth.*` operations.
 pub static SERVICE_OPS: LazyLock<Vec<&'static str>> =
-    LazyLock::new(|| ["app.info", "app.ready", "app.milestone"].into_iter().chain(table().names()).collect());
+    LazyLock::new(|| ["app.info", "app.ready", "app.milestone", "app.restart"].into_iter().chain(table().names()).collect());

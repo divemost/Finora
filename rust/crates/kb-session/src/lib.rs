@@ -23,3 +23,4 @@ pub mod time;
 pub use error::{SessionError, SessionResult};
 pub use paths::Paths;
 pub use session::{Config, Session};
+pub use store::sync_dir;

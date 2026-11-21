@@ -1,0 +1,61 @@
+{
+  "name": "fx.updateEcb: one GET of the history file per call (requests are compared); input is an empty object",
+  "service": true,
+  "http": [
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJlrO/VJt9wAAACkCAAASAAAAZXVyb2Z4cmVmLWhpc3QuY3N2jdHBTsMwDAbgOxJv4gbbsRPnyCjbRNE0adoBbhx4A95fxM4QZbtwqKpaypfff+ePr084n2Z4Ob7BZneAp/cF5mWB3eYI+/MWjq99tt/C6XmBw8Mj3N8xsk5IExaghGwNqHDK1L+aqgFrokpQkxRUwGRZC4JQTtJfiWv2actmQJQUDa/h7HBGDLiWNdwwYJKAxUXi1AIuhAE3dVia3sAcMFPAXfyF2S6wOcx+1hPjgC1g8UQ9Md/CFIP/PnFQJuIpWsMcHfbb/qxq6om05pGoJ5N+ey/PO9SRiDhW1YbXMDosIgPGNVxkBededMA2fk65rDrgij/wN1BLAQIUAxQAAAAIAAAAJlrO/VJt9wAAACkCAAASAAAAAAAAAAAAAACAAQAAAABldXJvZnhyZWYtaGlzdC5jc3ZQSwUGAAAAAAEAAQBAAAAAJwEAAAAA"
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJlrO/VJt9wAAACkCAAASAAAAZXVyb2Z4cmVmLWhpc3QuY3N2jdHBTsMwDAbgOxJv4gbbsRPnyCjbRNE0adoBbhx4A95fxM4QZbtwqKpaypfff+ePr084n2Z4Ob7BZneAp/cF5mWB3eYI+/MWjq99tt/C6XmBw8Mj3N8xsk5IExaghGwNqHDK1L+aqgFrokpQkxRUwGRZC4JQTtJfiWv2actmQJQUDa/h7HBGDLiWNdwwYJKAxUXi1AIuhAE3dVia3sAcMFPAXfyF2S6wOcx+1hPjgC1g8UQ9Md/CFIP/PnFQJuIpWsMcHfbb/qxq6om05pGoJ5N+ey/PO9SRiDhW1YbXMDosIgPGNVxkBededMA2fk65rDrgij/wN1BLAQIUAxQAAAAIAAAAJlrO/VJt9wAAACkCAAASAAAAAAAAAAAAAACAAQAAAABldXJvZnhyZWYtaGlzdC5jc3ZQSwUGAAAAAAEAAQBAAAAAJwEAAAAA"
+    }
+  ],
+  "steps": [
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking"
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Dollars",
+        "currency": "USD"
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Pounds",
+        "currency": "GBP"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2025-01-02",
+        "amountCents": -1000,
+        "description": "Lunch"
+      }
+    },
+    {
+      "op": "fx.updateEcb",
+      "input": {}
+    },
+    {
+      "op": "fx.updateEcb",
+      "input": {
+        "x": 1
+      }
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.status"
+    }
+  ]
+}

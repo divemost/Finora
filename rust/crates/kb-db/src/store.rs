@@ -34,6 +34,7 @@ pub trait Store:
     + crate::queries::insights::InsightsQueries
     + crate::queries::sync::SyncQueries
     + crate::queries::assistant::AssistantQueries
+    + crate::queries::export::ExportQueries
 {
     /// Opens or creates the encrypted database: cipher, key, probe (fails with `db.locked` on a wrong key), pragmas,
     /// migrations (unless switched off), then the `fx()` SQL function.

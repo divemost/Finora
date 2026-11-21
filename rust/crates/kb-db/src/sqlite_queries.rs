@@ -55,7 +55,7 @@ const TX_SELECT: &str = "SELECT t.*, a.name AS account_name, c.name AS category_
   FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN categories c ON c.id = t.category_id";
 
 /// The WHERE part of a transactions filter and its arguments (`txWhere` in finance.ts).
-fn tx_where(f: &TxFilterRow) -> (String, Vec<Value>) {
+pub(crate) fn tx_where(f: &TxFilterRow) -> (String, Vec<Value>) {
     let mut clauses: Vec<&str> = Vec::new();
     let mut args: Vec<Value> = Vec::new();
     // `if (f.accountId)`: an id of 0 cannot occur (ids are positive), so presence is enough.

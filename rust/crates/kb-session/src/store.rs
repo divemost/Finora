@@ -55,7 +55,7 @@ fn read_capped(path: &std::path::Path, cap: u64) -> SessionResult<Zeroizing<Vec<
 }
 
 /// Makes the new file durable: the rename itself is in the directory entry.
-fn sync_dir(path: &std::path::Path) -> std::io::Result<()> {
+pub fn sync_dir(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
@@ -157,6 +157,29 @@ impl AccountStore {
             if os { self.seal.seal_value() } else { SEAL_NONE },
             *data
         ));
+        self.write_file(file.as_bytes())
+    }
+
+    /// The account file as it is on disk (sealed as it is), for a change that must be able to put it back.
+    pub fn read_file_bytes(&self) -> SessionResult<Option<Zeroizing<Vec<u8>>>> {
+        if !self.exists() {
+            return Ok(None);
+        }
+        read_capped(&self.paths.account_file, MAX_ACCOUNT_FILE).map(Some)
+    }
+
+    /// Puts back bytes from [`read_file_bytes`](Self::read_file_bytes), or removes the file for `None` (an account that was not there).
+    pub fn restore_file_bytes(&self, bytes: Option<&[u8]>) -> SessionResult<()> {
+        match bytes {
+            Some(bytes) => self.write_file(bytes),
+            None => fs::remove_file(&self.paths.account_file)
+                .or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+                .map_err(|_| SessionError::failed()),
+        }
+    }
+
+    /// Writes through a temporary file and a rename, so a crash never leaves half an account.
+    fn write_file(&self, bytes: &[u8]) -> SessionResult<()> {
         let mut tmp = self.paths.account_file.as_os_str().to_owned();
         tmp.push(".tmp");
         let tmp = std::path::PathBuf::from(tmp);
@@ -173,7 +196,7 @@ impl AccountStore {
             let mut f = options.open(&tmp)?;
             #[cfg(unix)]
             f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-            f.write_all(file.as_bytes())?;
+            f.write_all(bytes)?;
             f.sync_all()?;
             drop(f);
             fs::rename(&tmp, &self.paths.account_file)?;

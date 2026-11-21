@@ -1,0 +1,72 @@
+{
+  "name": "export.csv: text that starts with = + - @ tab or carriage return gets a quote in front; amounts do not",
+  "service": true,
+  "dialogs": [
+    "$tmp/out.csv"
+  ],
+  "readFiles": [
+    "$tmp/out.csv"
+  ],
+  "steps": [
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking",
+        "bank": "Invented Bank",
+        "iban": "BE68 5390 0754 7034",
+        "openingBalanceCents": 100000
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-01",
+        "amountCents": -100,
+        "description": "=HYPERLINK(\"http://x\",\"y\")",
+        "counterpartyName": "+31 6 1234",
+        "notes": "@SUM(A1)"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-02",
+        "amountCents": -200,
+        "description": "-cmd",
+        "counterpartyName": "\tTabbed",
+        "notes": "\rReturn"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-03",
+        "amountCents": -300,
+        "description": "ok = fine",
+        "notes": "-"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    }
+  ]
+}

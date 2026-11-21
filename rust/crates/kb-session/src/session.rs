@@ -23,13 +23,13 @@ use crate::password::check_password;
 use crate::paths::Paths;
 use crate::quarantine::{list_erased, purge_erased, quarantine_data, restore_erased};
 use crate::seal::{KeyProtection, OsSeal};
-use crate::store::AccountStore;
+use crate::store::{sync_dir, AccountStore};
 use crate::time::{iso, random_array, Clock, Rng};
 use kb_crypto::slot::{open_slot, Argon2Cost, SlotKind, PASSWORD_KDF};
 use kb_crypto::totp::{otpauth_uri, verify_totp};
 use kb_crypto::vault::{Totp, Vault};
 use kb_crypto::Master;
-use kb_db::{DbKey, OpenOptions, Store};
+use kb_db::{DbKey, OpenOptions, Store, SCHEMA_VERSION};
 use serde::Serialize;
 use std::ops::{Deref, DerefMut};
 use zeroize::Zeroizing;
@@ -226,6 +226,20 @@ pub struct Session<S: Store> {
     qr: QrRenderer,
 }
 
+/// Where the old database waits while an import replaces it.
+fn replaced_path(db_file: &std::path::Path) -> std::path::PathBuf {
+    db_file.with_extension("db.replaced")
+}
+
+/// A stale rollback journal or write-ahead log of one database file must never be applied to another.
+fn remove_sidecars(db_file: &std::path::Path) {
+    for suffix in ["-journal", "-wal", "-shm"] {
+        let mut side = db_file.as_os_str().to_owned();
+        side.push(suffix);
+        let _ = std::fs::remove_file(side);
+    }
+}
+
 fn failed(code: &str, message: &str) -> SessionError {
     SessionError::new(code, message)
 }
@@ -307,6 +321,7 @@ impl<S: Store> Session<S> {
     /// Reads the account file at start-up. With a `hint` that says "device", a sealed account file stays sealed.
     pub fn init(&mut self, hint: Option<Hint>) {
         self.hint = hint;
+        self.recover_files();
         self.read_account();
     }
 
@@ -456,6 +471,14 @@ impl<S: Store> Session<S> {
         }
     }
 
+    /// `open_with` for a login: first settles a swap that a crash cut short.
+    fn open_after_login(&mut self, master: Master, vault: Vault) -> SessionResult<()> {
+        if let Ok(key) = DbKey::from_hex(&vault.db_key) {
+            self.settle_replaced(&key);
+        }
+        self.open_with(master, vault)
+    }
+
     fn open_with(&mut self, master: Master, vault: Vault) -> SessionResult<()> {
         let key = DbKey::from_hex(&vault.db_key)?;
         let db = S::open(&self.store.paths.db_file, &key, OpenOptions::default())?;
@@ -589,7 +612,7 @@ impl<S: Store> Session<S> {
                 let saved = self.persist_counter(account);
                 self.recovered = false;
                 self.weak_password = view.mode == AuthMode::Password && !check_password(password.unwrap_or("")).ok;
-                self.open_with(unlocked.master, unlocked.vault)?;
+                self.open_after_login(unlocked.master, unlocked.vault)?;
                 // The first native unlock that also wrote the file back: the Electron copy has done its job.
                 if saved {
                     self.drop_electron_backup();
@@ -634,7 +657,7 @@ impl<S: Store> Session<S> {
             Outcome::Ok { unlocked, account } => {
                 let saved = self.persist_counter(account);
                 self.recovered = true;
-                self.open_with(unlocked.master, unlocked.vault)?;
+                self.open_after_login(unlocked.master, unlocked.vault)?;
                 if saved {
                     self.drop_electron_backup();
                 }
@@ -894,9 +917,11 @@ impl<S: Store> Session<S> {
     }
 
     /// Used by import: puts the staged database (already checked, encrypted with `vault`'s key) in place of the current one,
-    /// then adopts the account. The session is closed first (the caller has closed every other handle on the file). The old
-    /// file is only deleted once the new account is saved: when that fails, the old database is back and the session stays
-    /// locked, so a failed import never leaves a database next to an account that cannot open it.
+    /// then adopts the account. Nothing is replaced unless the staged copy opens with the new key, is not from a newer
+    /// version and migrates; the session is closed only after that (the caller has closed every other handle on the file).
+    /// The old database stays as `kasboek.db.replaced` until the new one has opened with the new account. On any failure the
+    /// old database and the old account file are back and the session stays locked, so a failed import never leaves a
+    /// database next to an account that cannot open it. A crash in between is settled by `recover_files` and `settle_replaced`.
     pub fn replace_with_import(
         &mut self,
         staged: &std::path::Path,
@@ -905,45 +930,102 @@ impl<S: Store> Session<S> {
         vault: Vault,
         was_recovery: bool,
     ) -> SessionResult<()> {
+        let io = |_: std::io::Error| failed("op.failed", "Something went wrong. Details are in the log.");
+        // Before anything moves: the migrations run on the staged copy, so a failing one (or a newer file) changes nothing.
+        {
+            let check = S::open(staged, &DbKey::from_hex(&vault.db_key)?, OpenOptions { migrate: true })?;
+            if check.schema_version()? > SCHEMA_VERSION {
+                return Err(failed("transfer.too_new", "This file was made by a newer version of Kasboek. Update the app first."));
+            }
+        }
+        let db_file = self.store.paths.db_file.clone();
+        let old = replaced_path(&db_file);
+        if old.exists() {
+            return Err(failed("transfer.swap_pending", "An earlier import has not been settled yet. Restart Kasboek and try again."));
+        }
+        let old_account = self.store.read_file_bytes()?;
         if self.open.is_some() {
             self.close_for_replace();
         }
-        let db_file = self.store.paths.db_file.clone();
-        let old = db_file.with_extension("db.replaced");
-        let io = |_: std::io::Error| failed("op.failed", "Something went wrong. Details are in the log.");
         let had_old = db_file.exists();
+        remove_sidecars(&db_file);
         if had_old {
-            // A stale rollback journal of the old file must never be applied to the new one.
-            for suffix in ["-journal", "-wal", "-shm"] {
-                let mut side = db_file.clone().into_os_string();
-                side.push(suffix);
-                let _ = std::fs::remove_file(side);
-            }
             std::fs::rename(&db_file, &old).map_err(io)?;
+            let _ = sync_dir(&db_file);
         }
-        let restore_old = || {
+        // The old database and the old account file back, whatever step failed.
+        let rollback = |this: &mut Self| {
+            let _ = std::fs::remove_file(&db_file);
+            remove_sidecars(&db_file);
             if had_old {
                 let _ = std::fs::rename(&old, &db_file);
             }
+            let _ = sync_dir(&db_file);
+            let _ = this.store.restore_file_bytes(old_account.as_deref().map(|b| b.as_slice()));
+            this.read_account();
         };
-        if let Err(e) = std::fs::rename(staged, &db_file) {
-            restore_old();
+        if let Err(e) = std::fs::rename(staged, &db_file).and_then(|()| sync_dir(&db_file)) {
+            rollback(self);
             return Err(io(e));
         }
         let stored = store_vault(&next, &master, &vault);
         let mode = stored.mode;
         if let Err(e) = self.persist(stored) {
-            let _ = std::fs::remove_file(&db_file);
-            restore_old();
+            rollback(self);
+            return Err(e);
+        }
+        let opened = Resealing(self).open_with(master, vault);
+        if let Err(e) = opened {
+            rollback(self);
             return Err(e);
         }
         if had_old {
             let _ = std::fs::remove_file(&old);
+            let _ = sync_dir(&db_file);
         }
-        let result = Resealing(self).open_with(master, vault);
         self.load_error = None;
-        self.recovered = result.is_ok() && was_recovery && mode == AuthMode::Password;
-        result
+        self.recovered = was_recovery && mode == AuthMode::Password;
+        Ok(())
+    }
+
+    /// At start: finishes or undoes a swap that a crash cut short, and sweeps what an import or export left in the data
+    /// folder (`import-*.db` staged copies, `snapshot-*.tmp`). Nothing runs yet that could be using them.
+    fn recover_files(&mut self) {
+        let paths = &self.store.paths;
+        let old = replaced_path(&paths.db_file);
+        // The old database was moved aside and the new one never came: it is the only one there is.
+        if !paths.db_file.exists() && old.exists() && std::fs::rename(&old, &paths.db_file).is_ok() {
+            let _ = sync_dir(&paths.db_file);
+        }
+        if let Ok(entries) = std::fs::read_dir(&paths.data_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let stale =
+                    (name.starts_with("import-") && name.contains(".db")) || (name.starts_with("snapshot-") && name.contains(".tmp"));
+                if stale && entry.file_type().is_ok_and(|t| t.is_file()) {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
+
+    /// With the key of the account in hand: when `kasboek.db.replaced` is still there next to a database (a crash after the
+    /// swap), keep the one that opens with this key and remove the other.
+    fn settle_replaced(&mut self, key: &DbKey) {
+        let db_file = self.store.paths.db_file.clone();
+        let old = replaced_path(&db_file);
+        if !old.exists() {
+            return;
+        }
+        let opens = |file: &std::path::Path| S::open(file, key, OpenOptions { migrate: false }).is_ok();
+        if db_file.exists() && opens(&db_file) {
+            let _ = std::fs::remove_file(&old);
+        } else if opens(&old) {
+            let _ = std::fs::remove_file(&db_file);
+            remove_sidecars(&db_file);
+            let _ = std::fs::rename(&old, &db_file);
+        }
+        let _ = sync_dir(&db_file);
     }
 
     fn adopt_inner(&mut self, next: AccountData, master: Master, vault: Vault, was_recovery: bool) -> SessionResult<()> {

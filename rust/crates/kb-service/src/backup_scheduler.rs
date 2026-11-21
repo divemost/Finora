@@ -14,6 +14,7 @@ use crate::{AppEvent, Listeners, Worker};
 use kb_core::backup_tiers::LocalZone;
 use serde_json::Value;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const IMPORTANT: [&str; 5] = ["import.commit", "import.undo", "transfer.import", "transactions.delete", "budgets.copyPrevious"];
@@ -72,6 +73,8 @@ struct Inner {
     env: Env,
     state: Mutex<State>,
     wake: Condvar,
+    /// The writes of the backups made right before a lock, which run on threads of their own.
+    writes: Mutex<Vec<JoinHandle<()>>>,
 }
 
 #[derive(Clone)]
@@ -86,7 +89,7 @@ enum Action {
 
 impl BackupScheduler {
     pub(crate) fn new(env: Env) -> Self {
-        Self(Arc::new(Inner { env, state: Mutex::new(State::default()), wake: Condvar::new() }))
+        Self(Arc::new(Inner { env, state: Mutex::new(State::default()), wake: Condvar::new(), writes: Mutex::default() }))
     }
 
     /// The time zone of the computer, for file names.
@@ -141,19 +144,48 @@ impl BackupScheduler {
     }
 
     /// Last chance before the database closes (lock, auto-lock, quit): a backup if anything changed since the last one. Runs
-    /// on the database worker, with the database still open.
+    /// on the database worker, with the database still open, and only reads and encrypts there: the lock does not wait for the
+    /// drive. The file is written by a thread of its own ([`wait_for_writes`](Self::wait_for_writes) waits for it at quit).
     pub(crate) fn before_lock(&self, worker: &mut Worker) {
         if !self.state().dirty {
             return;
         }
         match run_auto_backup_sync(worker, &*self.0.env.zone) {
-            Ok(Some(_)) => {
-                let mut state = self.state();
-                state.dirty = false;
-                state.last_run = Some(Instant::now());
+            Ok(Some(pending)) => {
+                {
+                    let mut state = self.state();
+                    state.dirty = false;
+                    state.last_run = Some(Instant::now());
+                }
+                let zone = self.0.env.zone.clone();
+                let listeners = self.0.env.listeners.clone();
+                let spawned = std::thread::Builder::new().name("kb-backup-write".into()).spawn(move || match pending.write(&*zone) {
+                    Ok(file) => listeners.emit(AppEvent::BackupCompleted { file }),
+                    Err(e) => eprintln!("[backup] before lock failed: {}", e.code),
+                });
+                if let Ok(handle) = spawned {
+                    let mut writes = self.0.writes.lock().unwrap_or_else(|e| e.into_inner());
+                    writes.retain(|h| !h.is_finished());
+                    writes.push(handle);
+                }
             }
             Ok(None) => {}
             Err(e) => eprintln!("[backup] before lock failed: {}", e.code),
+        }
+    }
+
+    /// Waits at most `timeout` for the writes that [`before_lock`](Self::before_lock) started (the app is ending); a write that
+    /// is still going after that is left to the operating system.
+    pub(crate) fn wait_for_writes(&self, timeout: Duration) {
+        let deadline = Instant::now() + timeout;
+        let handles: Vec<JoinHandle<()>> = std::mem::take(&mut *self.0.writes.lock().unwrap_or_else(|e| e.into_inner()));
+        for handle in handles {
+            while !handle.is_finished() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            if handle.is_finished() {
+                let _ = handle.join();
+            }
         }
     }
 
@@ -194,7 +226,10 @@ impl BackupScheduler {
         match run_auto_backup_if_due(&ctx, &*env.zone, max_age) {
             Ok(file) => Ok(file),
             // The lock (or the end of the service) cancelled it: nothing to report.
-            Err(e) if e.code == "job.cancelled" || e.code == "op.failed" && ctx.cancel().is_cancelled() => Err(()),
+            // Locked meanwhile counts the same: the job that read the settings found the app locked.
+            Err(e) if e.code == "job.cancelled" || e.code == "auth.locked" || e.code == "op.failed" && ctx.cancel().is_cancelled() => {
+                Err(())
+            }
             Err(e) => {
                 env.listeners.emit(AppEvent::BackupFailed { message: e.message });
                 Err(())

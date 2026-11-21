@@ -1,0 +1,60 @@
+{
+  "name": "export.csv and fx.updateEcb answer auth.locked while locked, and ask nothing",
+  "service": true,
+  "dialogs": [
+    "$tmp/out.csv"
+  ],
+  "http": [],
+  "readFiles": [
+    "$tmp/out.csv"
+  ],
+  "steps": [
+    {
+      "op": "@lock"
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "@unlock"
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    }
+  ]
+}

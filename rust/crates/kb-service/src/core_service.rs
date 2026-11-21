@@ -41,7 +41,7 @@ use std::time::{Duration, Instant};
 type Reply = Sender<Result<Value, AppError>>;
 
 enum Msg {
-    Op(String, Value, Reply),
+    Op(Actor, String, Value, Reply),
     /// Work of a job thread that needs the session or the core.
     Core(CoreJob),
     /// The idle timer: check the auto-lock.
@@ -420,7 +420,8 @@ impl CoreService {
                     Err(e) => Err(e),
                 };
                 let mutates = kb_core::table::OPS.iter().any(|(n, m, _)| *n == name && *m);
-                if result.is_ok() && mutates {
+                // Only while unlocked (and not cancelled): a lock that came meanwhile must not start a backup or tell the screens.
+                if result.is_ok() && mutates && ctx.with_core(|w| w.session.is_unlocked()).unwrap_or(false) {
                     backups.data_changed(important);
                     listeners.emit(AppEvent::DataChanged { actor: "user".into() });
                 }
@@ -430,9 +431,9 @@ impl CoreService {
         answer.recv().map_err(|_| AppError::failed())?
     }
 
-    fn send(&self, op: String, input: Value) -> Result<Value, AppError> {
+    fn send(&self, actor: Actor, op: String, input: Value) -> Result<Value, AppError> {
         let (reply, answer) = channel();
-        self.tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Op(op, input, reply)).map_err(|_| AppError::failed())?;
+        self.tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Op(actor, op, input, reply)).map_err(|_| AppError::failed())?;
         answer.recv().map_err(|_| AppError::failed())?
     }
 }
@@ -453,6 +454,8 @@ impl CoreService {
         let ended = handle.is_finished();
         if ended {
             let _ = handle.join();
+            // The backup the worker made on its way out is written by a thread of its own.
+            self.backups.wait_for_writes(deadline.saturating_duration_since(Instant::now()));
         }
         ended
     }
@@ -464,10 +467,16 @@ impl Drop for CoreService {
     }
 }
 
-impl AppService for CoreService {
-    fn invoke(&self, op: &str, input: Value) -> OpFuture<'_> {
+impl CoreService {
+    /// `invoke` for an asker that is not the person: the assistant (in-app or MCP) or Kasboek itself. Only the operations of
+    /// `kb-core` run for them, and for the assistant only those the table offers it (`assistant: true`); the operations of
+    /// the app, the login and the desktop (dialogs, files, network) are the person's alone.
+    pub fn invoke_as(&self, actor: Actor, op: &str, input: Value) -> OpFuture<'_> {
         let op = op.to_string();
         Box::pin(async move {
+            if actor != Actor::User && (self.services.get(&op).is_some() || self.is_person_only(&op)) {
+                return Err(AppError::new("op.denied", "This operation is not available to the assistant."));
+            }
             // Ahead of the session: the app and preference operations.
             if op.starts_with("app.") || op.starts_with("prefs.") {
                 return self.app_or_prefs(&op, input);
@@ -478,8 +487,19 @@ impl AppService for CoreService {
             if let Some(handler) = self.services.get(&op) {
                 return self.run_service(&op, handler, input);
             }
-            self.send(op, input)
+            self.send(actor, op, input)
         })
+    }
+
+    /// The operations of the app and the login, which are never offered to anyone but the person.
+    fn is_person_only(&self, op: &str) -> bool {
+        op.starts_with("app.") || op.starts_with("prefs.") || op.starts_with("auth.")
+    }
+}
+
+impl AppService for CoreService {
+    fn invoke(&self, op: &str, input: Value) -> OpFuture<'_> {
+        self.invoke_as(Actor::User, op, input)
     }
 
     fn subscribe(&self, listener: Listener) {
@@ -511,6 +531,19 @@ impl CoreService {
                 "dataDir": self.data_dir.display().to_string(),
             })),
             "app.ready" | "app.milestone" => Ok(json!({ "ok": true })),
+            "app.restart" => {
+                kb_core::input::parse_input::<kb_core::input::Empty>(input)?;
+                // Answer first; the app gets the event a moment later (`setTimeout(…, 100)` of src/main/ipc.ts).
+                let listeners = self.listeners.clone();
+                std::thread::Builder::new()
+                    .name("kb-restart".into())
+                    .spawn(move || {
+                        std::thread::sleep(Duration::from_millis(100));
+                        listeners.emit(AppEvent::Restart);
+                    })
+                    .map_err(|_| AppError::failed())?;
+                Ok(json!({ "ok": true }))
+            }
             _ => self.prefs.dispatch(op, input),
         }
     }
@@ -567,6 +600,7 @@ impl Worker {
                 if was_unlocked && !self.session.is_unlocked() {
                     self.listeners.emit(AppEvent::Locked { reason: "user".into() });
                 }
+                crate::ops::clear_picked(&self.session.paths().data_dir);
                 // A new account: no wrong tries yet, and the next start's Lock screen is drawn from this one.
                 self.attempts = Attempts { failed: 0, last_failed_at: None };
                 self.remember_auth();
@@ -576,6 +610,10 @@ impl Worker {
                 // The database could not be opened a second time: do not stay unlocked half way.
                 self.session.lock(LockReason::User, true);
                 let _ = self.sync_core();
+                if was_unlocked {
+                    self.listeners.emit(AppEvent::Locked { reason: "user".into() });
+                }
+                crate::ops::clear_picked(&self.session.paths().data_dir);
                 Err(e)
             }
         }
@@ -585,8 +623,8 @@ impl Worker {
         while let Ok(msg) = rx.recv() {
             match msg {
                 Msg::Stop => break,
-                Msg::Op(op, input, reply) => {
-                    let answer = self.op(&op, input);
+                Msg::Op(actor, op, input, reply) => {
+                    let answer = self.op(actor, &op, input);
                     let _ = reply.send(answer);
                 }
                 Msg::Core(job) => job(&mut self),
@@ -600,20 +638,21 @@ impl Worker {
         let _ = self.sync_core();
     }
 
-    fn op(&mut self, op: &str, input: Value) -> Result<Value, AppError> {
+    fn op(&mut self, actor: Actor, op: &str, input: Value) -> Result<Value, AppError> {
         if let Some(refusal) = locked_refusal(op, self.session.is_unlocked()) {
             return Err(refusal);
         }
         let important = BackupScheduler::is_important(op, &input);
         let result = match self.auth.get(op).copied() {
+            Some(_) if actor != Actor::User => Err(AppError::new("op.denied", "This operation is not available to the assistant.")),
             Some((mutates, handler)) => self.auth_op(op, mutates, handler, input),
-            None => self.core.dispatch(op, input, Actor::User),
+            None => self.core.dispatch_checked(op, input, actor),
         };
         // `ipc.ts`: pages refresh after an operation that changed something.
         let mutates = kb_core::table::OPS.iter().any(|(n, m, _)| *n == op && *m);
         if result.is_ok() && mutates && !op.starts_with("auth.") {
             self.backups.data_changed(important);
-            self.listeners.emit(AppEvent::DataChanged { actor: "user".into() });
+            self.listeners.emit(AppEvent::DataChanged { actor: actor.as_str().into() });
         }
         self.explain_migration(result)
     }
@@ -712,6 +751,7 @@ impl Worker {
             // `cancelRunningJobs`: nothing keeps running against a locked app, and the backup timer stops.
             self.jobs.cancel_all();
             self.backups.stop();
+            crate::ops::clear_picked(&self.session.paths().data_dir);
             return Ok(());
         }
         if self.core.is_unlocked() {

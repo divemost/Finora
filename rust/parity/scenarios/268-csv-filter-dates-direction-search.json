@@ -1,0 +1,267 @@
+{
+  "name": "export.csv: month, from/to, direction and search (trimmed, wildcards literal)",
+  "service": true,
+  "dialogs": [
+    "$tmp/a.csv",
+    "$tmp/b.csv",
+    "$tmp/c.csv",
+    "$tmp/d.csv",
+    "$tmp/e.csv",
+    "$tmp/f.csv"
+  ],
+  "readFiles": [
+    "$tmp/a.csv",
+    "$tmp/b.csv",
+    "$tmp/c.csv",
+    "$tmp/d.csv",
+    "$tmp/e.csv",
+    "$tmp/f.csv"
+  ],
+  "steps": [
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking",
+        "bank": "Invented Bank",
+        "iban": "BE68 5390 0754 7034",
+        "openingBalanceCents": 100000
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Savings, \"rainy day\"",
+        "currency": "USD",
+        "kind": "savings"
+      }
+    },
+    {
+      "op": "categories.create",
+      "input": {
+        "name": "Food; drink",
+        "kind": "expense"
+      }
+    },
+    {
+      "op": "categories.create",
+      "input": {
+        "name": "Salary",
+        "kind": "income"
+      }
+    },
+    {
+      "op": "categories.create",
+      "input": {
+        "name": "Household",
+        "kind": "expense"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-09-30",
+        "amountCents": -1234,
+        "description": "Groceries",
+        "counterpartyName": "Corner Shop",
+        "categoryId": 1
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-01",
+        "amountCents": 250000,
+        "description": "Salary October",
+        "counterpartyName": "Invented Employer",
+        "categoryId": 2,
+        "notes": "monthly"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-15",
+        "amountCents": -5,
+        "description": "Bank fee"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-11-02",
+        "amountCents": -100000,
+        "description": "Rent",
+        "counterpartyName": "Landlord"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 2,
+        "bookingDate": "2026-11-03",
+        "amountCents": 99999,
+        "description": "Deposit",
+        "notes": "first"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 2,
+        "bookingDate": "2026-11-03",
+        "amountCents": -100,
+        "description": "Interest fee"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-11-04",
+        "amountCents": -777,
+        "description": "100% sure_thing"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-11-05",
+        "amountCents": -888,
+        "description": "100 sure"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "month": "2026-10"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "from": "2026-10-15",
+          "to": "2026-11-02"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "direction": "in"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "direction": "out",
+          "month": "2026-11"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "search": "  sal  "
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "search": "100%"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    }
+  ]
+}

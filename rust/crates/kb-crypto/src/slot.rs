@@ -70,6 +70,16 @@ fn salt_bytes(salt: &str) -> Result<Vec<u8>, CryptoError> {
     base64_decode(salt).ok_or_else(|| CryptoError::Kdf("the salt is not base64".into()))
 }
 
+/// What a file from elsewhere may ask of this computer: Kasboek's own cost (128 MiB, 3 passes, 4 lanes) fits, a hostile
+/// file's 1 GiB and 10 passes does not (the caps of `derive_slot_key` are the format's, these are for untrusted input).
+pub const IMPORT_MAX_COST: Argon2Cost = Argon2Cost { m: 256 * 1024, t: 4, p: 4 };
+
+/// Whether opening this slot would cost more than [`IMPORT_MAX_COST`]. Only Argon2id is judged (the others are capped in
+/// `derive_slot_key` to about 256 MiB, and HKDF is cheap).
+pub fn exceeds_import_cost(kdf: &Kdf) -> bool {
+    matches!(kdf, Kdf::Argon2id { m, t, p, .. } if *m > IMPORT_MAX_COST.m || *t > IMPORT_MAX_COST.t || *p > IMPORT_MAX_COST.p)
+}
+
 /// The key that wraps the master key. Costs are capped so a crafted file can't make the app hang or run out of memory.
 pub fn derive_slot_key(secret: &str, kdf: &Kdf) -> Result<Key, CryptoError> {
     let mut out = Zeroizing::new([0u8; 32]);
@@ -189,6 +199,19 @@ mod tests {
         ] {
             assert_eq!(derive_slot_key("x", &kdf).unwrap_err(), CryptoError::Unsupported, "{kdf:?}");
         }
+    }
+
+    #[test]
+    fn the_cost_of_the_app_itself_is_within_the_import_limits() {
+        let salt = "AAECAwQFBgcICQoLDA0ODw==".to_string();
+        let kdf = |m, t, p| Kdf::Argon2id { m, t, p, salt: salt.clone() };
+        let own = PASSWORD_KDF;
+        assert!(!exceeds_import_cost(&kdf(own.m, own.t, own.p)));
+        assert!(!exceeds_import_cost(&kdf(256 * 1024, 4, 4)));
+        for hostile in [kdf(256 * 1024 + 1, 3, 4), kdf(1024 * 1024, 10, 16), kdf(1024, 5, 1), kdf(1024, 1, 5)] {
+            assert!(exceeds_import_cost(&hostile), "{hostile:?}");
+        }
+        assert!(!exceeds_import_cost(&Kdf::Hkdf { salt: salt.clone() }));
     }
 
     #[test]

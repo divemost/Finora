@@ -1,0 +1,72 @@
+{
+  "name": "export.csv: quotes, newlines, commas and semicolons in notes, descriptions and names",
+  "service": true,
+  "dialogs": [
+    "$tmp/out.csv"
+  ],
+  "readFiles": [
+    "$tmp/out.csv"
+  ],
+  "steps": [
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking",
+        "bank": "Invented Bank",
+        "iban": "BE68 5390 0754 7034",
+        "openingBalanceCents": 100000
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-01",
+        "amountCents": -100,
+        "description": "He said \"hello\"",
+        "counterpartyName": "Smith, John; Jr.",
+        "notes": "line one\nline two\r\nline three"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-02",
+        "amountCents": -200,
+        "description": "Plain",
+        "notes": "a \"quoted\" note, with comma"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-03",
+        "amountCents": 300,
+        "description": "Ünïcode · dot",
+        "counterpartyName": "Café Zoë",
+        "notes": "semi;colon"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    }
+  ]
+}

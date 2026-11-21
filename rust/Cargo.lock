@@ -2811,6 +2811,7 @@ name = "kasboek"
 version = "0.22.0"
 dependencies = [
  "block2 0.6.2",
+ "kb-db",
  "kb-i18n",
  "kb-rules",
  "kb-service",
@@ -2972,15 +2973,18 @@ name = "kb-service"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "flate2",
  "kb-core",
  "kb-crypto",
  "kb-db",
  "kb-oseal",
  "kb-session",
  "qrcode",
+ "rusqlite",
  "rustls",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "ureq",
  "zeroize",
