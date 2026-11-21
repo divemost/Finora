@@ -91,7 +91,8 @@ fn list_backups(folder: &Path, zone: &dyn LocalZone) -> Result<Vec<Found>, AppEr
     names.sort();
     let mut found = Vec::with_capacity(names.len());
     for name in names {
-        let meta = std::fs::metadata(folder.join(&name)).map_err(|_| AppError::failed())?;
+        // Only plain files: a link, a folder or an entry that can't be read is not a backup (and is never deleted).
+        let Some(meta) = std::fs::symlink_metadata(folder.join(&name)).ok().filter(|m| m.is_file()) else { continue };
         let modified = meta
             .modified()
             .ok()
@@ -103,8 +104,31 @@ fn list_backups(folder: &Path, zone: &dyn LocalZone) -> Result<Vec<Found>, AppEr
     Ok(found)
 }
 
+/// Removes the `.partial` files of a write that a crash cut short, once they are over an hour old (a write in progress is
+/// younger than that).
+fn sweep_partials(folder: &Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !(name.starts_with("kasboek-backup-") && name.ends_with(".partial")) {
+            continue;
+        }
+        let old = std::fs::symlink_metadata(entry.path())
+            .ok()
+            .filter(|m| m.is_file())
+            .and_then(|m| m.modified().ok())
+            .is_some_and(|t| t.elapsed().is_ok_and(|age| age > PARTIAL_AGE));
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+const PARTIAL_AGE: std::time::Duration = std::time::Duration::from_secs(3600);
+
 /// Thins out the backups by tier. Only touches files Kasboek named.
 fn prune(folder: &Path, zone: &dyn LocalZone, now_ms: i64) -> Result<(), AppError> {
+    sweep_partials(folder);
     let entries: Vec<BackupEntry> = list_backups(folder, zone)?.into_iter().map(|f| BackupEntry { name: f.name, time: f.time }).collect();
     for name in plan_retention(&entries, now_ms).remove {
         let _ = std::fs::remove_file(folder.join(name));
@@ -146,21 +170,38 @@ pub(crate) fn run_auto_backup_if_due(ctx: &JobCtx, zone: &dyn LocalZone, max_age
     run_auto_backup(ctx, zone).map(Some)
 }
 
-/// `runAutoBackupSync`: the backup right before the database closes (lock, quit), on the database worker. `None` when
-/// automatic backups are off or the folder is not there. The thinning out is best effort, as the TypeScript's.
-pub(crate) fn run_auto_backup_sync(w: &mut Worker, zone: &dyn LocalZone) -> Result<Option<String>, AppError> {
+/// A backup that is encoded and noted in the settings but not written yet: the part of `runAutoBackupSync` that has to happen
+/// before the database closes is done, the slow part (a drive that may be slow or gone) is [`write`](Self::write).
+pub(crate) struct PendingBackup {
+    folder: PathBuf,
+    file: PathBuf,
+    bytes: Vec<u8>,
+    now_ms: i64,
+}
+
+impl PendingBackup {
+    /// Writes the file, then thins out the folder (best effort, as the TypeScript's). Run it off the database worker.
+    pub(crate) fn write(self, zone: &dyn LocalZone) -> Result<String, AppError> {
+        write_atomic(&self.file, &self.bytes)?;
+        let _ = prune(&self.folder, zone, self.now_ms);
+        Ok(self.file.to_string_lossy().into_owned())
+    }
+}
+
+/// `runAutoBackupSync`: the backup right before the database closes (lock, quit), on the database worker, which must not wait
+/// for a drive: the data is read and encrypted here, `lastBackupAt` is written, and the finished bytes go back to be written by
+/// another thread. `None` when automatic backups are off or the folder is not there.
+pub(crate) fn run_auto_backup_sync(w: &mut Worker, zone: &dyn LocalZone) -> Result<Option<PendingBackup>, AppError> {
     let s = settings::get_settings(w.core().db()?)?;
     let Some(folder) = auto_folder(&s) else { return Ok(None) };
     let now = w.now_ms();
     let file = folder.join(backup_file_name(now, zone));
     let encoded = encode_current(w, TransferKind::Backup)?;
-    write_atomic(&file, &encoded.bytes)?;
     let mut patch = Map::new();
     patch.insert("lastBackupAt".into(), Value::String(iso(now)));
     patch.insert("lastBackupFile".into(), json_string(&file));
     settings::update_settings(w.core().db()?, &patch)?;
-    let _ = prune(&folder, zone, now);
-    Ok(Some(file.to_string_lossy().into_owned()))
+    Ok(Some(PendingBackup { folder, file, bytes: encoded.bytes, now_ms: now }))
 }
 
 /* ---------- Operations ---------- */
@@ -240,7 +281,7 @@ pub(crate) fn pick(ctx: &JobCtx, name: &str) -> Result<Value, AppError> {
     let folder = folder_of(&read_settings(ctx)?);
     let folder = folder.filter(|_| is_auto_backup_name(name)).ok_or_else(not_found)?;
     let file = folder.join(name);
-    if !file.metadata().is_ok_and(|m| m.is_file()) {
+    if !file.symlink_metadata().is_ok_and(|m| m.is_file()) {
         return Err(not_found());
     }
     describe(ctx, &file)
@@ -261,5 +302,11 @@ fn pick_op(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 fn reveal_folder(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     no_input(input)?;
     let folder = folder_of(&read_settings(ctx)?);
+    // Only a real folder is opened: not a link, which could lead anywhere, and not a file (that would start a program). A folder
+    // that is not there (an unplugged drive) is still handed over, as the TypeScript does: there is nothing to follow.
+    let folder = folder.filter(|f| match f.symlink_metadata() {
+        Ok(m) => m.is_dir(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    });
     Ok(json!({ "ok": folder.is_some_and(|f| ctx.desktop().open_path(&f)) }))
 }

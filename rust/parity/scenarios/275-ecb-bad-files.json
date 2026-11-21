@@ -1,0 +1,109 @@
+{
+  "name": "fx.updateEcb: html instead of a zip, a zip without a CSV, a CSV without the Date heading, an empty CSV, stored and later entries, odd cells",
+  "service": true,
+  "http": [
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "body": "<html><body>Blocked</body></html>"
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJlqGphA2BwAAAAUAAAAKAAAAcmVhZG1lLnR4dMtIzcnJBwBQSwECFAMUAAAACAAAACZahqYQNgcAAAAFAAAACgAAAAAAAAAAAAAAgAEAAAAAcmVhZG1lLnR4dFBLBQYAAAAAAQABADgAAAAvAAAAAAA="
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJloBvWf7GwAAABkAAAAFAAAAeC5DU1ZzSazUCQ124eUyMjAy1TUw1DUw0jHUM+TlAgBQSwECFAMUAAAACAAAACZaAb1n+xsAAAAZAAAABQAAAAAAAAAAAAAAgAEAAAAAeC5DU1ZQSwUGAAAAAAEAAQAzAAAAPgAAAAAA"
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJlp7Ajk8BwAAAAUAAAAFAAAAeC5jc3bj5VLg5QIAUEsBAhQDFAAAAAgAAAAmWnsCOTwHAAAABQAAAAUAAAAAAAAAAAAAAIABAAAAAHguY3N2UEsFBgAAAAABAAEAMwAAACoAAAAAAA=="
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAAAAAAJlrO/VJtKQIAACkCAAASAAAAZXVyb2Z4cmVmLWhpc3QuY3N2RGF0ZSxVU0QsSlBZLEJHTixDWkssREtLLEdCUCxIVUYsUExOLENIRixTRUssTi9BLA0KMjAyNS0wMS0wNiwxLjAyODksMTYyLjMxLDEuOTU1OCwyNS4xNzEsNy40NjA1LDAuODM1NjAsNDEzLjQwLDQuMjczNSwwLjkzODgsMTEuNTA4MCxOL0EsDQoyMDI1LTAxLTAzLDEuMDMwMCwxNjIuNzYsMS45NTU4LDI1LjE5MCw3LjQ2MTQsMC44MzQ0MCw0MTIuOTAsNC4yNjEwLDAuOTM5NSwxMS40OTUwLE4vQSwNCjIwMjUtMDEtMDIsMS4wMzIxLDE2Mi41OCwxLjk1NTgsMjUuMjgwLDcuNDYxOCwwLjgyOTUwLDQxMy4wMCw0LjI2ODAsMC45NDAwLDExLjUyNTAsTi9BLA0KMjAyNS0wMS0wMSxOL0EsTi9BLE4vQSxOL0EsTi9BLE4vQSxOL0EsTi9BLE4vQSxOL0EsTi9BLA0KMjAyNC0xMi0zMSwxLjAzODksMTYzLjA2LDEuOTU1OCwyNS4xODUsNy40NTczLDAuODI5MTgsNDExLjM1LDQuMjc1MCwwLjk0MTIsMTEuNDU5MCxOL0EsDQoyMDI0LTEyLTMwLDEuMDQ0NCwxNjMuMDAsMS45NTU4LDI1LjE2NCw3LjQ1NzMsMC44MzAzMCw0MTEuODAsNC4yNzYwLDAuOTQwMiwxMS40NzAwLE4vQSwNClBLAQIUAxQAAAAAAAAAJlrO/VJtKQIAACkCAAASAAAAAAAAAAAAAACAAQAAAABldXJvZnhyZWYtaGlzdC5jc3ZQSwUGAAAAAAEAAQBAAAAAWQIAAAAA"
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJlqDFtyMAwAAAAEAAAAFAAAAYS50eHSrAABQSwMEFAAAAAgAAAAmWs79Um33AAAAKQIAAAUAAABiLmNzdo3RwU7DMAwG4DsSb+IG27ET58go20TRNGnaAW4ceAPeX8TOEGW7cKiqWsqX33/nj69POJ9meDm+wWZ3gKf3BeZlgd3mCPvzFo6vfbbfwul5gcPDI9zfMbJOSBMWoIRsDahwytS/mqoBa6JKUJMUVMBkWQuCUE7SX4lr9mnLZkCUFA2v4exwRgy4ljXcMGCSgMVF4tQCLoQBN3VYmt7AHDBTwF38hdkusDnMftYT44AtYPFEPTHfwhSD/z5xUCbiKVrDHB322/6sauqJtOaRqCeTfnsvzzvUkYg4VtWG1zA6LCIDxjVcZAXnXnTANn5Ouaw64Io/8DdQSwMEFAAAAAgAAAAmWkXGwSsKAAAACAAAAAUAAABjLmNzdnNJrNQJDXbhAgBQSwECFAMUAAAACAAAACZagxbcjAMAAAABAAAABQAAAAAAAAAAAAAAgAEAAAAAYS50eHRQSwECFAMUAAAACAAAACZazv1SbfcAAAApAgAABQAAAAAAAAAAAAAAgAEmAAAAYi5jc3ZQSwECFAMUAAAACAAAACZaRcbBKwoAAAAIAAAABQAAAAAAAAAAAAAAgAFAAQAAYy5jc3ZQSwUGAAAAAAMAAwCZAAAAbQEAAAAA"
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJlo1DHaLSAAAAH4AAAAFAAAAeC5jc3ZzSSxJ1QkNdtHhMjIwMtU1MNQ1MNIxTDVAcI11FIz0TBUQAiY6SLKmOrqGCJ6ZTmJSMphrYGhgroMkY6FjUGGIpM9ShwsoDQBQSwECFAMUAAAACAAAACZaNQx2i0gAAAB+AAAABQAAAAAAAAAAAAAAgAEAAAAAeC5jc3ZQSwUGAAAAAAEAAQAzAAAAawAAAAAA"
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "body": ""
+    },
+    {
+      "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
+      "bodyBase64": "UEsDBBQAAAAIAAAAJlrO/VJt9wAAACkCAAASAAAAZXVyb2Z4cmVmLWhpc3QuY3N2jdHBTsMwDAbgOxJv4gbbsRPnyCjbRNE0adoBbhx4A95fxM4QZbtwqKpaypfff+ePr084n2Z4Ob7BZneAp/cF5mWB3eYI+/MWjq99tt/C6XmBw8Mj3N8xsk5IExaghGwNqHDK1L+aqgFrokpQkxRUwGRZC4JQTtJfiWv2actmQJQUDa/h7HBGDLiWNdwwYJKAxUXi1AIuhAE3dVia3sAcMFPAXfyF2S6wOcx+1hPjgC1g8UQ9Md/CFIP/PnFQJuIpWsMcHfbb/qxq6om05pGoJ5N+ey/PO9SRiDhW1YbXMDosIgPGNVxkBededMA2fk65rDrgij/wN1BLAQIUAxQAAAAIAAAAJlrO/VJt9wAAACkCAAASAAAAAAAAAAAAAACAAQAAAABldXJvZnhyZWYt"
+    }
+  ],
+  "steps": [
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking"
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Dollars",
+        "currency": "USD"
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Pounds",
+        "currency": "GBP"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2025-01-02",
+        "amountCents": -1000,
+        "description": "Lunch"
+      }
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.rates",
+      "input": {
+        "currency": "USD"
+      }
+    },
+    {
+      "op": "fx.status"
+    }
+  ]
+}

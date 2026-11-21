@@ -41,6 +41,12 @@ pub fn os_seal_available(data_dir: &std::path::Path) -> bool {
 }
 pub use prefs_store::update_prefs_key;
 
+/// Starts this program again with the same arguments (`app.relaunch()` of Electron). Call it after `AppService::shutdown`, so
+/// that the new process finds the data folder closed; the caller then exits.
+pub fn relaunch() -> std::io::Result<()> {
+    std::process::Command::new(std::env::current_exe()?).args(std::env::args_os().skip(1)).spawn().map(|_| ())
+}
+
 pub type OpFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, AppError>> + Send + 'a>>;
 
 /// The steps of the loading screen (section 5 of the plan); each has a fixed share of the bar.
@@ -84,6 +90,9 @@ pub enum AppEvent {
     BackupFailed { message: String },
     #[serde(rename = "insights.updated")]
     InsightsUpdated { month: String },
+    /// `app.restart` was asked: the app ends its event loop, calls `AppService::shutdown`, then [`relaunch`]es and exits.
+    #[serde(rename = "app.restart")]
+    Restart,
     #[serde(rename = "load.progress")]
     LoadProgress { step: LoadStep, done: u64, total: u64 },
     /// Any other event of the contract, as the bridge would send it.

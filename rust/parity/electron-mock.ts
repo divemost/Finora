@@ -24,6 +24,8 @@ export interface HttpEntry {
   body?: string
   /** Event data strings, served as `data: <text>` lines each followed by a blank line (the same as the Rust FakeHttp). */
   sse?: string[]
+  /** A binary body (a ZIP), as base64. */
+  bodyBase64?: string
 }
 
 const nextDialog = (state: MockState): string | null => state.dialogs?.shift() ?? null
@@ -34,7 +36,7 @@ async function fakeFetch(state: MockState, url: unknown, init?: { method?: strin
   state.requests?.push({ method: init?.method ?? 'GET', url: text, body: typeof body === 'string' ? body : body instanceof Uint8Array ? Buffer.from(body).toString('utf8') : null })
   const next = state.http?.shift()
   if (!next || next.url !== text) throw new Error(`unexpected request ${text}`)
-  const served = next.sse ? next.sse.map((e) => `data: ${e}\n\n`).join('') : (next.body ?? '')
+  const served = next.bodyBase64 !== undefined ? Buffer.from(next.bodyBase64, 'base64') : next.sse ? next.sse.map((e) => `data: ${e}\n\n`).join('') : (next.body ?? '')
   return new Response(served, { status: next.status ?? 200 })
 }
 

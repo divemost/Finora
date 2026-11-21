@@ -18,7 +18,7 @@
 //! Desktop and network (plan section 11, O0), served identically by the TypeScript runner: `"service": true` runs the steps
 //! through a `kb_service::CoreService` (service operations on job threads, then `auth.*`, then kb-core) instead of a bare
 //! `Core`; `"dialogs": [path | null, ...]` answers the file dialogs in the order they are opened (`null` cancels);
-//! `"http": [{"url", "status"?, "body"? | "sse"?}, ...]` answers the requests in order (a request for another URL fails), and
+//! `"http": [{"url", "status"?, "body"? | "sse"? | "bodyBase64"?}, ...]` answers the requests in order (a request for another URL fails), and
 //! the requests seen are printed as `requests` (`method`, `url`, `body`); `"readFiles": [path, ...]` prints those files as
 //! `files` (null when missing). In every string of the scenario `$tmp` is the scenario's temporary folder, and in every string
 //! of a result that folder is printed as `$tmp` again. A service scenario runs `@lock` and `@unlock` as `auth.lock` and

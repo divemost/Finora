@@ -11,7 +11,7 @@ use crate::jobs::Cancel;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A reply is refused above this many bytes unless the request says otherwise.
 pub const DEFAULT_MAX_BODY: usize = 32 * 1024 * 1024;
@@ -135,25 +135,103 @@ impl UreqHttp {
             .http_status_as_error(false)
             .user_agent("Kasboek")
             .timeout_global(Some(Duration::from_secs(60)))
+            // Redirects are followed by `call`, which drops secret headers when the origin changes.
+            .max_redirects(0)
+            .max_redirects_will_error(false)
             .build()
             .new_agent();
         Self { agent }
     }
 
+    /// One request, following up to [`MAX_REDIRECTS`] redirects by hand: a header that may hold a secret (an API key, a
+    /// token, cookies) is only sent on to the origin it was meant for, and a redirect from https to http is refused.
     fn call(&self, req: &HttpRequest) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+        let started = Instant::now();
+        let total = req.timeout.unwrap_or(DEFAULT_TIMEOUT);
+        let (mut url, mut method, mut headers, mut body) = (req.url.clone(), req.method.clone(), req.headers.clone(), req.body.clone());
+        for _ in 0..=MAX_REDIRECTS {
+            let left = total.checked_sub(started.elapsed()).filter(|d| !d.is_zero()).ok_or(HttpError::Timeout)?;
+            let response = self.once(&method, &url, &headers, body.clone(), left)?;
+            let status = response.status().as_u16();
+            let location = response.headers().get("location").and_then(|v| v.to_str().ok());
+            let (true, Some(location)) = (matches!(status, 301 | 302 | 303 | 307 | 308), location) else { return Ok(response) };
+            let next = next_hop(&url, location)?;
+            let same_origin = origin_of(&url) == origin_of(&next);
+            let to_get = status == 303 || (matches!(status, 301 | 302) && method == "POST");
+            if to_get {
+                if method != "HEAD" {
+                    method = "GET".into();
+                }
+                body = None;
+                headers.retain(|(n, _)| !n.eq_ignore_ascii_case("content-type") && !n.eq_ignore_ascii_case("content-length"));
+            } else if body.is_some() && !same_origin {
+                return Err(HttpError::Network("refusing to send a request body to another site".into()));
+            }
+            if !same_origin {
+                headers.retain(|(n, _)| SAFE_ACROSS_ORIGINS.iter().any(|s| n.eq_ignore_ascii_case(s)));
+            }
+            url = next;
+        }
+        Err(HttpError::Network("too many redirects".into()))
+    }
+
+    fn once(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(String, String)],
+        body: Option<Vec<u8>>,
+        timeout: Duration,
+    ) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
         use ureq::RequestExt;
-        let mut builder = ureq::http::Request::builder().method(req.method.as_str()).uri(req.url.as_str());
-        for (name, value) in &req.headers {
+        let mut builder = ureq::http::Request::builder().method(method).uri(url);
+        for (name, value) in headers {
             builder = builder.header(name.as_str(), value.as_str());
         }
-        let request = builder.body(req.body.clone().unwrap_or_default()).map_err(|e| HttpError::Network(e.to_string()))?;
-        let call = request.with_agent(&self.agent);
-        match req.timeout {
-            Some(t) => call.configure().timeout_global(Some(t)).run(),
-            None => call.run(),
-        }
-        .map_err(map_error)
+        let request = builder.body(body.unwrap_or_default()).map_err(|e| HttpError::Network(e.to_string()))?;
+        request.with_agent(&self.agent).configure().timeout_global(Some(timeout)).run().map_err(map_error)
     }
+}
+
+/// Redirects followed per call.
+const MAX_REDIRECTS: usize = 5;
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
+/// The headers that go along to another origin after a redirect; everything else (keys, tokens, cookies) stays behind.
+const SAFE_ACROSS_ORIGINS: [&str; 4] = ["accept", "accept-language", "user-agent", "range"];
+
+/// `(scheme, host, port)` of a URL, lower case, with the default port filled in.
+fn origin_of(url: &str) -> Option<(String, String, u16)> {
+    let uri: ureq::http::Uri = url.parse().ok()?;
+    let scheme = uri.scheme_str()?.to_ascii_lowercase();
+    let port = uri.port_u16().unwrap_or(if scheme == "https" { 443 } else { 80 });
+    Some((scheme, uri.host()?.to_ascii_lowercase(), port))
+}
+
+/// The URL a redirect from `from` points to (`location` may be relative). A redirect from https to anything else is refused.
+fn next_hop(from: &str, location: &str) -> Result<String, HttpError> {
+    let bad = || HttpError::Network("the redirect is not a usable address".into());
+    let uri: ureq::http::Uri = from.parse().map_err(|_| bad())?;
+    let (scheme, authority) = (uri.scheme_str().ok_or_else(bad)?, uri.authority().ok_or_else(bad)?);
+    let has_scheme =
+        location.split_once(':').is_some_and(|(s, _)| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b)));
+    let next = if has_scheme {
+        location.to_owned()
+    } else if let Some(rest) = location.strip_prefix("//") {
+        format!("{scheme}://{rest}")
+    } else if location.starts_with('/') {
+        format!("{scheme}://{authority}{location}")
+    } else {
+        let dir = uri.path().rsplit_once('/').map_or("", |(d, _)| d);
+        format!("{scheme}://{authority}{dir}/{location}")
+    };
+    let to = origin_of(&next).ok_or_else(bad)?;
+    if scheme.eq_ignore_ascii_case("https") && to.0 != "https" {
+        return Err(HttpError::Network("refusing a redirect from https to http".into()));
+    }
+    if to.0 != "http" && to.0 != "https" {
+        return Err(bad());
+    }
+    Ok(next)
 }
 
 fn map_error(e: ureq::Error) -> HttpError {
@@ -196,8 +274,8 @@ impl Http for UreqHttp {
     }
 }
 
-/// One recorded answer of a scenario's `http` list: `{"url", "status"?, "body"? | "sse"?}`. `sse` is a list of event data
-/// strings and is served as `data: <text>` lines each followed by a blank line.
+/// One recorded answer of a scenario's `http` list: `{"url", "status"?, "body"? | "sse"? | "bodyBase64"?}`. `sse` is a list of
+/// event data strings and is served as `data: <text>` lines each followed by a blank line; `bodyBase64` is a binary body (a ZIP).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Recorded {
     pub url: String,
@@ -214,6 +292,9 @@ impl Recorded {
     pub fn from_json(entry: &serde_json::Value) -> Option<Self> {
         let url = entry.get("url")?.as_str()?.to_owned();
         let status = entry.get("status").and_then(serde_json::Value::as_u64).unwrap_or(200) as u16;
+        if let Some(encoded) = entry.get("bodyBase64").and_then(serde_json::Value::as_str) {
+            return Some(Self { url, status, body: kb_crypto::encoding::base64_decode(encoded)? });
+        }
         let body = match entry.get("sse").and_then(serde_json::Value::as_array) {
             Some(events) => events.iter().filter_map(serde_json::Value::as_str).map(|e| format!("data: {e}\n\n")).collect(),
             None => entry.get("body").and_then(serde_json::Value::as_str).unwrap_or_default().to_owned(),
@@ -268,5 +349,98 @@ impl Http for FakeHttp {
             line(text);
         }
         Ok(answer.status)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::mpsc::{channel, Receiver};
+
+    /// A server on a free loopback port that answers each connection with the next reply and sends back the request it read.
+    fn serve(replies: Vec<String>) -> (u16, Receiver<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            for reply in replies {
+                let Ok((mut conn, _)) = listener.accept() else { return };
+                let mut seen = Vec::new();
+                let mut buf = [0u8; 1024];
+                while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match conn.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => seen.extend_from_slice(&buf[..n]),
+                    }
+                }
+                let _ = tx.send(String::from_utf8_lossy(&seen).to_lowercase());
+                let _ = conn.write_all(reply.as_bytes());
+            }
+        });
+        (port, rx)
+    }
+
+    fn redirect(status: u16, to: &str) -> String {
+        format!("HTTP/1.1 {status} Moved\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    }
+
+    const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
+
+    #[test]
+    fn a_redirect_to_another_origin_leaves_secret_headers_behind() {
+        let (b, seen_b) = serve(vec![OK.into()]);
+        let (a, seen_a) = serve(vec![redirect(302, &format!("http://127.0.0.1:{b}/next"))]);
+        let req = HttpRequest::get(&format!("http://127.0.0.1:{a}/start")).header("x-api-key", "SECRET-1").header("Accept", "text/plain");
+        let answer = UreqHttp::new().send(req).unwrap();
+        assert_eq!((answer.status, answer.body), (200, b"ok".to_vec()));
+        let (first, second) = (seen_a.recv().unwrap(), seen_b.recv().unwrap());
+        assert!(first.contains("x-api-key: secret-1"));
+        assert!(second.starts_with("get /next "), "{second}");
+        assert!(!second.contains("secret-1") && !second.contains("x-api-key"), "{second}");
+        assert!(second.contains("accept: text/plain"));
+    }
+
+    #[test]
+    fn a_redirect_within_the_origin_keeps_the_headers() {
+        let (a, seen) = serve(vec![redirect(307, "/again"), OK.into()]);
+        let req = HttpRequest::get(&format!("http://127.0.0.1:{a}/start")).header("x-api-key", "SECRET-2");
+        assert_eq!(UreqHttp::new().send(req).unwrap().status, 200);
+        let (first, second) = (seen.recv().unwrap(), seen.recv().unwrap());
+        assert!(first.contains("x-api-key: secret-2") && second.contains("x-api-key: secret-2") && second.starts_with("get /again "));
+    }
+
+    #[test]
+    fn a_post_is_not_sent_on_to_another_origin_and_a_303_turns_into_a_get() {
+        let (b, _seen_b) = serve(vec![OK.into()]);
+        let (a, _seen_a) = serve(vec![redirect(307, &format!("http://127.0.0.1:{b}/x"))]);
+        let err = UreqHttp::new().send(HttpRequest::post(&format!("http://127.0.0.1:{a}/"), b"secret body".to_vec())).unwrap_err();
+        assert!(matches!(err, HttpError::Network(m) if m.contains("request body")));
+        let (a, seen) = serve(vec![redirect(303, "/get"), OK.into()]);
+        let req = HttpRequest::post(&format!("http://127.0.0.1:{a}/"), b"x".to_vec()).header("Content-Type", "application/json");
+        assert_eq!(UreqHttp::new().send(req).unwrap().status, 200);
+        let _ = seen.recv().unwrap();
+        let second = seen.recv().unwrap();
+        assert!(second.starts_with("get /get ") && !second.contains("content-type"), "{second}");
+    }
+
+    #[test]
+    fn redirects_are_limited() {
+        let (a, _seen) = serve((0..=MAX_REDIRECTS).map(|_| redirect(302, "/loop")).collect());
+        let err = UreqHttp::new().send(HttpRequest::get(&format!("http://127.0.0.1:{a}/"))).unwrap_err();
+        assert!(matches!(err, HttpError::Network(m) if m.contains("too many")));
+    }
+
+    #[test]
+    fn next_hop_resolves_addresses_and_refuses_a_downgrade() {
+        assert_eq!(next_hop("https://a.example/x/y?q=1", "/z").unwrap(), "https://a.example/z");
+        assert_eq!(next_hop("https://a.example/x/y", "z").unwrap(), "https://a.example/x/z");
+        assert_eq!(next_hop("https://a.example/x", "//b.example/p").unwrap(), "https://b.example/p");
+        assert_eq!(next_hop("http://a.example/x", "https://b.example/").unwrap(), "https://b.example/");
+        assert!(matches!(next_hop("https://a.example/x", "http://b.example/"), Err(HttpError::Network(m)) if m.contains("https to http")));
+        assert!(next_hop("https://a.example/x", "ftp://b.example/").is_err());
+        assert_ne!(origin_of("https://a.example/"), origin_of("https://a.example:444/"));
+        assert_eq!(origin_of("https://A.example/"), origin_of("https://a.example:443/"));
     }
 }

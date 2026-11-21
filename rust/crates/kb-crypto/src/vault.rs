@@ -16,7 +16,7 @@ pub struct Totp {
     pub last_step: i64,
 }
 
-#[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Serialize, Clone, PartialEq, Eq)]
 pub struct Vault {
     /// Database encryption key, hex.
     #[serde(rename = "dbKey")]
@@ -26,6 +26,42 @@ pub struct Vault {
     /// Fields written by a newer version, kept so a re-seal does not drop them.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// Read field by field, without `#[serde(flatten)]`: flatten buffers every value in a tree that is never wiped, and the database
+/// key would be left behind in freed memory. Here `dbKey` and the TOTP secret go straight into `Zeroizing` strings.
+impl<'de> Deserialize<'de> for Vault {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = Vault;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a vault")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Vault, A::Error> {
+                use serde::de::Error;
+                let (mut db_key, mut totp, mut seen_totp, mut extra) = (None::<Zeroizing<String>>, None, false, Map::new());
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "dbKey" if db_key.is_some() => return Err(A::Error::duplicate_field("dbKey")),
+                        "dbKey" => db_key = Some(map.next_value()?),
+                        "totp" if seen_totp => return Err(A::Error::duplicate_field("totp")),
+                        "totp" => {
+                            seen_totp = true;
+                            totp = map.next_value::<Option<Totp>>()?;
+                        }
+                        _ => {
+                            extra.insert(key, map.next_value()?);
+                        }
+                    }
+                }
+                Ok(Vault { db_key: db_key.ok_or_else(|| A::Error::missing_field("dbKey"))?, totp, extra })
+            }
+        }
+        deserializer.deserialize_map(Visit)
+    }
 }
 
 /// Debug output never shows secrets: the TOTP secret is redacted, only the non-secret step is shown.
@@ -68,6 +104,15 @@ mod tests {
         assert_eq!(open_vault(&master, &sealed).unwrap(), vault);
         assert_eq!(serde_json::to_string(&vault).unwrap(), r#"{"dbKey":"00ff","totp":{"secret":"ABC","lastStep":-1},"future":{"x":1}}"#);
         assert_eq!(open_vault(&[6u8; 32], &sealed).unwrap_err(), CryptoError::Corrupt);
+    }
+
+    #[test]
+    fn a_vault_is_read_without_flatten_and_keeps_the_rules_of_the_derive() {
+        let ok: Vault = serde_json::from_str(r#"{"future":1,"dbKey":"ab","totp":null}"#).unwrap();
+        assert_eq!((ok.db_key.as_str(), ok.totp.is_none(), ok.extra.len()), ("ab", true, 1));
+        for bad in [r#"{"totp":null}"#, r#"{"dbKey":"a","dbKey":"b"}"#, r#"{"dbKey":1}"#, r#"{"dbKey":"a","totp":{"secret":"x"}}"#, "[]"] {
+            assert!(serde_json::from_str::<Vault>(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

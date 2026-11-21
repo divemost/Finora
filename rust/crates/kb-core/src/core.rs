@@ -111,7 +111,27 @@ impl<S: Store> Core<S> {
         self.clock.local_today()
     }
 
+    /// `runOp`: the operation as the table has it, for whoever asks. The scenarios of the parity suite use it, as the TypeScript
+    /// tests use `runOp`, which does not look at who may ask.
     pub fn dispatch(&self, op: &str, input: Value, actor: Actor) -> Result<Value, AppError> {
+        dispatch(self, op, input, actor)
+    }
+
+    /// `dispatch` of src/main/ipc.ts, the entry point of the app: first the guards for who asks. The assistant only gets the
+    /// operations the table offers it (`assistant: true`; a tool list that leaves one out is not the only thing that keeps it
+    /// away), and while the assistant is switched off everything that needs it is refused, so a page that ignores the setting
+    /// still can't reach a provider.
+    pub fn dispatch_checked(&self, op: &str, input: Value, actor: Actor) -> Result<Value, AppError> {
+        if locked_refusal(op, self.is_unlocked()).is_none() {
+            if let Some(&(name, _, offered)) = OPS.iter().find(|(n, _, _)| *n == op) {
+                if actor == Actor::Assistant && !offered {
+                    return Err(AppError::new("op.denied", "This operation is not available to the assistant."));
+                }
+                if self.is_unlocked() && needs_assistant(name, actor, &input) && !assistant_enabled(self) {
+                    return Err(AppError::new("assistant.disabled", "The assistant is turned off. Turn it on in Settings → Assistant."));
+                }
+            }
+        }
         dispatch(self, op, input, actor)
     }
 }
@@ -119,6 +139,66 @@ impl<S: Store> Core<S> {
 /// The refusal for an operation that needs a login, or `None` when it may run: only the login operations work while locked.
 pub fn locked_refusal(op: &str, unlocked: bool) -> Option<AppError> {
     (!unlocked && !PUBLIC_OPS.contains(&op)).then(AppError::locked)
+}
+
+/// Operations that only exist for the assistant and everything that sends text to an AI provider (`ASSISTANT_OPS` in
+/// src/main/assistant-guard.ts). While the assistant is switched off each of them is refused, whoever asks.
+const ASSISTANT_OPS: &[&str] = &[
+    "assistant.status",
+    "assistant.setKey",
+    "assistant.models",
+    "assistant.clearKey",
+    "assistant.addProvider",
+    "assistant.renameProvider",
+    "assistant.removeProvider",
+    "assistant.configure",
+    "assistant.send",
+    "assistant.confirm",
+    "assistant.stop",
+    "assistant.reset",
+    "import.assist",
+    "import.assistPreview",
+    "import.assistStatus",
+    "import.assistCancel",
+    "import.pdfAssistPreview",
+    "import.pdfAssist",
+    "insights.preview",
+    "insights.run",
+    "insights.cancel",
+    "insights.status",
+    "memory.list",
+    "memory.remember",
+    "memory.add",
+    "memory.update",
+    "memory.forget",
+    "memory.forgetAll",
+    "memory.setEnabled",
+];
+
+/// Whether the operation needs the assistant to be switched on (`assistantRefusal`, but for the asker: `summary.review` is
+/// open to the assistant itself, which reaches it over MCP, and is only refused for the app's own pages). `assistant.configure`
+/// stays reachable for a patch that holds nothing but `mcpEnabled`.
+fn needs_assistant(op: &str, actor: Actor, input: &Value) -> bool {
+    if op == "summary.review" {
+        return actor != Actor::Assistant;
+    }
+    if !ASSISTANT_OPS.contains(&op) {
+        return false;
+    }
+    let mcp_only = op == "assistant.configure" && input.as_object().is_some_and(|m| !m.is_empty() && m.keys().all(|k| k == "mcpEnabled"));
+    !mcp_only
+}
+
+/// `assistantEnabled` as JavaScript reads it (on unless the setting says otherwise; unreadable counts as off).
+fn assistant_enabled<S: Store>(core: &Core<S>) -> bool {
+    let Ok(settings) = core.db().and_then(crate::settings::get_settings) else { return false };
+    match settings.get("assistantEnabled") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0 && !f.is_nan()),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
+    }
 }
 
 /// Never store secrets in the audit log.

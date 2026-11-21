@@ -646,3 +646,176 @@ fn erase_and_restore_carry_the_electron_backup_and_never_overwrite_a_live_one() 
     let orphan = f.dir.path().join(format!("account.electron.json.orphaned-{T0}"));
     assert_eq!(std::fs::read(orphan).unwrap(), b"stray");
 }
+
+/* ---------- Replacing the database (import) ---------- */
+
+mod swap {
+    use super::*;
+    use kb_crypto::vault::Vault;
+    use kb_db::{DbKey, OpenOptions, Store, SCHEMA_VERSION};
+    use kb_session::account::{create_account, Crypto};
+    use std::path::{Path, PathBuf};
+
+    const KEY2: &str = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
+
+    fn key2() -> DbKey {
+        DbKey::from_hex(KEY2).unwrap()
+    }
+
+    /// A staged database with a table `marker` under `KEY2`, at the schema version of the app unless `version` says otherwise.
+    fn staged(f: &Fixture, name: &str, version: Option<u32>) -> PathBuf {
+        let path = f.dir.path().join(name);
+        let db = SqliteStore::open(&path, &key2(), OpenOptions::default()).unwrap();
+        db.execute_script("CREATE TABLE marker (x INTEGER)").unwrap();
+        if let Some(v) = version {
+            db.execute_script(&format!("PRAGMA user_version = {v}")).unwrap();
+        }
+        path
+    }
+
+    /// The account, master key and vault of the import (password `PW2`, database key `KEY2`).
+    fn incoming(f: &Fixture) -> (kb_session::account::AccountData, kb_crypto::Master, Vault) {
+        let crypto = Crypto { clock: &*f.clock, rng: &SeededRng::new(9), cost: Argon2Cost { m: 64, t: 1, p: 1 } };
+        let made = create_account(&crypto, AuthMode::Password, Some(PW2), KEY2).unwrap();
+        (made.account, made.master, made.vault)
+    }
+
+    fn has_marker(s: &Session<SqliteStore>) -> bool {
+        s.db().unwrap().table_counts().unwrap().iter().any(|(t, _)| t == "marker")
+    }
+
+    fn replaced(f: &Fixture) -> PathBuf {
+        f.dir.path().join("kasboek.db.replaced")
+    }
+
+    #[test]
+    fn a_newer_or_unmigratable_staged_copy_stops_before_anything_is_replaced() {
+        let f = Fixture::new();
+        let (mut s, _) = setup_password(&f);
+        let (account_before, db_before) =
+            (std::fs::read(f.dir.path().join("account.json")).unwrap(), std::fs::read(f.dir.path().join("kasboek.db")).unwrap());
+        // Version 1 without its tables: the second migration fails.
+        for (name, version, code) in [("newer.db", SCHEMA_VERSION + 1, "db.newer_schema"), ("broken.db", 1, "")] {
+            let path = staged(&f, name, Some(version));
+            let (next, master, vault) = incoming(&f);
+            let err = s.replace_with_import(&path, next, master, vault, false).unwrap_err();
+            if !code.is_empty() {
+                assert_eq!(err.code, code);
+            }
+            assert!(s.is_unlocked(), "{name}: the session stays as it was");
+            assert!(path.exists() && !replaced(&f).exists());
+            assert_eq!(std::fs::read(f.dir.path().join("account.json")).unwrap(), account_before);
+            assert_eq!(std::fs::read(f.dir.path().join("kasboek.db")).unwrap(), db_before);
+        }
+    }
+
+    #[test]
+    fn a_swap_opens_the_new_database_with_the_new_account_and_leaves_no_old_file() {
+        let f = Fixture::new();
+        let (mut s, _) = setup_password(&f);
+        // Leftovers of the old database that must never be applied to the new one.
+        for suffix in ["-journal", "-wal", "-shm"] {
+            std::fs::write(f.dir.path().join(format!("kasboek.db{suffix}")), b"stale").unwrap();
+        }
+        let path = staged(&f, "import-1.db", None);
+        let (next, master, vault) = incoming(&f);
+        s.replace_with_import(&path, next, master, vault, false).unwrap();
+        assert!(has_marker(&s) && !path.exists() && !replaced(&f).exists());
+        for suffix in ["-journal", "-wal", "-shm"] {
+            assert!(!f.dir.path().join(format!("kasboek.db{suffix}")).exists());
+        }
+        s.lock(LockReason::User, true);
+        s.unlock(&pw_input(PW2)).unwrap();
+        assert!(has_marker(&s));
+    }
+
+    #[test]
+    fn a_failure_after_the_swap_puts_back_the_old_database_and_the_old_account_file() {
+        let f = Fixture::new();
+        let (mut s, _) = setup_password(&f);
+        let (account_before, db_before) =
+            (std::fs::read(f.dir.path().join("account.json")).unwrap(), std::fs::read(f.dir.path().join("kasboek.db")).unwrap());
+        let path = staged(&f, "import-2.db", None);
+        let (next, master, vault) = incoming(&f);
+        // A directory where the account file's temporary copy goes: saving the new account fails.
+        std::fs::create_dir(f.dir.path().join("account.json.tmp")).unwrap();
+        assert!(s.replace_with_import(&path, next, master, vault, false).is_err());
+        assert!(!s.is_unlocked());
+        assert_eq!(std::fs::read(f.dir.path().join("account.json")).unwrap(), account_before);
+        assert_eq!(std::fs::read(f.dir.path().join("kasboek.db")).unwrap(), db_before);
+        assert!(!replaced(&f).exists());
+        std::fs::remove_dir(f.dir.path().join("account.json.tmp")).unwrap();
+        s.unlock(&pw_input(PW)).unwrap();
+        assert!(!has_marker(&s), "the old data is back");
+    }
+
+    #[test]
+    fn an_old_database_that_is_still_waiting_is_never_overwritten() {
+        let f = Fixture::new();
+        let (mut s, _) = setup_password(&f);
+        std::fs::write(replaced(&f), b"an earlier swap").unwrap();
+        let path = staged(&f, "import-3.db", None);
+        let (next, master, vault) = incoming(&f);
+        assert_eq!(s.replace_with_import(&path, next, master, vault, false).unwrap_err().code, "transfer.swap_pending");
+        assert_eq!(std::fs::read(replaced(&f)).unwrap(), b"an earlier swap");
+        assert!(s.is_unlocked() && path.exists());
+    }
+
+    fn files_in(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_crash_between_the_two_renames_is_undone_at_start() {
+        let f = Fixture::new();
+        let (mut s, _) = setup_password(&f);
+        s.lock(LockReason::User, true);
+        drop(s);
+        // The old database was moved aside, the new one never came.
+        std::fs::rename(f.dir.path().join("kasboek.db"), replaced(&f)).unwrap();
+        let mut s = f.session();
+        assert!(f.dir.path().join("kasboek.db").exists() && !replaced(&f).exists());
+        s.unlock(&pw_input(PW)).unwrap();
+        assert!(s.is_unlocked());
+    }
+
+    #[test]
+    fn a_crash_after_the_swap_keeps_whichever_database_opens_with_the_account() {
+        // The old account is still in force: the new database does not open, the old one waits and comes back.
+        let f = Fixture::new();
+        let (mut s, _) = setup_password(&f);
+        s.lock(LockReason::User, true);
+        drop(s);
+        let db = f.dir.path().join("kasboek.db");
+        std::fs::copy(&db, replaced(&f)).unwrap();
+        std::fs::copy(staged(&f, "x.db", None), &db).unwrap();
+        std::fs::remove_file(f.dir.path().join("x.db")).unwrap();
+        let mut s = f.session();
+        s.unlock(&pw_input(PW)).unwrap();
+        assert!(!has_marker(&s) && !replaced(&f).exists());
+        // The new account is in force and the new database is in place: the old one waiting is removed.
+        let f = Fixture::new();
+        let (mut s, _) = setup_password(&f);
+        let path = staged(&f, "import-4.db", None);
+        let (next, master, vault) = incoming(&f);
+        s.replace_with_import(&path, next, master, vault, false).unwrap();
+        s.lock(LockReason::User, true);
+        drop(s);
+        std::fs::write(replaced(&f), b"old data").unwrap();
+        let mut s = f.session();
+        s.unlock(&pw_input(PW2)).unwrap();
+        assert!(has_marker(&s) && !replaced(&f).exists());
+    }
+
+    #[test]
+    fn stale_staged_copies_and_snapshots_are_swept_at_start() {
+        let f = Fixture::new();
+        for name in ["import-old.db", "import-old.db-journal", "snapshot-1.tmp", "notes.txt", "import-note.txt"] {
+            std::fs::write(f.dir.path().join(name), b"x").unwrap();
+        }
+        let _ = f.session();
+        assert_eq!(files_in(f.dir.path()), ["import-note.txt", "notes.txt"]);
+    }
+}

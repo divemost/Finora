@@ -1,0 +1,29 @@
+{
+  "name": "fx.updateEcb with only euro (or a currency the ECB does not publish): no request, the last update is noted",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking"
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Rand-ish",
+        "currency": "XOF"
+      }
+    },
+    {
+      "op": "fx.updateEcb"
+    },
+    {
+      "op": "fx.status"
+    },
+    {
+      "op": "settings.get"
+    }
+  ]
+}

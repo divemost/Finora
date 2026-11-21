@@ -1,0 +1,190 @@
+{
+  "name": "export.csv: input the contract refuses (labels count, long labels, dates, unknown keys)",
+  "service": true,
+  "dialogs": [
+    "$tmp/out.csv"
+  ],
+  "readFiles": [
+    "$tmp/out.csv"
+  ],
+  "steps": [
+    {
+      "op": "export.csv"
+    },
+    {
+      "op": "export.csv",
+      "input": {}
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "a"
+        ],
+        "defaultName": "x.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "b",
+          "b",
+          "b",
+          "b",
+          "b",
+          "b",
+          "b",
+          "b",
+          "b"
+        ],
+        "defaultName": "x.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "from": "2026-13-01"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "x.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "direction": "sideways"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "x.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "extra": 1
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "x.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "x.csv",
+        "more": 1
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "accountId": 0
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "x.csv"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    }
+  ]
+}

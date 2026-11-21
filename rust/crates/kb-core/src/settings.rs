@@ -90,6 +90,8 @@ const UNTRUSTED_AFTER_IMPORT: [&str; 11] = [
 /// memory, agreements, API keys, and the sync key unless this is a join) goes back to the defaults. One transaction.
 /// `assistantEnabled` is not in that list: an import never switches the assistant on, and when it is off on this computer
 /// (`assistant_off`) it is written off again, whatever the file says.
+/// At first setup nothing is unlocked, so `assistant_off` is false and the value of the file stands (there is no setting of this
+/// computer to protect yet); the caller passes `true` only for an import while logged in and the assistant not switched on.
 /// Returns which of those actually held something, in the order of `ImportReset` in src/shared/types.ts.
 pub fn reset_imported_settings<S: Store>(store: &S, keep_sync_key: bool, assistant_off: bool) -> AppResult<Vec<&'static str>> {
     Ok(store.transaction::<_, kb_db::DbError, _>(|s| {

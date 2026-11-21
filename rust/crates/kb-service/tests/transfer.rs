@@ -534,11 +534,15 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     b.clock.advance(5000);
     b.account("Savings");
     call(&b.service, "auth.lock", json!({})).unwrap();
+    // The lock does not wait for the drive: the file is written by a thread of its own, the settings are noted before the lock.
+    wait_for("the backup before the lock", || names_in(&folder).len() >= 3);
     let after_lock = names_in(&folder);
-    assert!(after_lock.len() >= 3, "{after_lock:?}");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(names_in(&folder), after_lock);
     assert_eq!(&std::fs::read(folder.join(&after_lock[2])).unwrap()[..8], b"KASBOEK2");
+    call(&b.service, "auth.unlock", json!({ "password": PASSWORD_B })).unwrap();
+    assert_eq!(b.setting("lastBackupAt"), "2026-11-14T10:00:10.000Z");
+    assert_eq!(b.setting("lastBackupFile"), folder.join(&after_lock[2]).to_string_lossy().as_ref());
 }
 
 #[test]
@@ -611,4 +615,230 @@ fn export_and_import_need_a_login_and_a_cancelled_dialog_does_nothing() {
     assert_eq!((e.code.as_str(), e.message.as_str()), ("auth.locked", "Unlock Kasboek first."));
     assert_eq!(b.call("transfer.import", json!({ "token": "t" })).unwrap_err().code, "auth.locked");
     drop(out);
+}
+
+/* ---------- Who asks, the files of a pick, hostile files ---------- */
+
+#[test]
+fn the_assistant_and_the_system_are_refused_the_operations_of_the_desktop_and_the_login() {
+    use kb_core::table::OPS;
+    use kb_core::Actor;
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("a.kasboek");
+    let a = rig(PASSWORD_A, vec![Some(file.clone())]);
+    let as_actor = |actor: Actor, op: &str| block_on(a.service.invoke_as(actor, op, json!({}))).err().map(|e| e.code);
+    for actor in [Actor::Assistant, Actor::System] {
+        for op in kb_service::service_table().names().chain(["auth.lock", "auth.erase", "app.info", "prefs.get"]) {
+            assert_eq!(as_actor(actor, op).as_deref(), Some("op.denied"), "{op}");
+        }
+    }
+    // Every operation the contract keeps from the assistant is refused for it, whoever implements it.
+    for (op, _, assistant) in OPS.iter().filter(|(_, _, offered)| !offered) {
+        assert!(!assistant);
+        assert_eq!(as_actor(Actor::Assistant, op).as_deref(), Some("op.denied"), "{op}");
+    }
+    // Nothing happened: no dialog was asked, nothing was exported or locked.
+    assert!(!file.exists() && a.audit().iter().all(|(op, _)| !op.starts_with("transfer.") && !op.starts_with("backup.")));
+    assert_eq!(call(&a.service, "auth.status", json!({})).unwrap()["state"], "unlocked");
+    // The assistant keeps what the table offers it.
+    assert!(block_on(a.service.invoke_as(Actor::Assistant, "accounts.list", json!({}))).is_ok());
+}
+
+/// A picked file, exported from a rig, to import into a second rig.
+fn picked_pair(dir: &Path) -> (Rig, PathBuf, String) {
+    let file = dir.join("a.kasboek");
+    let a = rig(PASSWORD_A, vec![Some(file.clone())]);
+    a.account("Checking");
+    export(&a, &file);
+    let b = rig(PASSWORD_B, vec![Some(file.clone())]);
+    b.account("Other");
+    let token = b.call("transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+    (b, file, token)
+}
+
+#[test]
+fn a_picked_file_that_changed_is_refused_and_a_lock_forgets_the_pick() {
+    let out = tempfile::tempdir().unwrap();
+    let (b, file, token) = picked_pair(out.path());
+    let original = std::fs::read(&file).unwrap();
+    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let import = |token: &str| b.call("transfer.import", json!({ "token": token, "password": PASSWORD_A }));
+    // Longer: the size tells.
+    let mut longer = original.clone();
+    longer.push(0);
+    std::fs::write(&file, &longer).unwrap();
+    assert_eq!(import(&token).unwrap_err().code, "transfer.changed");
+    // The same size and the same time, but another header: the hash of the head tells.
+    let mut other = original.clone();
+    other[40] ^= 1;
+    std::fs::write(&file, &other).unwrap();
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified).unwrap();
+    assert_eq!(import(&token).unwrap_err().code, "transfer.changed");
+    // The file as it was: fine (the pick is not spent by a refusal).
+    std::fs::write(&file, &original).unwrap();
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified).unwrap();
+    // A lock forgets what was picked.
+    call(&b.service, "auth.lock", json!({})).unwrap();
+    call(&b.service, "auth.unlock", json!({ "password": PASSWORD_B })).unwrap();
+    assert_eq!(import(&token).unwrap_err().code, "transfer.expired");
+    assert_eq!(b.names(), ["Other"]);
+}
+
+/// The export in `file` with its password slot and database changed by `tweak`, written to `to`.
+fn tampered(file: &Path, to: &Path, tweak: impl FnOnce(&mut kb_crypto::transfer::TransferInput<'_>, &mut Vec<u8>)) {
+    let opened = open_transfer(&std::fs::read(file).unwrap(), &Credential::Password { password: PASSWORD_A, code: None }, 0.0).unwrap();
+    let mut db_file = opened.db_file.clone();
+    let mut input = TransferInput {
+        kind: TransferKind::Export,
+        created_at: opened.header.created_at.clone(),
+        app_version: opened.header.app_version.clone(),
+        schema_version: opened.header.schema_version,
+        mode: AuthMode::Password,
+        two_factor: false,
+        password_slot: opened.header.slots.password.clone(),
+        recovery_slot: opened.header.slots.recovery.clone(),
+        master: &opened.master,
+        vault: &opened.vault,
+        db_file: &[],
+    };
+    tweak(&mut input, &mut db_file);
+    input.db_file = &db_file;
+    std::fs::write(to, encode_transfer(&input).unwrap()).unwrap();
+}
+
+/// Runs `sql` on the database inside an export and returns the new database bytes.
+fn with_sql(file: &Path, sql: &str) -> impl FnOnce(&mut kb_crypto::transfer::TransferInput<'_>, &mut Vec<u8>) {
+    let key = open_transfer(&std::fs::read(file).unwrap(), &Credential::Password { password: PASSWORD_A, code: None }, 0.0)
+        .unwrap()
+        .vault
+        .db_key
+        .clone();
+    let sql = sql.to_owned();
+    move |_, db_file| {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("x.db");
+        std::fs::write(&path, &*db_file).unwrap();
+        let store = kb_db::SqliteStore::open(&path, &kb_db::DbKey::from_hex(&key).unwrap(), kb_db::OpenOptions { migrate: false }).unwrap();
+        store.execute_script(&sql).unwrap();
+        drop(store);
+        *db_file = std::fs::read(&path).unwrap();
+    }
+}
+
+#[test]
+fn a_hostile_key_derivation_cost_is_refused_unless_the_recovery_key_opens_it() {
+    use kb_crypto::slot::{Kdf, Slot};
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("a.kasboek");
+    let a = rig(PASSWORD_A, vec![Some(file.clone())]);
+    a.account("Checking");
+    export(&a, &file);
+    let hostile = out.path().join("hostile.kasboek");
+    tampered(&file, &hostile, |input, _| {
+        let sealed = input.recovery_slot.sealed.clone();
+        input.password_slot =
+            Some(Slot { kdf: Kdf::Argon2id { m: 1024 * 1024, t: 10, p: 16, salt: "AAECAwQFBgcICQoLDA0ODw==".into() }, sealed });
+    });
+    let b = rig(PASSWORD_B, vec![Some(hostile.clone())]);
+    b.account("Other");
+    let token = b.call("transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+    let started = Instant::now();
+    assert_eq!(b.call("transfer.import", json!({ "token": token, "password": PASSWORD_A })).unwrap_err().code, "transfer.unsupported");
+    assert!(started.elapsed() < Duration::from_secs(5), "refused before any derivation");
+    // The recovery key does not go through the password slot.
+    let key = a.recovery_key.clone();
+    b.call("transfer.import", json!({ "token": token, "recoveryKey": key })).unwrap();
+    assert_eq!(b.names(), ["Checking"]);
+}
+
+#[test]
+fn a_database_with_a_trigger_a_view_a_table_or_a_newer_schema_that_does_not_belong_is_refused_before_anything_is_replaced() {
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("a.kasboek");
+    let a = rig(PASSWORD_A, vec![Some(file.clone())]);
+    a.account("Checking");
+    export(&a, &file);
+    let newer = format!("PRAGMA user_version = {}", kb_db::SCHEMA_VERSION + 1);
+    let cases = [
+        ("trigger", "CREATE TRIGGER evil AFTER INSERT ON accounts BEGIN SELECT 1; END;", "transfer.corrupt"),
+        ("view", "CREATE VIEW evil AS SELECT 1 AS x;", "transfer.corrupt"),
+        ("table", "CREATE TABLE evil (x INTEGER);", "transfer.corrupt"),
+        ("newer", newer.as_str(), "transfer.too_new"),
+    ];
+    for (name, sql, code) in cases {
+        let bad = out.path().join(format!("{name}.kasboek"));
+        tampered(&file, &bad, with_sql(&file, sql));
+        let b = rig(PASSWORD_B, vec![Some(bad.clone())]);
+        b.account("Other");
+        let token = b.call("transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+        assert_eq!(b.call("transfer.import", json!({ "token": token, "password": PASSWORD_A })).unwrap_err().code, code, "{name}");
+        assert_eq!(b.names(), ["Other"], "{name}");
+        assert!(b.files("").iter().all(|n| !n.starts_with("import-") && !n.ends_with(".replaced")), "{name}: {:?}", b.files(""));
+        assert!(b.files("safety-backups").is_empty(), "{name}: refused before the safety copy");
+    }
+}
+
+#[test]
+fn a_pick_that_is_not_a_regular_file_is_refused() {
+    let out = tempfile::tempdir().unwrap();
+    let folder = out.path().join("dir.kasboek");
+    std::fs::create_dir(&folder).unwrap();
+    let b = rig(PASSWORD_B, vec![Some(folder.clone())]);
+    assert_eq!(b.call("transfer.pick", json!({})).unwrap_err().code, "op.failed");
+}
+
+#[test]
+fn a_file_over_the_size_limit_is_refused_when_picked() {
+    // Sparse, so it costs no disk.
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("a.kasboek");
+    let a = rig(PASSWORD_A, vec![Some(file.clone())]);
+    a.account("Checking");
+    export(&a, &file);
+    let big = out.path().join("big.kasboek");
+    std::fs::copy(&file, &big).unwrap();
+    std::fs::File::options().write(true).open(&big).unwrap().set_len(1024 * 1024 * 1024 + 1).unwrap();
+    let b = rig(PASSWORD_B, vec![Some(big.clone())]);
+    assert_eq!(b.call("transfer.pick", json!({})).unwrap_err().code, "transfer.too_large");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_backup_folder_lists_only_plain_files_and_sweeps_old_partial_files() {
+    let out = tempfile::tempdir().unwrap();
+    let folder = out.path().join("backups");
+    std::fs::create_dir(&folder).unwrap();
+    let b = rig(PASSWORD_B, vec![Some(folder.clone())]);
+    b.call("backup.chooseFolder", json!({})).unwrap();
+    std::fs::write(folder.join("kasboek-backup-2026-11-13_100000.kasboek"), b"x").unwrap();
+    std::os::unix::fs::symlink("/etc/hostname", folder.join("kasboek-backup-2026-11-12_100000.kasboek")).unwrap();
+    std::fs::create_dir(folder.join("kasboek-backup-2026-11-11_100000.kasboek")).unwrap();
+    let listed: Vec<String> =
+        b.call("backup.list", json!({})).unwrap().as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(listed, ["kasboek-backup-2026-11-13_100000.kasboek"]);
+    // A link is no backup to pick either.
+    assert_eq!(b.call("backup.pick", json!({ "name": "kasboek-backup-2026-11-12_100000.kasboek" })).unwrap_err().code, "backup.not_found");
+    // Partial files: the old one goes with the next backup, the young one (a write in progress) and other names stay.
+    let (old, young, other) = (
+        folder.join("kasboek-backup-x.kasboek.1.partial"),
+        folder.join("kasboek-backup-y.kasboek.2.partial"),
+        folder.join("notes.partial"),
+    );
+    for f in [&old, &young, &other] {
+        std::fs::write(f, b"x").unwrap();
+    }
+    let two_hours_ago = std::time::SystemTime::now() - Duration::from_secs(7200);
+    for f in [&old, &other] {
+        std::fs::File::options().write(true).open(f).unwrap().set_modified(two_hours_ago).unwrap();
+    }
+    b.call("backup.runNow", json!({})).unwrap();
+    assert!(!old.exists() && young.exists() && other.exists());
+    // Revealing: a folder yes, a link or a file no.
+    assert_eq!(b.call("backup.revealFolder", json!({})).unwrap(), json!({ "ok": true }));
+    let link = out.path().join("link");
+    std::os::unix::fs::symlink(&folder, &link).unwrap();
+    for target in [link.to_string_lossy().into_owned(), out.path().join("backups/notes.partial").to_string_lossy().into_owned()] {
+        b.set_settings(json!({ "autoBackupFolder": target }));
+        assert_eq!(b.call("backup.revealFolder", json!({})).unwrap(), json!({ "ok": false }), "{target}");
+    }
 }

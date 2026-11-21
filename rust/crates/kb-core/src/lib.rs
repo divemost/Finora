@@ -16,6 +16,7 @@ pub mod contract;
 mod core;
 pub mod dates;
 pub mod error;
+pub mod export;
 pub mod finance;
 pub mod goals;
 mod grouping;

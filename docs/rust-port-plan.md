@@ -1055,6 +1055,20 @@ both sides; `$tmp` for file paths), `rust/Cargo.toml` (the one HTTP client for E
 | **B10** Updater (S) | `update.status/check/download/install/openPage` (5) | `core/update.ts`, `main/update.ts`, `update-texts.ts` | new crate `kb-update`, `kb-service/src/ops/update.rs` | 480–499: recorded GitHub API, `pickAsset`, SHA256SUMS mismatch, MSI outcomes, `update.changed` | O0 | 10–14 | Asset names must match section 11.5; install step needs the real installers |
 | **B11** Year PDF | `export.pdf` (1) | `Year.tsx` report HTML, `main/export.ts:27` | `kb-service/src/ops/report_pdf.rs` (`krilla` or `printpdf`, embedded fonts, A4 margins 0.6 in) | 500–509: content snapshot of the text in the PDF | owner decision on the contract change (section 4) | 8–12 | Input changes from HTML to structured data: a visible difference, goes in the release notes |
 
+**B5 security review (fixes of the transfer and backup code).** An import vets the staged copy before anything moves (defensive
+mode and `trusted_schema` off, no trigger or view that this version's schema lacks, migrations run on the staged copy, a newer
+file refused), and the swap in `kb-session` keeps the old database as `kasboek.db.replaced` until the new one has opened, puts
+back the old database and the old `account.json` on any failure, and is settled after a crash (at start, and at the next
+unlock). Imported files may ask at most 256 MiB, 4 passes and 4 lanes of Argon2id (Kasboek's own 128 MiB / 3 / 4 and every
+export either app makes still open). The assistant guard (`op.denied` for `assistant: false`, `assistant.disabled` while off)
+is in `kb_core::dispatch`; `CoreService::invoke_as` carries the actor, and service, login and app operations are refused for
+anyone but the person. Backups before a lock only read and encrypt on the worker; a thread writes the file.
+`assistantEnabled` at first setup: an import into a computer that is not set up yet (nothing unlocked) keeps the value of the
+file, because there is no setting of this computer to protect (`reset_imported_settings` only forces it off when unlocked).
+TODO (B6): after an import whose `reset` list holds `sync` (and is not a join), call the equivalent of `removeSyncLeftovers`
+(`src/main/sync/service.ts`): remove the place file and the outbox and forget the sync state. Not done in B5 because there is
+no sync service in Rust yet.
+
 ### 11.3 Pages
 
 Native today: Lock, Setup (no import, no restore-erased), loading view, Overview (tips, review and feedback answer "not ported"),

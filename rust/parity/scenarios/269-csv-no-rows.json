@@ -1,0 +1,72 @@
+{
+  "name": "export.csv: no transactions gives just the heading line and rows 0",
+  "service": true,
+  "dialogs": [
+    "$tmp/empty.csv",
+    "$tmp/none.csv"
+  ],
+  "readFiles": [
+    "$tmp/empty.csv",
+    "$tmp/none.csv"
+  ],
+  "steps": [
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking",
+        "bank": "Invented Bank",
+        "iban": "BE68 5390 0754 7034",
+        "openingBalanceCents": 100000
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-01",
+        "amountCents": -100,
+        "description": "x"
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {
+          "search": "nothing like this"
+        },
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    }
+  ]
+}

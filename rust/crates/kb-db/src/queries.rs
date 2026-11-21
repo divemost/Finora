@@ -8,6 +8,7 @@ use crate::error::DbResult;
 use crate::rows::*;
 
 pub mod assistant;
+pub mod export;
 pub mod insights;
 pub mod memory;
 pub mod sync;

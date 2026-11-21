@@ -1,0 +1,112 @@
+{
+  "name": "export.csv: a split transaction is one line per part, with the category and note of the part",
+  "service": true,
+  "dialogs": [
+    "$tmp/out.csv"
+  ],
+  "readFiles": [
+    "$tmp/out.csv"
+  ],
+  "steps": [
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking",
+        "bank": "Invented Bank",
+        "iban": "BE68 5390 0754 7034",
+        "openingBalanceCents": 100000
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Savings, \"rainy day\"",
+        "currency": "USD",
+        "kind": "savings"
+      }
+    },
+    {
+      "op": "categories.create",
+      "input": {
+        "name": "Food; drink",
+        "kind": "expense"
+      }
+    },
+    {
+      "op": "categories.create",
+      "input": {
+        "name": "Salary",
+        "kind": "income"
+      }
+    },
+    {
+      "op": "categories.create",
+      "input": {
+        "name": "Household",
+        "kind": "expense"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-01",
+        "amountCents": -5000,
+        "description": "Supermarket",
+        "counterpartyName": "Big Shop",
+        "categoryId": 1,
+        "notes": "receipt 12"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-02",
+        "amountCents": -1000,
+        "description": "Other"
+      }
+    },
+    {
+      "op": "transactions.split",
+      "input": {
+        "id": 1,
+        "parts": [
+          {
+            "categoryId": 1,
+            "amountCents": -3000,
+            "note": "food, \"fresh\""
+          },
+          {
+            "categoryId": 3,
+            "amountCents": -1500
+          },
+          {
+            "categoryId": null,
+            "amountCents": -500,
+            "note": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "export.csv",
+      "input": {
+        "filter": {},
+        "labels": [
+          "Date",
+          "Account",
+          "Counterparty",
+          "IBAN",
+          "Description",
+          "Communication",
+          "Category",
+          "Amount",
+          "Currency",
+          "Notes"
+        ],
+        "defaultName": "transactions.csv"
+      }
+    }
+  ]
+}
