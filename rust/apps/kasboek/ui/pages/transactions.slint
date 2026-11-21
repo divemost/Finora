@@ -37,8 +37,11 @@ export component TransactionsPage inherits Rectangle {
                     has-icon: true;
                     icon: Icons.download;
                     text: Tx.tr("export.csv");
-                    description: TransactionsState.export-note;
-                    enabled: false;
+                    description: Tx.tr("export.csvHint");
+                    enabled: !TransactionsState.exporting;
+                    clicked => {
+                        TransactionsState.export-clicked();
+                    }
                 }
                 Button {
                     has-icon: true;

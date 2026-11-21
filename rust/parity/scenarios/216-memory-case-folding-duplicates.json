@@ -1,0 +1,25 @@
+{
+  "name": "memory: the duplicate check lowers the case the way JavaScript does",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "Straße"}},
+    {"op": "memory.add", "input": {"text": "STRASSE"}},
+    {"op": "memory.add", "input": {"text": "STRAßE"}},
+    {"op": "memory.add", "input": {"text": "ΟΔΟΣ"}},
+    {"op": "memory.add", "input": {"text": "οδος"}},
+    {"op": "memory.add", "input": {"text": "οδοσ"}},
+    {"op": "memory.add", "input": {"text": "İstanbul"}},
+    {"op": "memory.add", "input": {"text": "i̇stanbul"}},
+    {"op": "memory.add", "input": {"text": "istanbul"}},
+    {"op": "memory.add", "input": {"text": "ǅ"}},
+    {"op": "memory.add", "input": {"text": "ǆ"}},
+    {"op": "memory.add", "input": {"text": "ǈ"}},
+    {"op": "memory.add", "input": {"text": "K"}},
+    {"op": "memory.add", "input": {"text": "k"}},
+    {"op": "memory.add", "input": {"text": "Å"}},
+    {"op": "memory.add", "input": {"text": "å"}},
+    {"op": "memory.add", "input": {"text": "ΑΣ"}},
+    {"op": "memory.add", "input": {"text": "ας"}},
+    {"op": "memory.add", "input": {"text": "ασ"}},
+    {"op": "memory.list"}
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "transactions.list: 12,000 rows, filters and a deep page of each (account, category, direction, month, dates, search)",
+  "steps": [
+    {"op": "accounts.create", "input": {"name": "Main"}},
+    {"op": "accounts.create", "input": {"name": "Dollar", "currency": "USD"}},
+    {"op": "accounts.create", "input": {"name": "Savings"}},
+    {"op": "@sql", "input": {"sql": "INSERT INTO fx_rates (currency, date, per_eur, source) VALUES ('USD','2026-01-01',1.10,'ecb'),('USD','2026-04-01',1.20,'ecb'),('USD','2026-04-01',1.25,'manual')"}},
+    {"op": "@fxReload"},
+    {"op": "@sql", "input": {"sql": "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12000) INSERT INTO transactions (account_id, booking_date, amount_cents, currency, description, counterparty_name, category_id, notes, fingerprint) SELECT 1 + i % 3, date('2026-01-01', '+' || ((i * 37) % 330) || ' days'), CASE WHEN i % 4 = 0 THEN (i * 131) % 90000 + 1 ELSE -((i * 977) % 90000 + 1) END, CASE WHEN i % 3 = 1 THEN 'USD' ELSE 'EUR' END, 'Payment no. ' || i, CASE i % 5 WHEN 0 THEN 'Shop 100%' WHEN 1 THEN 'Bakery_x' ELSE 'Landlord' END, CASE WHEN i % 6 = 0 THEN NULL ELSE 3 + i % 5 END, CASE WHEN i % 97 = 0 THEN 'note \\ back' END, 'seed-' || i FROM n"}},
+    {"op": "transactions.list", "input": {"accountId": 2, "limit": 50}},
+    {"op": "transactions.list", "input": {"accountId": 2, "limit": 50, "offset": 3900}},
+    {"op": "transactions.list", "input": {"accountId": 1, "limit": 20, "offset": 4000}},
+    {"op": "transactions.list", "input": {"accountId": 3, "limit": 20, "offset": 3995}},
+    {"op": "transactions.list", "input": {"categoryId": 3, "limit": 50, "offset": 1000}},
+    {"op": "transactions.list", "input": {"categoryId": "none", "limit": 50, "offset": 1900}},
+    {"op": "transactions.list", "input": {"direction": "in", "limit": 50, "offset": 2000}},
+    {"op": "transactions.list", "input": {"direction": "out", "limit": 50, "offset": 8999}},
+    {"op": "transactions.list", "input": {"month": "2026-05", "limit": 50, "offset": 100}},
+    {"op": "transactions.list", "input": {"from": "2026-03-01", "to": "2026-09-30", "limit": 50, "offset": 3000}},
+    {"op": "transactions.list", "input": {"from": "2026-03-01", "to": "2026-09-30", "accountId": 3, "direction": "in", "limit": 10, "offset": 100}},
+    {"op": "transactions.list", "input": {"search": "Payment no. 77", "limit": 50}},
+    {"op": "transactions.list", "input": {"search": "Payment no. 77", "limit": 50, "offset": 50}},
+    {"op": "transactions.list", "input": {"search": "Shop 100%", "limit": 20, "offset": 2300}},
+    {"op": "transactions.list", "input": {"search": "bakery_x", "limit": 20, "offset": 100}},
+    {"op": "transactions.list", "input": {"search": "note \\ back"}},
+    {"op": "transactions.list", "input": {"search": "Landlord", "limit": 500, "offset": 6000}},
+    {"op": "transactions.list", "input": {"from": "2026-01-15", "limit": 50, "offset": 9000}},
+    {"op": "transactions.list", "input": {"from": "2026-01-15", "to": "2026-12-31", "limit": 50}},
+    {"op": "transactions.list", "input": {"from": "2026-01-15", "limit": 50, "offset": 10500}}
+  ]
+}

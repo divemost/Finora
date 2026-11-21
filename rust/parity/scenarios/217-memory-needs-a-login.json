@@ -1,0 +1,16 @@
+{
+  "name": "memory: refused while locked",
+  "steps": [
+    {"op": "@lock"},
+    {"op": "memory.list"},
+    {"op": "memory.add", "input": {"text": "x"}},
+    {"op": "memory.remember", "input": {"text": "x"}, "actor": "assistant"},
+    {"op": "memory.update", "input": {"id": 1, "text": "x"}},
+    {"op": "memory.forget", "input": {"ids": [1]}},
+    {"op": "memory.forgetAll"},
+    {"op": "memory.setEnabled", "input": {"enabled": true}},
+    {"op": "@unlock"},
+    {"op": "memory.add", "input": {"text": "x"}},
+    {"op": "memory.list"}
+  ]
+}

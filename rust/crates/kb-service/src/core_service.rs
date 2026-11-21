@@ -529,6 +529,9 @@ impl CoreService {
                 "commit": "native",
                 "platform": std::env::consts::OS,
                 "dataDir": self.data_dir.display().to_string(),
+                // `graphicsStatus()` of src/main/graphics.ts. The native app always draws with Slint's software renderer, whatever
+                // the preference says, so it is never "hardware"; "setting" is the nearest reason of the contract.
+                "graphics": { "hardware": false, "reason": "setting" },
             })),
             "app.ready" | "app.milestone" => Ok(json!({ "ok": true })),
             "app.restart" => {

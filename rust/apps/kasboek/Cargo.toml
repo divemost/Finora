@@ -15,6 +15,8 @@ kb-service.workspace = true
 kb-session.workspace = true
 kb-ui = { path = "../../crates/kb-ui" }
 qrcode = { version = "0.15", default-features = false }
+# The system's file dialogs: the XDG portal on Linux (no GTK), the native ones elsewhere. MIT.
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 serde_json.workspace = true
 zeroize = { workspace = true, optional = true }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06"] }

@@ -39,7 +39,7 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
 
 /// The preferences give Auto-lock its choice (and the texts of the choices).
 pub(super) fn show_prefs(ctl: &Ctl, ui: &App, prefs: &Value) {
-    let cat = super::appearance::cat(ctl);
+    let cat = ctl.cat.clone();
     let sec = ui.global::<Sec>();
     let labels: Vec<_> = AUTO_LOCK
         .iter()
@@ -87,7 +87,7 @@ impl Ctl {
         sec.set_two_factor(st["twoFactor"].as_bool().unwrap_or(false));
         // A password is asked for the changes unless the account has none, or was just opened with the recovery key.
         sec.set_need_current(!device && !st["recovered"].as_bool().unwrap_or(false));
-        let cat = super::appearance::cat(self);
+        let cat = self.cat.clone();
         sec.set_key_storage(s(cat.t(if os_ok { "settings.keyStorageOs" } else { "settings.keyStorageWeak" })));
         sec.set_key_storage_weak(!os_ok);
         sec.set_key_storage_hint(s(cat.t(if os_ok { "settings.keyStorageOsHint" } else { "settings.keyStorageWeakHint" })));
@@ -138,7 +138,7 @@ impl Ctl {
     fn forget_computer(self: &Rc<Self>) {
         self.run("auth.forgetComputer", json!({}), |c, ui, res| match res {
             Ok(_) => {
-                c.toast("info", super::appearance::cat(c).t("settings.forgotten"));
+                c.toast("info", c.cat.t("settings.forgotten"));
                 c.refresh_security(ui);
             }
             Err(e) => c.toast("error", c.err_text(&e)),

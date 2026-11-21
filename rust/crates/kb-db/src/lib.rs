@@ -18,6 +18,7 @@ mod sqlite;
 mod sqlite_queries;
 mod store;
 pub mod sync_schema;
+mod tx_page;
 
 pub use error::{DbError, DbResult};
 pub use key::DbKey;

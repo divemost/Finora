@@ -1,6 +1,5 @@
 //! Settings -> Accounts: the list of accounts, and the form to add or edit one (`accounts.*`). Archiving is one press. The bank
 //! balance dialog (`balances.*`) belongs to the Net worth page.
-use super::appearance::cat;
 use super::currencies::{all_currencies, code_index, parse_number};
 use super::formats::number;
 use crate::app::{s, with, Ctl};
@@ -254,7 +253,7 @@ impl Ctl {
     pub fn show_accounts(&self, ui: &App, accounts: &Value, settings: &Value) {
         let list = accounts.as_array().cloned().unwrap_or_default();
         let main = settings["currency"].as_str().unwrap_or("EUR").to_string();
-        let cat = cat(self);
+        let cat = self.cat.clone();
         let st = ui.global::<AccountsState>();
         st.set_hide_numbers(settings["hideAccountNumbers"].as_bool().unwrap_or(false));
         st.set_rows(ModelRc::new(VecModel::from(rows(&cat, &self.fmt.borrow(), &list, &main))));
@@ -273,7 +272,7 @@ impl Ctl {
 
     pub(crate) fn open_account_form(&self, row: Option<usize>) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let cat = cat(self);
+        let cat = self.cat.clone();
         let (account, main) = STATE.with(|st| {
             let st = st.borrow();
             (row.and_then(|i| st.accounts.get(i).cloned()), st.main_currency.clone())
@@ -314,7 +313,7 @@ impl Ctl {
     /// Recomputes what the form says about itself after a change.
     fn account_form_edited(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let cat = cat(self);
+        let cat = self.cat.clone();
         let st = ui.global::<AccountsState>();
         let form = read_form(&st);
         let (_, balance_bad, ok) = check(&form, &self.fmt.borrow());
@@ -323,6 +322,7 @@ impl Ctl {
             (s.initial.clone(), s.editing, s.original_currency.clone(), s.transactions)
         });
         st.set_can_save(ok);
+        st.set_iban_masked(s(mask_account(&form.iban)));
         st.set_dirty(form != initial);
         st.set_error(s(""));
         st.set_fx_error(s(if fx_cost_pct(&form.fx_cost).is_err() { cat.t("settings.fxCostBad") } else { String::new() }));
@@ -348,7 +348,7 @@ impl Ctl {
             st.set_busy(false);
             match res {
                 Ok(_) => {
-                    c.toast("info", cat(c).t(if editing.is_none() { "settings.accountAdded" } else { "settings.accountSaved" }));
+                    c.toast("info", c.cat.t(if editing.is_none() { "settings.accountAdded" } else { "settings.accountSaved" }));
                     st.set_dialog_open(false);
                     show(c, ui);
                 }

@@ -1,0 +1,24 @@
+{
+  "name": "memory.setEnabled: off refuses remember and add (memory.off), everything else still works, on again restores it",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "one"}},
+    {"op": "memory.add", "input": {"text": "two"}},
+    {"op": "memory.setEnabled", "input": {"enabled": false}},
+    {"op": "memory.list"},
+    {"op": "memory.add", "input": {"text": "three"}},
+    {"op": "memory.remember", "input": {"text": "four"}, "actor": "assistant"},
+    {"op": "memory.add", "input": {"text": ""}},
+    {"op": "memory.add", "input": {"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "one, edited"}},
+    {"op": "memory.forget", "input": {"ids": [2]}},
+    {"op": "settings.get"},
+    {"op": "memory.setEnabled", "input": {"enabled": false}},
+    {"op": "memory.setEnabled", "input": {"enabled": true}},
+    {"op": "memory.add", "input": {"text": "three"}},
+    {"op": "memory.list"},
+    {"op": "memory.forgetAll"},
+    {"op": "memory.setEnabled", "input": {"enabled": false}},
+    {"op": "memory.forgetAll"},
+    {"op": "memory.list"}
+  ]
+}

@@ -235,6 +235,8 @@ pub fn update<S: Store>(core: &Core<S>, raw: Value) -> AppResult<Done> {
             },
         };
         db.transaction::<_, AppError, _>(|s| {
+            // An IBAN that another account has fails as the generic error: `accounts.update` of src/core/ops.ts has no UNIQUE
+            // handling (only `accounts.create` answers `accounts.duplicate_iban`), and the two stay alike.
             s.account_update(&next)?;
             // Changing the currency corrects it: amounts that were in the old one now count in the new one.
             if let Some(currency) = &input.currency {

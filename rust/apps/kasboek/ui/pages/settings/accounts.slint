@@ -1,7 +1,7 @@
 // Settings -> Accounts (AccountsSection.tsx): the list of accounts and the form to add or edit one. `SettingsDialogs` holds the
 // dialogs of this tab (the account form, the exchange-rate form of Currencies); the window puts it at its root (app.slint),
 // where a dialog can cover everything. The bank-balance dialog belongs to the Net worth batch.
-import { Theme, Icons, Label, Button, Select, Field, Input, AmountInput, DateInput, FormDialog } from "@kb-ui";
+import { Theme, Icons, Label, Button, Select, Field, Input, AmountInput, DateInput, FormDialog, Scrollbar } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 import { HoldEye } from "../../parts.slint";
 import { SettingsCard, SettingsRow } from "appearance.slint";
@@ -46,6 +46,8 @@ export global AccountsState {
     in-out property <int> currency-index: -1;
     in property <string> currency-hint;
     in-out property <string> iban;
+    // The number as it shows while the field is masked (`CC…1234`).
+    in property <string> iban-masked;
     in-out property <string> fx-cost;
     in property <string> fx-error;
     in-out property <string> balance;
@@ -229,6 +231,55 @@ export component AccountsSection inherits SettingsCard {
     }
 }
 
+// The number field (`IbanInput` of hide-numbers.tsx): while numbers are hidden it shows `CC…1234` and cannot be edited, until it
+// is focused or the eye is held, so that editing always works on the real value.
+component IbanField inherits Rectangle {
+    property <bool> editing: false;
+    property <bool> masked: AccountsState.hide-numbers && AccountsState.iban != "" && !root.editing && !eye.held;
+    height: Theme.h-control;
+
+    if root.masked: Input {
+        text: AccountsState.iban-masked;
+        label: Tx.tr("settings.iban");
+        read-only: true;
+        numeric: true;
+        right-inset: 40px;
+        changed has-focus => {
+            if (self.has-focus) {
+                root.editing = true;
+            }
+        }
+    }
+    if !root.masked: Input {
+        text <=> AccountsState.iban;
+        label: Tx.tr("settings.iban");
+        placeholder: "BE68 5390 0754 7034";
+        numeric: true;
+        right-inset: AccountsState.hide-numbers ? 40px : 0px;
+        init => {
+            if (root.editing) {
+                self.focus();
+            }
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.editing = false;
+            }
+        }
+        edited(t) => {
+            AccountsState.form-edited();
+        }
+    }
+    eye := HoldEye {
+        visible: AccountsState.hide-numbers;
+        x: parent.width - self.width - 6px;
+        y: (parent.height - self.height) / 2;
+        width: 28px;
+        height: 28px;
+        label: Tx.tr("settings.holdToShowNumber");
+    }
+}
+
 component AccountDialog inherits FormDialog {
     open: true;
     title: AccountsState.dialog-title;
@@ -248,136 +299,148 @@ component AccountDialog inherits FormDialog {
         name.focus();
     }
 
-    Field {
-        label: Tx.tr("settings.accountName");
-        name := Input {
-            text <=> AccountsState.name;
-            label: Tx.tr("settings.accountName");
-            placeholder: Tx.tr("settings.accountNamePlaceholder");
-            edited(t) => {
-                AccountsState.form-edited();
-            }
-        }
-    }
-    Field {
-        label: Tx.tr("settings.bankName");
-        hint: Tx.tr("settings.bankNameHint");
-        Input {
-            text <=> AccountsState.bank;
-            label: Tx.tr("settings.bankName");
-            edited(t) => {
-                AccountsState.form-edited();
-            }
-        }
-    }
-    Field {
-        label: Tx.tr("settings.accountKind");
-        hint: AccountsState.kind-hint;
-        Select {
-            model: AccountsState.kinds;
-            label: Tx.tr("settings.accountKind");
-            current-index <=> AccountsState.kind-index;
-            selected(i) => {
-                AccountsState.form-edited();
-            }
-        }
-    }
-    Field {
-        label: Tx.tr("settings.accountCurrency");
-        hint: AccountsState.currency-hint;
-        Select {
-            model: CurrenciesState.codes;
-            label: Tx.tr("settings.accountCurrency");
-            current-index <=> AccountsState.currency-index;
-            selected(i) => {
-                AccountsState.form-edited();
-            }
-        }
-    }
-    Field {
-        label: Tx.tr("settings.iban");
-        hint: Tx.tr("settings.ibanOptional");
-        Input {
-            text <=> AccountsState.iban;
-            label: Tx.tr("settings.iban");
-            placeholder: "BE68 5390 0754 7034";
-            numeric: true;
-            edited(t) => {
-                AccountsState.form-edited();
-            }
-        }
-    }
-    Field {
-        label: Tx.tr("settings.fxCost");
-        error: AccountsState.fx-error;
-        hint: AccountsState.fx-error == "" ? Tx.tr("settings.fxCostHint") : "";
-        Input {
-            width: 128px;
-            text <=> AccountsState.fx-cost;
-            label: Tx.tr("settings.fxCost");
-            placeholder: "1,5";
-            numeric: true;
-            invalid: AccountsState.fx-error != "";
-            edited(t) => {
-                AccountsState.form-edited();
-            }
-        }
-    }
-    if AccountsState.is-new: VerticalLayout {
-        spacing: 4px;
-        Label {
-            text: AccountsState.balance-title;
-            font-size: Theme.fs-ui;
-            font-weight: 500;
-            lh: Theme.lh-ui;
-            accessible-role: AccessibleRole.text;
-        }
-        Label {
-            text: Tx.tr("balance.newHint");
-            font-size: Theme.fs-xs;
-            lh: Theme.lh-xs;
-            color: Theme.muted;
-            wrap: word-wrap;
-            accessible-role: AccessibleRole.text;
-        }
-        Rectangle {
-            height: 4px;
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            Field {
-                label: AccountsState.balance-label;
-                AmountInput {
-                    text <=> AccountsState.balance;
-                    label: AccountsState.balance-label;
-                    invalid: AccountsState.balance-error != "";
-                    edited(t) => {
-                        AccountsState.form-edited();
+    // The form scrolls when the window is too small for it.
+    Rectangle {
+        height: min(form.preferred-height, max(160px, root.height - 260px));
+        fl := Flickable {
+            width: parent.width - 10px;
+            height: parent.height;
+            content-height: form.preferred-height;
+            form := VerticalLayout {
+                width: fl.width;
+                spacing: 16px;
+                Field {
+                    label: Tx.tr("settings.accountName");
+                    name := Input {
+                        text <=> AccountsState.name;
+                        label: Tx.tr("settings.accountName");
+                        placeholder: Tx.tr("settings.accountNamePlaceholder");
+                        edited(t) => {
+                            AccountsState.form-edited();
+                        }
                     }
-                    committed(t) => {
-                        AccountsState.form-edited();
+                }
+                Field {
+                    label: Tx.tr("settings.bankName");
+                    hint: Tx.tr("settings.bankNameHint");
+                    Input {
+                        text <=> AccountsState.bank;
+                        label: Tx.tr("settings.bankName");
+                        edited(t) => {
+                            AccountsState.form-edited();
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("settings.accountKind");
+                    hint: AccountsState.kind-hint;
+                    Select {
+                        model: AccountsState.kinds;
+                        label: Tx.tr("settings.accountKind");
+                        current-index <=> AccountsState.kind-index;
+                        selected(i) => {
+                            AccountsState.form-edited();
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("settings.accountCurrency");
+                    hint: AccountsState.currency-hint;
+                    Select {
+                        model: CurrenciesState.codes;
+                        label: Tx.tr("settings.accountCurrency");
+                        current-index <=> AccountsState.currency-index;
+                        selected(i) => {
+                            AccountsState.form-edited();
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("settings.iban");
+                    hint: Tx.tr("settings.ibanOptional");
+                    IbanField { }
+                }
+                Field {
+                    label: Tx.tr("settings.fxCost");
+                    error: AccountsState.fx-error;
+                    hint: AccountsState.fx-error == "" ? Tx.tr("settings.fxCostHint") : "";
+                    Input {
+                        width: 128px;
+                        text <=> AccountsState.fx-cost;
+                        label: Tx.tr("settings.fxCost");
+                        placeholder: "1,5";
+                        numeric: true;
+                        invalid: AccountsState.fx-error != "";
+                        edited(t) => {
+                            AccountsState.form-edited();
+                        }
+                    }
+                }
+                if AccountsState.is-new: VerticalLayout {
+                    spacing: 4px;
+                    Label {
+                        text: AccountsState.balance-title;
+                        font-size: Theme.fs-ui;
+                        font-weight: 500;
+                        lh: Theme.lh-ui;
+                        accessible-role: AccessibleRole.text;
+                    }
+                    Label {
+                        text: Tx.tr("balance.newHint");
+                        font-size: Theme.fs-xs;
+                        lh: Theme.lh-xs;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                    }
+                    Rectangle {
+                        height: 4px;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Field {
+                            label: AccountsState.balance-label;
+                            AmountInput {
+                                text <=> AccountsState.balance;
+                                label: AccountsState.balance-label;
+                                invalid: AccountsState.balance-error != "";
+                                edited(t) => {
+                                    AccountsState.form-edited();
+                                }
+                                committed(t) => {
+                                    AccountsState.form-edited();
+                                }
+                            }
+                        }
+                        Field {
+                            label: Tx.tr("balance.onDate");
+                            DateInput {
+                                value <=> AccountsState.balance-date;
+                                label: Tx.tr("balance.onDate");
+                                example: AccountsState.date-example;
+                                max: AccountsState.date-example;
+                                changed-date(iso, ok) => {
+                                    AccountsState.form-edited();
+                                }
+                            }
+                        }
+                    }
+                    if AccountsState.balance-error != "": Label {
+                        text: AccountsState.balance-error;
+                        font-size: Theme.fs-xs;
+                        lh: Theme.lh-xs;
+                        color: Theme.negative;
+                        accessible-live-region: polite;
                     }
                 }
             }
-            Field {
-                label: Tx.tr("balance.onDate");
-                DateInput {
-                    value <=> AccountsState.balance-date;
-                    label: Tx.tr("balance.onDate");
-                    example: AccountsState.date-example;
-                    max: AccountsState.date-example;
-                    changed-date(iso, ok) => {
-                        AccountsState.form-edited();
-                    }
-                }
-            }
         }
-        if AccountsState.balance-error != "": Label {
-            text: AccountsState.balance-error;
-            font-size: Theme.fs-xs;
-            lh: Theme.lh-xs;
-            color: Theme.negative;
-            accessible-live-region: polite;
+        Scrollbar {
+            x: parent.width - self.width;
+            height: parent.height;
+            content-height: fl.content-height;
+            visible-height: fl.height;
+            content-y <=> fl.content-y;
         }
     }
 }

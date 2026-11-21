@@ -25,7 +25,20 @@
       "tooMany": "Wählen Sie höchstens {{count}} Buchungen für eine Aktion aus.",
       "ruleTitle": "Regel erstellen",
       "rulePattern": "Text, nach dem beim Zahlungspartner gesucht wird",
-      "rulePreview": "{{matches}} Buchungen passen, {{uncategorised}} ohne Kategorie, {{other}} in einer anderen Kategorie."
+      "rulePreview": "{{matches}} Buchungen passen, {{uncategorised}} ohne Kategorie, {{other}} in einer anderen Kategorie.",
+      "exportCancelled": "Export abgebrochen. Es wurde keine Datei gespeichert."
+    },
+    "budgets": {
+      "overAlert_one": "Über dem Budget: {{names}}.",
+      "overAlert_other": "Über dem Budget in {{count}} Kategorien: {{names}}.",
+      "meterLabel": "{{name}}: {{spent}} von {{budget}} ausgegeben",
+      "archivedTag": "Archiviert",
+      "editRule": "Regel bearbeiten",
+      "applyExisting": "Auch die passenden Umsätze ohne Kategorie in diese Kategorie legen",
+      "deleteRuleMessage": "Die Regel „{{rule}}“ löschen? Umsätze, die sie schon einer Kategorie zugeordnet hat, behalten diese. Das lässt sich nicht rückgängig machen.",
+      "ruleDeleted": "Regel gelöscht.",
+      "ruleUpdated_one": "Regel gespeichert. Noch {{count}} Umsatz einer Kategorie zugeordnet.",
+      "ruleUpdated_other": "Regel gespeichert. Noch {{count}} Umsätze einer Kategorie zugeordnet."
     }
   }
 }

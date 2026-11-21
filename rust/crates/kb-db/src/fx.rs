@@ -8,6 +8,7 @@ use rusqlite::functions::{Context, FunctionFlags};
 use rusqlite::types::ValueRef;
 use rusqlite::Connection;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 
 #[derive(Default)]
@@ -17,7 +18,11 @@ struct Series {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct FxRates(Arc<RwLock<HashMap<String, Series>>>);
+pub(crate) struct FxRates {
+    series: Arc<RwLock<HashMap<String, Series>>>,
+    /// Counts the reloads: what a cached total converted with the old rates must not outlive.
+    generation: Arc<AtomicU64>,
+}
 
 impl FxRates {
     /// Reads the rates table. A manual rate wins over the ECB rate of the same day (it sorts last and replaces it).
@@ -42,8 +47,13 @@ impl FxRates {
                 }
             }
         }
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = map;
+        *self.series.write().unwrap_or_else(PoisonError::into_inner) = map;
+        self.generation.fetch_add(1, Ordering::Relaxed);
         Ok(())
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation.load(Ordering::Relaxed)
     }
 
     /// Units of `currency` for 1 euro on `date`, or `None` when the currency has no rate at all.
@@ -51,7 +61,7 @@ impl FxRates {
         if currency == "EUR" {
             return Some(1.0);
         }
-        let map = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let map = self.series.read().unwrap_or_else(PoisonError::into_inner);
         let series = map.get(currency)?;
         // The last date <= `date`; if none, the first rate. Dates compare as strings, like in the TypeScript core.
         let after = series.dates.partition_point(|d| d.as_str() <= date);
