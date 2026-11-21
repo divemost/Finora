@@ -15,6 +15,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, Vec
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -65,6 +66,14 @@ pub struct Ctl {
     gate_timer: Timer,
     throttle_timer: Timer,
     device_started: Cell<Option<Instant>>,
+}
+
+/// Set when `app.restart` was asked: the event loop ends and the program starts again after the service is stopped.
+static RESTART: AtomicBool = AtomicBool::new(false);
+
+/// Whether the loop ended because of `app.restart`.
+pub(crate) fn restart_requested() -> bool {
+    RESTART.load(Ordering::SeqCst)
 }
 
 thread_local! {
@@ -205,8 +214,13 @@ impl Ctl {
         }));
     }
 
-    fn on_event(self: &Rc<Self>, ui: &App, event: AppEvent) {
+    pub(crate) fn on_event(self: &Rc<Self>, ui: &App, event: AppEvent) {
         match event {
+            AppEvent::Restart => {
+                // `main` stops the service after the loop and starts the program again (`kb_service::relaunch`).
+                RESTART.store(true, Ordering::SeqCst);
+                let _ = slint::quit_event_loop();
+            }
             AppEvent::LoadProgress { step, done, total } => self.progress(ui, step, done, total),
             AppEvent::DataChanged { .. } | AppEvent::SettingsChanged | AppEvent::InsightsUpdated { .. } => {
                 if ui.get_screen() == "shell" {

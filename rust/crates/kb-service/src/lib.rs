@@ -19,6 +19,7 @@ mod exec;
 mod fixture;
 mod http;
 mod jobs;
+mod local_time;
 mod ops;
 mod paths;
 mod prefs_store;
@@ -31,6 +32,7 @@ pub use fixture::{FixtureConfig, FixtureService, DEMO_PASSWORD};
 pub use http::{FakeHttp, Http, HttpError, HttpRequest, HttpResponse, NoHttp, Recorded, UreqHttp, DEFAULT_MAX_BODY};
 pub use jobs::{Cancel, JobCtx, ServiceHandler, ServiceTable};
 pub use kb_core::AppError;
+pub use local_time::to_local_iso;
 pub use ops::{table as service_table, OsZone, SERVICE_OPS};
 pub use paths::resolve_data_dir;
 

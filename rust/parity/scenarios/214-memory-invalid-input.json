@@ -1,0 +1,26 @@
+{
+  "name": "memory: strict inputs, types and bounds",
+  "steps": [
+    {"op": "memory.list", "input": {"x": 1}},
+    {"op": "memory.list", "input": null},
+    {"op": "memory.list", "input": []},
+    {"op": "memory.list", "input": "x"},
+    {"op": "memory.add"},
+    {"op": "memory.add", "input": {}},
+    {"op": "memory.add", "input": {"text": ""}},
+    {"op": "memory.add", "input": {"text": "   \n\t "}},
+    {"op": "memory.add", "input": {"text": 1}},
+    {"op": "memory.add", "input": {"text": null}},
+    {"op": "memory.add", "input": {"text": "ok", "x": 1}},
+    {"op": "memory.add", "input": []},
+    {"op": "memory.remember", "input": {"text": ""}},
+    {"op": "memory.remember", "input": {}},
+    {"op": "memory.remember", "input": {"text": "ok", "source": "person"}},
+    {"op": "memory.setEnabled"},
+    {"op": "memory.setEnabled", "input": {"enabled": "true"}},
+    {"op": "memory.setEnabled", "input": {"enabled": 1}},
+    {"op": "memory.setEnabled", "input": {"enabled": null}},
+    {"op": "memory.setEnabled", "input": {"enabled": true, "x": 1}},
+    {"op": "memory.list"}
+  ]
+}

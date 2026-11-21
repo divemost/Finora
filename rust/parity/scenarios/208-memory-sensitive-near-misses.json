@@ -1,0 +1,14 @@
+{
+  "name": "memory: text that looks like numbers but is not refused",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "Meet at 12:30, room 4"}},
+    {"op": "memory.add", "input": {"text": "Account type: savings"}},
+    {"op": "memory.add", "input": {"text": "Rent is 1.250,00 per month"}},
+    {"op": "memory.add", "input": {"text": "Born 1990-05-17 in Gent"}},
+    {"op": "memory.add", "input": {"text": "Ref ABC123"}},
+    {"op": "memory.add", "input": {"text": "NL91 is a prefix"}},
+    {"op": "memory.add", "input": {"text": "ID 123 456 789"}},
+    {"op": "memory.add", "input": {"text": "v1.2.3.4.5.6.7.8.9.10.11.12.13"}},
+    {"op": "memory.list"}
+  ]
+}

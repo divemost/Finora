@@ -1,7 +1,7 @@
 //! Settings -> Formats: the separators, the money layout, the date pattern and the clock, each with an example in that format.
 //! A choice goes through `prefs.update`; then the app's formats (`Ctl::fmt`) and the `Rules` of the inputs follow, and every text
 //! made with them is made again.
-use super::appearance::{cat, refresh_overview};
+use super::appearance::refresh_overview;
 use crate::app::{s, with, Ctl};
 use crate::format::Formats;
 use crate::{App, FormatRow, FormatsState, Rules};
@@ -269,7 +269,7 @@ thread_local! {
 impl Ctl {
     fn show_formats(&self, ui: &App) {
         let (prefs, currency) = CURRENT.with(|c| c.borrow().clone());
-        let built = build(&cat(self), &prefs, &currency);
+        let built = build(&self.cat, &prefs, &currency);
         VALUES.with(|v| *v.borrow_mut() = built.values);
         let st = ui.global::<FormatsState>();
         st.set_rows(ModelRc::new(VecModel::from(built.rows)));

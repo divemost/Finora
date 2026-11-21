@@ -27,7 +27,7 @@ fn account(r: &Row<'_>) -> rusqlite::Result<AccountRow> {
     })
 }
 
-fn tx(r: &Row<'_>) -> rusqlite::Result<TxRow> {
+pub(crate) fn tx(r: &Row<'_>) -> rusqlite::Result<TxRow> {
     Ok(TxRow {
         id: r.get("id")?,
         account_id: r.get("account_id")?,
@@ -49,7 +49,7 @@ fn tx(r: &Row<'_>) -> rusqlite::Result<TxRow> {
     })
 }
 
-const TX_SELECT: &str = "SELECT t.*, a.name AS account_name, c.name AS category_name,
+pub(crate) const TX_SELECT: &str = "SELECT t.*, a.name AS account_name, c.name AS category_name,
     (SELECT pa.name FROM transactions p JOIN accounts pa ON pa.id = p.account_id WHERE p.transfer_pair = t.transfer_pair AND p.id <> t.id) AS transfer_account,
     (SELECT count(*) FROM transaction_splits s WHERE s.tx_id = t.id) AS split_count
   FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN categories c ON c.id = t.category_id";
@@ -327,25 +327,7 @@ impl Queries for SqliteStore {
     }
 
     fn tx_page(&self, filter: &TxFilterRow, limit: i64, offset: i64, main: &str) -> DbResult<(Vec<TxRow>, TxTotals)> {
-        let (w, args) = tx_where(filter);
-        let mut page_args = args.clone();
-        page_args.push(Value::Integer(limit));
-        page_args.push(Value::Integer(offset));
-        let mut stmt = self.conn.prepare(&format!("{TX_SELECT} {w} ORDER BY t.booking_date DESC, t.id DESC LIMIT ? OFFSET ?"))?;
-        let items = stmt.query_map(params_from_iter(page_args), tx)?.collect::<Result<Vec<_>, _>>()?;
-        let fx = fx_sql("?");
-        let mut agg_args = vec![Value::Text(main.to_owned()), Value::Text(main.to_owned())];
-        agg_args.extend(args);
-        let totals = self.conn.query_row(
-            &format!(
-                "SELECT count(*) AS n, coalesce(sum(CASE WHEN amount_cents > 0 THEN {fx} END), 0) AS inc,
-              coalesce(sum(CASE WHEN amount_cents < 0 THEN {fx} END), 0) AS outc
-       FROM transactions t {w}"
-            ),
-            params_from_iter(agg_args),
-            |r| Ok(TxTotals { count: r.get(0)?, income: r.get(1)?, outgoing: r.get(2)? }),
-        )?;
-        Ok((items, totals))
+        crate::tx_page::page(self, filter, limit, offset, main)
     }
 
     fn tx_get(&self, id: i64) -> DbResult<Option<TxRow>> {

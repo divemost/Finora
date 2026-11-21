@@ -1,0 +1,15 @@
+{
+  "name": "memory: remember refuses a number in the input schema (invalid input), add and update in the core (memory.sensitive); digits split by a newline are caught after the spaces collapse",
+  "steps": [
+    {"op": "memory.remember", "input": {"text": "iban NL91ABNA0417164300"}, "actor": "assistant"},
+    {"op": "memory.add", "input": {"text": "iban NL91ABNA0417164300"}},
+    {"op": "memory.remember", "input": {"text": "4111\n1111\n1111\n1111"}, "actor": "assistant"},
+    {"op": "memory.add", "input": {"text": "4111\n1111\n1111\n1111"}},
+    {"op": "memory.remember", "input": {"text": "NL91\nABNA\n0417\n1643\n00"}, "actor": "assistant"},
+    {"op": "memory.add", "input": {"text": "NL91\nABNA\n0417\n1643\n00"}},
+    {"op": "memory.add", "input": {"text": "fine"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "now NL91ABNA0417164300"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "4111 1111 1111 1111"}},
+    {"op": "memory.list"}
+  ]
+}

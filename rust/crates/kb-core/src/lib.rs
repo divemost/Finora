@@ -25,6 +25,7 @@ pub mod input;
 pub mod insight_plan;
 pub mod insights;
 pub mod jsstr;
+pub mod memory;
 pub mod numbers;
 mod ops;
 pub mod prefs;

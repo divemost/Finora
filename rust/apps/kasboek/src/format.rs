@@ -11,6 +11,8 @@ pub struct Formats {
     pub currency_style: String,
     pub negative: String,
     pub date: String,
+    /// "24h" | "12h".
+    pub time: String,
 }
 
 impl Default for Formats {
@@ -23,6 +25,7 @@ impl Default for Formats {
             currency_style: "symbol".into(),
             negative: "minus".into(),
             date: "DD/MM/YYYY".into(),
+            time: "24h".into(),
         }
     }
 }
@@ -42,6 +45,7 @@ impl Formats {
             currency_style: get("currencyStyle", &d.currency_style),
             negative: get("negative", &d.negative),
             date: get("date", &d.date),
+            time: get("time", &d.time),
         }
     }
 
@@ -96,6 +100,19 @@ impl Formats {
     /// `formatDate` of an ISO date in the person's pattern.
     pub fn date(&self, iso: &str) -> String {
         kb_ui::rules::format_date(iso, &self.date, &kb_ui::rules::EN)
+    }
+
+    /// `formatDateTime` of a local `YYYY-MM-DDTHH:MM…` timestamp in the person's patterns (`formatTime`: 24 hours, or 12 with AM/PM).
+    pub fn date_time(&self, local_iso: &str) -> String {
+        let date = self.date(local_iso.get(..10).unwrap_or(local_iso));
+        let (Some(hour), Some(minute)) = (local_iso.get(11..13).and_then(|h| h.parse::<u32>().ok()), local_iso.get(14..16)) else {
+            return date;
+        };
+        if self.time == "24h" {
+            return format!("{date} {hour:02}:{minute}");
+        }
+        let shown = if hour % 12 == 0 { 12 } else { hour % 12 };
+        format!("{date} {shown}:{minute} {}", if hour < 12 { "AM" } else { "PM" })
     }
 }
 
@@ -154,6 +171,16 @@ pub fn today_utc() -> (i32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_local_timestamp_is_written_in_the_chosen_date_and_time_patterns() {
+        let f = Formats::default();
+        assert_eq!(f.date_time("2026-11-21T01:05:09"), "21/11/2026 01:05");
+        let us = Formats { date: "MM/DD/YYYY".into(), time: "12h".into(), ..Formats::default() };
+        assert_eq!(us.date_time("2026-11-21T00:05:09"), "11/21/2026 12:05 AM");
+        assert_eq!(us.date_time("2026-11-21T13:30:00"), "11/21/2026 1:30 PM");
+        assert_eq!(f.date_time("2026-11-21"), "21/11/2026");
+    }
 
     #[test]
     fn money_like_the_renderer() {

@@ -1,0 +1,10 @@
+{
+  "name": "memory: empty list, the default switch, and the limit",
+  "steps": [
+    {"op": "memory.list"},
+    {"op": "memory.list", "actor": "assistant"},
+    {"op": "settings.get"},
+    {"op": "memory.forgetAll"},
+    {"op": "memory.list"}
+  ]
+}

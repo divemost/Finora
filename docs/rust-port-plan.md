@@ -1069,6 +1069,16 @@ TODO (B6): after an import whose `reset` list holds `sync` (and is not a join), 
 (`src/main/sync/service.ts`): remove the place file and the outbox and forget the sync state. Not done in B5 because there is
 no sync service in Rust yet.
 
+**B1 memory (done) and `transactions.list` speed.** `memory.*` (7 ops) is in `kb-core/src/{memory.rs,ops/memory.rs}` and
+`kb-db/src/queries/memory.rs`; `looksSensitive` is hand-written (no regex crate) and the 300 limit counts UTF-16 units after the input
+schema's code-point check (parity 200-219). `transactions.list` (`kb-db/src/tx_page.rs`, parity 280-299, `kb-core/tests/transactions_scale.rs`
+for 500,000 rows) gives the same rows and totals as the TypeScript query with less work: totals are kept per filter until the data changes
+(`total_changes` + `data_version` of the connection + the fx reload count, so a raw SQL write or another connection is seen too), pages come from
+`idx_tx_account_date` merged per account, a search collects its rows in one pass, the page cache is 256 MiB (`PRAGMA cache_size`).
+Schema lockstep: no migration. What one would still buy: an index that covers `currency` and `amount_cents` (for example
+`(account_id, currency, amount_cents, booking_date)`) would make the unfiltered totals an index-only scan (about 30 ms instead of a
+60-130 ms table scan warm, 350 ms cold); it needs the identical migration in the TypeScript app first.
+
 ### 11.3 Pages
 
 Native today: Lock, Setup (no import, no restore-erased), loading view, Overview (tips, review and feedback answer "not ported"),

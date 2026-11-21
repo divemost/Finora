@@ -1,6 +1,5 @@
 //! Settings -> Currencies: the main currency, the currencies in use with their latest rate, the ECB download, automatic updates
 //! and the rates typed in (`fx.*`, `settings.*`).
-use super::appearance::cat;
 use super::formats::number;
 use crate::app::{s, with, Ctl};
 use crate::format::Formats;
@@ -49,7 +48,6 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
             })
         })
     });
-    // `fx.updateEcb` is B3's: until it is served the answer is the "not available" text of the operation.
     st.on_download(|| with(|c| c.download_rates()));
     st.on_auto_toggled(|on| {
         with(|c| {
@@ -107,7 +105,7 @@ pub fn parse_number(text: &str) -> Option<f64> {
 
 impl Ctl {
     pub fn show_currencies(&self, ui: &App, settings: &Value, status: &Value, rates: &Value) {
-        let cat = cat(self);
+        let cat = self.cat.clone();
         let f = self.fmt.borrow().clone();
         let st = ui.global::<CurrenciesState>();
         st.set_main_index(code_index(settings["currency"].as_str().unwrap_or("EUR")));
@@ -138,9 +136,12 @@ impl Ctl {
             .collect();
         USED.with(|u| *u.borrow_mut() = used);
         st.set_items(ModelRc::new(VecModel::from(items)));
-        // The last download: only the date (the time of the person's clock needs the time zone, which this app does not read yet).
+        // The last download, in the person's own time zone (`formatDateTime` of CurrenciesSection.tsx).
         st.set_ecb_hint(s(match status["lastEcbUpdateAt"].as_str() {
-            Some(at) => cat.tv("fx.ecbLast", &[("date", &f.date(at.get(..10).unwrap_or(at)))]),
+            Some(at) => {
+                let local = kb_service::to_local_iso(at);
+                cat.tv("fx.ecbLast", &[("date", &f.date_time(local.as_deref().unwrap_or(at)))])
+            }
             None => cat.t("fx.ecbHint"),
         }));
         let mut keys = Vec::new();
@@ -167,7 +168,7 @@ impl Ctl {
             match res {
                 Ok(r) => {
                     let added = r["added"].as_i64().unwrap_or(0);
-                    c.toast("info", cat(c).tn("fx.downloaded", Some(added), &[]));
+                    c.toast("info", c.cat.tn("fx.downloaded", Some(added), &[]));
                     show(c, ui);
                 }
                 Err(e) => c.toast("error", c.err_text(&e)),
@@ -209,7 +210,7 @@ impl Ctl {
         let Some(ui) = self.ui.upgrade() else { return };
         let st = ui.global::<CurrenciesState>();
         let code = all_currencies().get(st.get_rate_currency_index().max(0) as usize).cloned().unwrap_or_default();
-        st.set_rate_label(s(cat(self).tv("fx.perEur", &[("currency", &code)])));
+        st.set_rate_label(s(self.cat.tv("fx.perEur", &[("currency", &code)])));
         let rate = parse_number(&st.get_rate_per_eur()).unwrap_or(0.0);
         st.set_rate_can_save(rate > 0.0 && code != "EUR" && !code.is_empty() && !st.get_rate_date().is_empty());
         st.set_rate_error(s(""));
@@ -227,7 +228,7 @@ impl Ctl {
             st.set_rate_busy(false);
             match res {
                 Ok(_) => {
-                    c.toast("info", cat(c).t("fx.rateSaved"));
+                    c.toast("info", c.cat.t("fx.rateSaved"));
                     st.set_dialog_open(false);
                     show(c, ui);
                 }

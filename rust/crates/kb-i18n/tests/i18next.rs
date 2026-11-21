@@ -31,3 +31,16 @@ fn language_codes_follow_the_renderer() {
     assert_eq!(kb_i18n::normalize("pt_BR"), "pt-BR");
     assert_eq!(kb_i18n::normalize("ja"), "en");
 }
+
+#[test]
+fn the_language_can_be_switched_on_a_shared_catalog() {
+    let cat = Catalog::new("en");
+    let en = cat.t("app.name");
+    assert_eq!(cat.lang(), "en");
+    cat.set_language("nl-BE");
+    assert_eq!(cat.lang(), "nl");
+    assert_eq!(cat.t("settings.title"), Catalog::new("nl").t("settings.title"));
+    assert_ne!(cat.t("settings.title"), Catalog::new("en").t("settings.title"));
+    cat.set_language("en");
+    assert_eq!(cat.t("app.name"), en);
+}

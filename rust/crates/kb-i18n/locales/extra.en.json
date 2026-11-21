@@ -37,7 +37,20 @@
       "tooMany": "Select at most {{count}} transactions for one action.",
       "ruleTitle": "Create a rule",
       "rulePattern": "Text to look for in the counterparty",
-      "rulePreview": "{{matches}} transactions match, {{uncategorised}} without a category, {{other}} in another category."
+      "rulePreview": "{{matches}} transactions match, {{uncategorised}} without a category, {{other}} in another category.",
+      "exportCancelled": "Export cancelled. No file was saved."
+    },
+    "budgets": {
+      "overAlert_one": "Over budget: {{names}}.",
+      "overAlert_other": "Over budget in {{count}} categories: {{names}}.",
+      "meterLabel": "{{name}}: {{spent}} spent of {{budget}}",
+      "archivedTag": "Archived",
+      "editRule": "Edit rule",
+      "applyExisting": "Also put the uncategorised transactions that match in this category",
+      "deleteRuleMessage": "Delete the rule “{{rule}}”? Transactions it already categorised keep their category. This cannot be undone.",
+      "ruleDeleted": "Rule deleted.",
+      "ruleUpdated_one": "Rule saved. {{count}} more transaction categorised.",
+      "ruleUpdated_other": "Rule saved. {{count}} more transactions categorised."
     }
   }
 }

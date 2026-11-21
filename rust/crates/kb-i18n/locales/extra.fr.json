@@ -25,7 +25,20 @@
       "tooMany": "Sélectionnez au plus {{count}} transactions pour une action.",
       "ruleTitle": "Créer une règle",
       "rulePattern": "Texte à chercher chez le bénéficiaire",
-      "rulePreview": "{{matches}} transactions correspondent, {{uncategorised}} sans catégorie, {{other}} dans une autre catégorie."
+      "rulePreview": "{{matches}} transactions correspondent, {{uncategorised}} sans catégorie, {{other}} dans une autre catégorie.",
+      "exportCancelled": "Export annulé. Aucun fichier n’a été enregistré."
+    },
+    "budgets": {
+      "overAlert_one": "Budget dépassé : {{names}}.",
+      "overAlert_other": "Budget dépassé dans {{count}} catégories : {{names}}.",
+      "meterLabel": "{{name}} : {{spent}} dépensés sur {{budget}}",
+      "archivedTag": "Archivée",
+      "editRule": "Modifier la règle",
+      "applyExisting": "Classer aussi dans cette catégorie les transactions sans catégorie qui correspondent",
+      "deleteRuleMessage": "Supprimer la règle « {{rule}} » ? Les transactions qu’elle a déjà classées gardent leur catégorie. Cette action est irréversible.",
+      "ruleDeleted": "Règle supprimée.",
+      "ruleUpdated_one": "Règle enregistrée. {{count}} transaction de plus classée.",
+      "ruleUpdated_other": "Règle enregistrée. {{count}} transactions de plus classées."
     }
   }
 }

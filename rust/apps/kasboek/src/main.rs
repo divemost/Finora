@@ -18,6 +18,7 @@
 // A double-clicked Windows binary must not open a console window; its output is startup.log.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod app;
+mod desktop;
 mod device;
 mod format;
 mod loading;
@@ -91,6 +92,7 @@ pub fn service_from(
         Kind::Core => {
             let mut options = CoreOptions::native(data_dir.to_path_buf());
             options.device = Box::new(device::SessionDevice::new(window));
+            options.desktop = Arc::new(desktop::SystemDesktop::new());
             #[cfg(feature = "dev-start")]
             if flag(args, "--fake-device") {
                 let kind = if cfg!(target_os = "macos") { DeviceKind::TouchId } else { DeviceKind::WindowsHello };
@@ -297,6 +299,12 @@ fn run(args: &[String]) {
     slint::run_event_loop().expect("event loop");
     log::mark("event loop ended");
     shutdown(&*service);
+    if app::restart_requested() {
+        log::mark("restart: starting the program again");
+        if let Err(e) = kb_service::relaunch() {
+            log::mark(&format!("restart: could not start the program again: {e}"));
+        }
+    }
     log::flush();
 }
 

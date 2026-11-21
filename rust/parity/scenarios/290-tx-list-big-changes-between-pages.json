@@ -1,0 +1,28 @@
+{
+  "name": "transactions.list: 12,000 rows, a page, a change that moves a row to the top and out of the page, and the page again",
+  "steps": [
+    {"op": "accounts.create", "input": {"name": "Main"}},
+    {"op": "accounts.create", "input": {"name": "Dollar", "currency": "USD"}},
+    {"op": "accounts.create", "input": {"name": "Savings"}},
+    {"op": "@sql", "input": {"sql": "INSERT INTO fx_rates (currency, date, per_eur, source) VALUES ('USD','2026-01-01',1.10,'ecb'),('USD','2026-04-01',1.20,'ecb'),('USD','2026-04-01',1.25,'manual')"}},
+    {"op": "@fxReload"},
+    {"op": "@sql", "input": {"sql": "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12000) INSERT INTO transactions (account_id, booking_date, amount_cents, currency, description, counterparty_name, category_id, notes, fingerprint) SELECT 1 + i % 3, date('2026-01-01', '+' || ((i * 37) % 330) || ' days'), CASE WHEN i % 4 = 0 THEN (i * 131) % 90000 + 1 ELSE -((i * 977) % 90000 + 1) END, CASE WHEN i % 3 = 1 THEN 'USD' ELSE 'EUR' END, 'Payment no. ' || i, CASE i % 5 WHEN 0 THEN 'Shop 100%' WHEN 1 THEN 'Bakery_x' ELSE 'Landlord' END, CASE WHEN i % 6 = 0 THEN NULL ELSE 3 + i % 5 END, CASE WHEN i % 97 = 0 THEN 'note \\ back' END, 'seed-' || i FROM n"}},
+    {"op": "transactions.list", "input": {"limit": 20}},
+    {"op": "transactions.list", "input": {"limit": 20, "offset": 20}},
+    {"op": "transactions.create", "input": {"accountId": 3, "bookingDate": "2027-01-01", "amountCents": 1234, "description": "New top"}},
+    {"op": "transactions.list", "input": {"limit": 20}},
+    {"op": "transactions.list", "input": {"limit": 20, "offset": 20}},
+    {"op": "transactions.list", "input": {"accountId": 3, "limit": 5}},
+    {"op": "transactions.update", "input": {"id": 5, "bookingDate": "2030-01-01"}},
+    {"op": "transactions.list", "input": {"limit": 3}},
+    {"op": "transactions.list", "input": {"limit": 3, "offset": 6000}},
+    {"op": "transactions.update", "input": {"id": 5, "amountCents": -42}},
+    {"op": "transactions.list", "input": {"limit": 3}},
+    {"op": "transactions.delete", "input": {"ids": [5, 12001]}},
+    {"op": "transactions.list", "input": {"limit": 3}},
+    {"op": "transactions.list", "input": {"limit": 3, "offset": 11990}},
+    {"op": "transactions.categorize", "input": {"ids": [6, 7, 8], "categoryId": null}},
+    {"op": "transactions.list", "input": {"categoryId": "none", "limit": 3}},
+    {"op": "transactions.list", "input": {"categoryId": 3, "limit": 3}}
+  ]
+}

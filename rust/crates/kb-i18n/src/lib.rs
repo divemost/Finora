@@ -6,6 +6,7 @@
 //! Keys the native app adds (the loading steps) live in `locales/extra.<lang>.json` here and are merged over the
 //! renderer's files at load, so the Electron renderer's files stay untouched.
 use serde_json::Value;
+use std::sync::RwLock;
 
 pub const LANGUAGES: [&str; 8] = ["en", "nl", "fr", "de", "es", "es-419", "pt-PT", "pt-BR"];
 
@@ -136,14 +137,14 @@ pub fn plural_category(lang: &str, n: i64) -> &'static str {
     }
 }
 
-pub struct Catalog {
+struct Loaded {
     lang: &'static str,
     /// The language, its fallbacks, English: the order i18next tries them in.
     chain: Vec<(&'static str, Value)>,
 }
 
-impl Catalog {
-    pub fn new(lang: &str) -> Self {
+impl Loaded {
+    fn new(lang: &str) -> Self {
         let lang = normalize(lang);
         let mut codes = vec![lang];
         codes.extend(fallbacks(lang));
@@ -151,10 +152,6 @@ impl Catalog {
             codes.push("en");
         }
         Self { lang, chain: codes.into_iter().map(|c| (c, parse(c))).collect() }
-    }
-
-    pub fn lang(&self) -> &'static str {
-        self.lang
     }
 
     fn get<'a>(root: &'a Value, key: &str) -> Option<&'a str> {
@@ -185,6 +182,28 @@ impl Catalog {
         }
         None
     }
+}
+
+/// The texts of one language at a time. The language can change while the app runs ([`Catalog::set_language`]), so everyone who
+/// holds the catalog speaks the new language from then on.
+pub struct Catalog {
+    loaded: RwLock<Loaded>,
+}
+
+impl Catalog {
+    pub fn new(lang: &str) -> Self {
+        Self { loaded: RwLock::new(Loaded::new(lang)) }
+    }
+
+    /// Switches every text asked from now on to `lang` (unknown codes give English, like [`normalize`]).
+    pub fn set_language(&self, lang: &str) {
+        let loaded = Loaded::new(lang);
+        *self.loaded.write().unwrap_or_else(|e| e.into_inner()) = loaded;
+    }
+
+    pub fn lang(&self) -> &'static str {
+        self.loaded.read().unwrap_or_else(|e| e.into_inner()).lang
+    }
 
     /// The text for `key`. A missing key answers with the key itself.
     pub fn t(&self, key: &str) -> String {
@@ -198,7 +217,8 @@ impl Catalog {
 
     /// With a `count` (plural suffix and `{{count}}`) and more variables.
     pub fn tn(&self, key: &str, count: Option<i64>, vars: &[(&str, &str)]) -> String {
-        let Some(text) = self.lookup(key, count) else { return key.to_string() };
+        let loaded = self.loaded.read().unwrap_or_else(|e| e.into_inner());
+        let Some(text) = loaded.lookup(key, count) else { return key.to_string() };
         interpolate(text, count, vars)
     }
 }

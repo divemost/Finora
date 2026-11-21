@@ -11,7 +11,6 @@
 //! - Deleting asks first and there is no Undo: the core has no operation that restores deleted rows.
 //! - Account numbers and card numbers in texts are masked as in the renderer while "hide numbers" is on, but there is no
 //!   hold-to-reveal eye, and the fields of the dialog show the real text.
-//! - Export CSV is shown disabled until `export.csv` is ported (batch B3).
 //! - Extra: "Create rule…" from a row (with `rules.preview`), the row menu and keyboard model of the DataTable.
 mod dialogs;
 mod filter;
@@ -39,6 +38,9 @@ use std::time::Duration;
 
 /// The most rows one action takes (`ids.max(5000)` of the operations).
 const MAX_IDS: usize = 5000;
+/// The columns of the CSV, by the keys of `export.col.*` (`csvLabels` of lib/export.ts).
+const EXPORT_COLUMNS: [&str; 10] =
+    ["date", "account", "counterparty", "iban", "description", "communication", "category", "amount", "currency", "notes"];
 /// Months of the month filter.
 const MONTHS: usize = 24;
 
@@ -247,6 +249,7 @@ fn wire_callbacks(ui: &App) {
     t.on_suggest_create(|| with_page(|p| p.create_suggested_rule()));
     t.on_add_clicked(|| with_page(|p| p.open_edit(None)));
     t.on_transfers_clicked(|| with_page(|p| p.open_transfers()));
+    t.on_export_clicked(|| with_page(|p| p.export_csv()));
 }
 
 /// The page is opened: the words, then the accounts, the categories and the settings, then the rows.
@@ -261,7 +264,6 @@ pub fn show(ctl: &Ctl, ui: &App) {
     with_page(|p| {
         let state = ui.global::<TransactionsState>();
         state.set_table_label(s(ctl.cat.t("transactions.title")));
-        state.set_export_note(s(ctl.cat.tv("native.opNotPorted", &[("op", "export.csv")])));
         let words = [ctl.cat.t("native.tx.allTypes"), ctl.cat.t("transactions.in"), ctl.cat.t("transactions.out")];
         state.set_directions(strings(words));
         let today = ctl.cfg.today;
@@ -450,6 +452,28 @@ impl Page {
         state.set_has_current_search(current.is_some());
         state.set_can_save_search(current.is_none() && !f.is_empty());
         state.set_filter_active(!f.is_empty());
+    }
+
+    /// Export CSV: `export.csv` with the filter on screen (`exportTransactions` of lib/export.ts). The person picks the file in the
+    /// save dialog; cancelling it is told too, so that the click is not left without an answer.
+    fn export_csv(&self) {
+        let (Some(ctl), Some(ui)) = (self.ctl(), self.ui.upgrade()) else { return };
+        let name = match self.current_search() {
+            Some(i) => self.st.borrow().saved[i].0.clone(),
+            None => format!("{:04}-{:02}-{:02}", ctl.cfg.today.0, ctl.cfg.today.1, ctl.cfg.today.2),
+        };
+        let labels: Vec<String> = EXPORT_COLUMNS.iter().map(|k| ctl.cat.t(&format!("export.col.{k}"))).collect();
+        let input = json!({ "filter": self.st.borrow().filter.active(), "labels": labels, "defaultName": format!("Kasboek {name}.csv") });
+        ui.global::<TransactionsState>().set_exporting(true);
+        self.op("export.csv", input, |p, res| {
+            let (Some(ctl), Some(ui)) = (p.ctl(), p.ui.upgrade()) else { return };
+            ui.global::<TransactionsState>().set_exporting(false);
+            match res {
+                Ok(v) if v["file"].is_string() => ctl.toast("info", ctl.cat.tn("export.saved", v["rows"].as_i64(), &[])),
+                Ok(_) => ctl.toast("info", ctl.cat.t("native.tx.exportCancelled")),
+                Err(e) => p.toast_error(&e),
+            }
+        });
     }
 
     pub(crate) fn current_search(&self) -> Option<usize> {

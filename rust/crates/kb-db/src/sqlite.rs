@@ -6,16 +6,19 @@ use crate::fx::{self, FxRates};
 use crate::key::DbKey;
 use crate::migrations::{MIGRATIONS, SCHEMA_VERSION};
 use crate::store::{Cell, OpenOptions, Store, TableDump};
+use crate::tx_page::TxCache;
 use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags};
-use std::cell::Cell as Counter;
+use std::cell::{Cell as Counter, RefCell};
 use std::path::Path;
 use zeroize::Zeroizing;
 
 pub struct SqliteStore {
     pub(crate) conn: Connection,
-    rates: FxRates,
+    pub(crate) rates: FxRates,
     depth: Counter<u32>,
+    /// Totals (and, for a search, the matching rows) of the transaction lists, valid while the data has not changed.
+    pub(crate) tx_cache: RefCell<TxCache>,
 }
 
 impl SqliteStore {
@@ -48,9 +51,9 @@ impl Store for SqliteStore {
         conn.execute_batch(&unlock)
             .and_then(|()| conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).map(drop))
             .map_err(|_| DbError::Locked)?;
-        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;")?;
+        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA cache_size = -262144;")?;
         conn.query_row("PRAGMA journal_mode = DELETE", [], |r| r.get::<_, String>(0))?;
-        let store = Self { conn, rates: FxRates::default(), depth: Counter::new(0) };
+        let store = Self { conn, rates: FxRates::default(), depth: Counter::new(0), tx_cache: RefCell::default() };
         if options.migrate {
             store.migrate()?;
         }

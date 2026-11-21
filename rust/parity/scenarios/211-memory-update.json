@@ -1,0 +1,24 @@
+{
+  "name": "memory.update: new text and update time, same cleaning rules, unknown id, a text equal to another item is allowed",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "alpha"}},
+    {"op": "memory.add", "input": {"text": "beta"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "  alpha   two "}},
+    {"op": "memory.update", "input": {"id": 2, "text": "alpha two"}},
+    {"op": "memory.update", "input": {"id": 2, "text": "BETA"}},
+    {"op": "memory.update", "input": {"id": 99, "text": "x"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "   "}},
+    {"op": "memory.update", "input": {"id": 1, "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+    {"op": "memory.update", "input": {"id": 0, "text": "x"}},
+    {"op": "memory.update", "input": {"id": 1.5, "text": "x"}},
+    {"op": "memory.update", "input": {"id": "1", "text": "x"}},
+    {"op": "memory.update", "input": {"id": 1}},
+    {"op": "memory.update", "input": {"text": "x"}},
+    {"op": "memory.update", "input": {"id": 1, "text": "x", "extra": 1}},
+    {"op": "memory.update", "input": {"id": 9007199254740991, "text": "x"}},
+    {"op": "memory.update", "input": {"id": 9007199254740992, "text": "x"}},
+    {"op": "memory.list"}
+  ]
+}

@@ -45,7 +45,9 @@ export global TransactionsState {
     // ---- the header ----
     in property <bool> can-add: false;
     in property <bool> can-transfers: false;
-    in property <string> export-note;
+    // An export is on its way (the save dialog is open or the file is being written).
+    in property <bool> exporting: false;
+    callback export-clicked();
     callback add-clicked();
     callback transfers-clicked();
 

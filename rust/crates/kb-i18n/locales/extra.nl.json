@@ -25,7 +25,20 @@
       "tooMany": "Selecteer hoogstens {{count}} transacties voor één actie.",
       "ruleTitle": "Regel maken",
       "rulePattern": "Tekst om te zoeken bij de tegenpartij",
-      "rulePreview": "{{matches}} transacties passen, {{uncategorised}} zonder categorie, {{other}} in een andere categorie."
+      "rulePreview": "{{matches}} transacties passen, {{uncategorised}} zonder categorie, {{other}} in een andere categorie.",
+      "exportCancelled": "Export geannuleerd. Er is geen bestand opgeslagen."
+    },
+    "budgets": {
+      "overAlert_one": "Over budget: {{names}}.",
+      "overAlert_other": "Over budget in {{count}} categorieën: {{names}}.",
+      "meterLabel": "{{name}}: {{spent}} uitgegeven van {{budget}}",
+      "archivedTag": "Gearchiveerd",
+      "editRule": "Regel bewerken",
+      "applyExisting": "Zet ook de transacties zonder categorie die passen in deze categorie",
+      "deleteRuleMessage": "De regel “{{rule}}” verwijderen? Transacties die hij al een categorie gaf, houden die. Dit kan niet ongedaan worden gemaakt.",
+      "ruleDeleted": "Regel verwijderd.",
+      "ruleUpdated_one": "Regel opgeslagen. Nog {{count}} transactie van een categorie voorzien.",
+      "ruleUpdated_other": "Regel opgeslagen. Nog {{count}} transacties van een categorie voorzien."
     }
   }
 }

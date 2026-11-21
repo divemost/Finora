@@ -1,0 +1,28 @@
+{
+  "name": "transactions.list: % _ and backslash in a search are plain text; case does not matter; the bank's text is searched too",
+  "steps": [
+    {"op": "accounts.create", "input": {"name": "Main"}},
+    {"op": "accounts.create", "input": {"name": "Dollar", "currency": "USD"}},
+    {"op": "accounts.create", "input": {"name": "Savings"}},
+    {"op": "transactions.create", "input": {"accountId": 1, "bookingDate": "2026-03-01", "amountCents": -1, "description": "100% sure"}},
+    {"op": "transactions.create", "input": {"accountId": 1, "bookingDate": "2026-03-02", "amountCents": -2, "description": "100 sure"}},
+    {"op": "transactions.create", "input": {"accountId": 1, "bookingDate": "2026-03-03", "amountCents": -3, "description": "a_b"}},
+    {"op": "transactions.create", "input": {"accountId": 1, "bookingDate": "2026-03-04", "amountCents": -4, "description": "axb"}},
+    {"op": "transactions.create", "input": {"accountId": 1, "bookingDate": "2026-03-05", "amountCents": -5, "description": "back\\slash"}},
+    {"op": "transactions.create", "input": {"accountId": 1, "bookingDate": "2026-03-06", "amountCents": -6, "description": "BACKSLASH", "counterpartyName": "Ünïcode"}},
+    {"op": "transactions.create", "input": {"accountId": 1, "bookingDate": "2026-03-07", "amountCents": -7, "description": "x", "notes": "NOTE _ here"}},
+    {"op": "@sql", "input": {"sql": "UPDATE transactions SET bank_description = 'Bank text 50%' WHERE id = 1"}},
+    {"op": "transactions.list", "input": {"search": "%"}},
+    {"op": "transactions.list", "input": {"search": "_"}},
+    {"op": "transactions.list", "input": {"search": "\\"}},
+    {"op": "transactions.list", "input": {"search": "a_b"}},
+    {"op": "transactions.list", "input": {"search": "100%"}},
+    {"op": "transactions.list", "input": {"search": "backslash"}},
+    {"op": "transactions.list", "input": {"search": "ünï"}},
+    {"op": "transactions.list", "input": {"search": "bank text 50%"}},
+    {"op": "transactions.list", "input": {"search": "   "}},
+    {"op": "transactions.list", "input": {"search": ""}},
+    {"op": "transactions.list", "input": {"search": "a_b"}},
+    {"op": "transactions.list", "input": {"search": "%", "offset": 1, "limit": 1}}
+  ]
+}

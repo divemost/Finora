@@ -1,0 +1,15 @@
+{
+  "name": "memory.forgetAll: removes everything, works on an empty memory, leaves the switch alone",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "a"}},
+    {"op": "memory.remember", "input": {"text": "b"}, "actor": "assistant"},
+    {"op": "memory.forgetAll"},
+    {"op": "memory.forgetAll"},
+    {"op": "memory.forgetAll", "input": {"x": 1}},
+    {"op": "memory.setEnabled", "input": {"enabled": false}},
+    {"op": "memory.forgetAll"},
+    {"op": "memory.setEnabled", "input": {"enabled": true}},
+    {"op": "memory.add", "input": {"text": "c"}},
+    {"op": "memory.list"}
+  ]
+}
