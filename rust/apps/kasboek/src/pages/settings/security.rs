@@ -6,6 +6,9 @@ use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::rc::Rc;
 
+/// The choices of Auto-lock in minutes (0 = never), in the order of the renderer.
+const AUTO_LOCK: [u32; 7] = [1, 5, 10, 15, 30, 60, 0];
+
 pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
     let sec = ui.global::<Sec>();
     sec.on_opened(|| with(|c| c.refresh_security_now()));
@@ -22,6 +25,8 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
         })
     });
     sec.on_totp_disable(|code| with(|c| c.totp_disable(&code)));
+    sec.on_forget_computer(|| with(|c| c.forget_computer()));
+    sec.on_auto_lock_chosen(|i| with(|c| c.set_pref(json!({ "autoLockMinutes": AUTO_LOCK.get(i as usize).copied().unwrap_or(10) }))));
     sec.on_back(|| {
         with(|c| {
             if let Some(ui) = c.ui.upgrade() {
@@ -30,6 +35,19 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
             }
         })
     });
+}
+
+/// The preferences give Auto-lock its choice (and the texts of the choices).
+pub(super) fn show_prefs(ctl: &Ctl, ui: &App, prefs: &Value) {
+    let cat = super::appearance::cat(ctl);
+    let sec = ui.global::<Sec>();
+    let labels: Vec<_> = AUTO_LOCK
+        .iter()
+        .map(|m| s(if *m == 0 { cat.t("settings.never") } else { cat.tn("settings.minutes", Some(i64::from(*m)), &[]) }))
+        .collect();
+    sec.set_auto_lock_options(ModelRc::new(VecModel::from(labels)));
+    let minutes = prefs["autoLockMinutes"].as_u64();
+    sec.set_auto_lock_index(AUTO_LOCK.iter().position(|m| Some(u64::from(*m)) == minutes).map_or(-1, |i| i as i32));
 }
 
 /// Nothing to set when Settings opens: the section reads the status itself when its tab shows (`Sec.opened`).
@@ -69,7 +87,22 @@ impl Ctl {
         sec.set_two_factor(st["twoFactor"].as_bool().unwrap_or(false));
         // A password is asked for the changes unless the account has none, or was just opened with the recovery key.
         sec.set_need_current(!device && !st["recovered"].as_bool().unwrap_or(false));
-        sec.set_key_storage(s(self.cat.t(if os_ok { "settings.keyStorageOs" } else { "settings.keyStorageWeak" })));
+        let cat = super::appearance::cat(self);
+        sec.set_key_storage(s(cat.t(if os_ok { "settings.keyStorageOs" } else { "settings.keyStorageWeak" })));
+        sec.set_key_storage_weak(!os_ok);
+        sec.set_key_storage_hint(s(cat.t(if os_ok { "settings.keyStorageOsHint" } else { "settings.keyStorageWeakHint" })));
+        let name_of = if kind.is_empty() { String::new() } else { self.device_name(kind) };
+        sec.set_sign_in(s(if device { name_of.clone() } else { cat.t("auth.password") }));
+        sec.set_sign_in_hint(s(if device {
+            cat.tv("settings.signInDevice", &[("name", &name_of)])
+        } else {
+            cat.t("settings.signInPassword")
+        }));
+        let until = st["rememberedUntil"].as_str();
+        sec.set_remembered(until.is_some());
+        sec.set_remembered_hint(s(until
+            .map(|u| cat.tv("settings.rememberedHint", &[("date", &self.fmt.borrow().date(u.get(..10).unwrap_or(u)))]))
+            .unwrap_or_default()));
         let name = if kind.is_empty() { String::new() } else { self.device_name(kind) };
         sec.set_device_title(s(if kind.is_empty() {
             self.cat.t("auth.choosePasswordless")
@@ -99,6 +132,17 @@ impl Ctl {
         sec.set_strength(strength);
         sec.set_strength_text(word);
         sec.set_rules(ModelRc::new(VecModel::from(rules)));
+    }
+
+    /// "Forget this computer": the two-factor code is asked for again.
+    fn forget_computer(self: &Rc<Self>) {
+        self.run("auth.forgetComputer", json!({}), |c, ui, res| match res {
+            Ok(_) => {
+                c.toast("info", super::appearance::cat(c).t("settings.forgotten"));
+                c.refresh_security(ui);
+            }
+            Err(e) => c.toast("error", c.err_text(&e)),
+        });
     }
 
     /// What was typed on the page is dropped: after a call, and when the app locks.

@@ -37,6 +37,7 @@ pub fn run(args: &[String]) -> i32 {
                             | "--today"
                             | "--password"
                             | "--page"
+                            | "--row"
                     ))
         })
         .map(|(_, a)| a)
@@ -51,11 +52,11 @@ pub fn run(args: &[String]) -> i32 {
     let ui = App::new().expect("ui");
     kb_ui::wire_rules!(&ui);
     let mut service_args = args.to_vec();
-    if screen.as_str() == "overview" || screen.as_str() == "loading" {
+    if matches!(screen.as_str(), "overview" | "loading" | "settings-accounts" | "settings-account-form") {
         service_args.extend(["--state".into(), "unlocked".into()]);
     }
     // These screens need the answers of the real core (a seeded temporary database).
-    if matches!(screen.as_str(), "setup-twofactor" | "security") {
+    if matches!(screen.as_str(), "setup-twofactor" | "security" | "settings-general") {
         service_args.extend(["--service".into(), "core-temp".into(), "--state".into(), "unlocked".into()]);
     }
     if screen.starts_with("lock-device") {
@@ -134,8 +135,20 @@ pub fn run(args: &[String]) -> i32 {
         // The stubs of the pages not ported yet: the page, a tab of Settings (the order of pages.slint), the assistant panel
         // (open next to a page) and the welcome screen.
         "transactions" | "budgets" | "recurring" | "goals" | "year" | "networth" | "import" => open_page(screen.as_str(), 0),
-        "settings-general" => open_page("settings", 0),
-        "settings-accounts" => open_page("settings", 1),
+        "settings-general" => {
+            open_page("settings", 0);
+            pages::settings::appearance::load_now(&ctl, &ui);
+            pages::settings::currencies::load_now(&ctl, &ui);
+        }
+        "settings-accounts" => {
+            open_page("settings", 1);
+            pages::settings::accounts::load_now(&ctl, &ui);
+        }
+        "settings-account-form" => {
+            open_page("settings", 1);
+            pages::settings::accounts::load_now(&ctl, &ui);
+            ctl.open_account_form(arg(args, "--row").and_then(|r| r.parse().ok()));
+        }
         "settings-data" => open_page("settings", 3),
         "settings-assistant" => open_page("settings", 4),
         "settings-about" => open_page("settings", 5),

@@ -1,14 +1,133 @@
-// Transactions page: a stub until it is ported (the global is the page's own; the page batch replaces both).
-import { PlaceholderPage } from "../page.slint";
+// The Transactions page (Transactions.tsx): header, filters, totals, the bars, and the table over the paged rows; its dialogs are
+// in transactions/dialogs.slint. The global is in transactions/state.slint (exported from here, where app.slint imports it).
+import { Theme, Icons, Button, Card, PageHeader, EmptyState, DataTable } from "@kb-ui";
+import { Label } from "@kb-ui";
 import { Tx } from "../tx.slint";
+import { ShellState } from "../state.slint";
+import { TransactionsState } from "transactions/state.slint";
+import { FilterBar } from "transactions/filters.slint";
+import { SuggestBar, SelectionBar } from "transactions/bars.slint";
+import { EditDialog, PromptDialog, DeleteDialog, RuleDialog, TransfersDialog } from "transactions/dialogs.slint";
+export { TransactionsState }
 
-export global TransactionsState {
-    in property <string> heading;
-    in property <string> body;
-}
-
-export component TransactionsPage inherits PlaceholderPage {
-    title: Tx.tr("nav.transactions");
-    heading: TransactionsState.heading;
-    body: TransactionsState.body;
+export component TransactionsPage inherits Rectangle {
+    property <length> content-w: min(944px, root.width - 80px);
+    background: Theme.bg;
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: 16px;
+        width: root.content-w;
+        height: parent.height - 32px;
+        spacing: 12px;
+        PageHeader {
+            title: Tx.tr("transactions.title");
+            subtitle: Tx.tr("transactions.subtitle");
+            HorizontalLayout {
+                spacing: 8px;
+                if TransactionsState.can-transfers: Button {
+                    has-icon: true;
+                    icon: Icons.arrow-left-right;
+                    text: Tx.tr("transfers.button");
+                    clicked => {
+                        TransactionsState.transfers-clicked();
+                    }
+                }
+                if TransactionsState.summary != "": Button {
+                    variant: "ghost";
+                    has-icon: true;
+                    icon: Icons.download;
+                    text: Tx.tr("export.csv");
+                    description: TransactionsState.export-note;
+                    enabled: false;
+                }
+                Button {
+                    has-icon: true;
+                    icon: Icons.plus;
+                    text: Tx.tr("transactions.add");
+                    enabled: TransactionsState.can-add;
+                    clicked => {
+                        TransactionsState.add-clicked();
+                    }
+                }
+            }
+        }
+        if !TransactionsState.empty-book: FilterBar { }
+        if TransactionsState.summary != "": Label {
+            text: TransactionsState.summary;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            accessible-role: text;
+        }
+        if TransactionsState.suggest-text != "": SuggestBar { }
+        if TransactionsState.selected-count > 0: SelectionBar { }
+        Card {
+            vertical-stretch: 1;
+            if TransactionsState.empty-book: EmptyState {
+                has-action: true;
+                icon: Icons.arrow-left-right;
+                title: Tx.tr("transactions.emptyTitle");
+                body: Tx.tr("transactions.emptyBody");
+                Button {
+                    variant: "primary";
+                    text: Tx.tr("transactions.goImport");
+                    clicked => {
+                        ShellState.go("import");
+                    }
+                }
+            }
+            if !TransactionsState.empty-book: DataTable {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                label: TransactionsState.table-label;
+                rows: TransactionsState.rows;
+                columns: TransactionsState.columns;
+                selected-count: TransactionsState.selected-count;
+                selection-rev: TransactionsState.selection-rev;
+                row-actions: TransactionsState.row-actions;
+                empty-text: TransactionsState.empty-text;
+                scroll-y <=> TransactionsState.scroll-y;
+                is-selected(i) => {
+                    TransactionsState.is-selected(i)
+                }
+                select(i, shift, toggle) => {
+                    TransactionsState.select(i, shift, toggle);
+                }
+                select-all(on) => {
+                    TransactionsState.select-all(on);
+                }
+                activated(i) => {
+                    TransactionsState.activated(i);
+                }
+                row-action(i, a) => {
+                    TransactionsState.row-action(i, a);
+                }
+                layout-requested(w) => {
+                    TransactionsState.layout-requested(w);
+                }
+            }
+        }
+    }
+    if TransactionsState.edit-open: EditDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if TransactionsState.prompt-kind != "": PromptDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if TransactionsState.delete-open: DeleteDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if TransactionsState.rule-open: RuleDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if TransactionsState.transfers-open: TransfersDialog {
+        width: root.width;
+        height: root.height;
+    }
 }

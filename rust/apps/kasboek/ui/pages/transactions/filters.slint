@@ -1,0 +1,117 @@
+// The filter rows of the Transactions page: search text, account, category, month, direction and the date range, and the saved searches.
+import { Icons, Button, IconButton, Input, Select, DateInput } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { TransactionsState as S } from "state.slint";
+
+export component FilterBar inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        Input {
+            width: 256px;
+            text <=> S.search;
+            placeholder: Tx.tr("transactions.search");
+            label: Tx.tr("transactions.search");
+            edited(t) => {
+                S.search-edited(t);
+            }
+        }
+        Select {
+            width: 192px;
+            label: Tx.tr("transactions.account");
+            model: S.accounts;
+            current-index <=> S.account-index;
+            selected(i) => {
+                S.account-picked(i);
+            }
+        }
+        Select {
+            width: 192px;
+            label: Tx.tr("transactions.category");
+            model: S.categories;
+            current-index <=> S.category-index;
+            selected(i) => {
+                S.category-picked(i);
+            }
+        }
+        Select {
+            width: 192px;
+            label: Tx.tr("transactions.month");
+            model: S.months;
+            current-index <=> S.month-index;
+            selected(i) => {
+                S.month-picked(i);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Select {
+            width: 144px;
+            label: Tx.tr("native.tx.type");
+            model: S.directions;
+            current-index <=> S.direction-index;
+            selected(i) => {
+                S.direction-picked(i);
+            }
+        }
+        DateInput {
+            width: 144px;
+            value <=> S.date-from;
+            example: S.example-date;
+            label: Tx.tr("native.tx.from");
+            changed-date(iso, ok) => {
+                S.from-changed(iso, ok);
+            }
+        }
+        DateInput {
+            width: 144px;
+            value <=> S.date-to;
+            example: S.example-date;
+            label: Tx.tr("native.tx.to");
+            changed-date(iso, ok) => {
+                S.to-changed(iso, ok);
+            }
+        }
+        if S.filter-active: Button {
+            variant: "ghost";
+            small: true;
+            text: Tx.tr("native.tx.clearFilters");
+            clicked => {
+                S.clear-filters();
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        if S.saved.length > 0: Select {
+            width: 176px;
+            label: Tx.tr("searches.label");
+            placeholder: Tx.tr("searches.label");
+            model: S.saved;
+            current-index: S.saved-index;
+            selected(i) => {
+                S.saved-picked(i);
+            }
+        }
+        if S.has-current-search: IconButton {
+            icon: Icons.trash-2;
+            label: Tx.tr("searches.delete");
+            size: 32px;
+            icon-size: 14px;
+            clicked => {
+                S.delete-search();
+            }
+        }
+        if S.can-save-search: Button {
+            variant: "ghost";
+            small: true;
+            has-icon: true;
+            icon: Icons.bookmark;
+            text: Tx.tr("searches.save");
+            clicked => {
+                S.save-search();
+            }
+        }
+    }
+}
