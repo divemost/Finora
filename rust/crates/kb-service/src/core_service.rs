@@ -410,19 +410,22 @@ impl CoreService {
         http: Arc<dyn Http>,
     ) -> Result<Self, AppError> {
         let mcp = Arc::new(McpSetup::isolated(data_dir.clone()));
-        Self::scenario_with_mcp(data_dir, clock, desktop, http, mcp)
+        Self::scenario_with_mcp(data_dir, clock, desktop, http, mcp, os_zone())
     }
 
-    /// `scenario_with_clock` on the given computer for the MCP setup (the `exec` key of the harness).
+    /// `scenario_with_clock` on the given computer for the MCP setup (the `exec` key of the harness) and the given time zone
+    /// for the names of backup files.
     pub fn scenario_with_mcp(
         data_dir: PathBuf,
         clock: Arc<ManualClock>,
         desktop: Arc<dyn Desktop>,
         http: Arc<dyn Http>,
         mcp: Arc<McpSetup>,
+        zone: Arc<dyn LocalZone>,
     ) -> Result<Self, AppError> {
         let mut options = CoreOptions::new(data_dir);
         options.mcp = mcp;
+        options.backup_zone = zone;
         options.seal = Box::new(FileSeal::new([7; 32]));
         options.clock = Some(clock);
         options.cost = Some(Argon2Cost { m: 64, t: 1, p: 1 });

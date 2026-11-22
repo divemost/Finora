@@ -24,7 +24,11 @@ vi.mock('../../src/main/splash', () => ({ splashStep: vi.fn() }))
 vi.mock('../../src/main/session', async () => ({
   ...(await import('./electron-mock')).sessionMock(state),
   adopt: vi.fn(async (...args: unknown[]) => void adopted.calls.push(args)),
-  closeForReplace: vi.fn()
+  // The real one closes the database before the import renames the staged file over kasboek.db; Windows cannot replace an open file.
+  closeForReplace: vi.fn(() => {
+    state.db?.close()
+    state.db = null
+  })
 }))
 
 const PW = 'violet-Harbor-83-lantern'

@@ -18,7 +18,7 @@
 // id of the change the chat waits on (the latest confirm message that was pending in a result), and the ids of the chat's messages are printed as `<id>`.
 // A recorded answer with `hang: true` keeps its stream open until the request is aborted. The random id of a custom AI provider (`custom-` and 12 hex digits) is printed as `custom-<id>`, and `"$custom"` in an input stands
 // for the latest one a result named in `aiProvider`.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { vi } from 'vitest'
@@ -151,13 +151,23 @@ function mapStrings(value: unknown, f: (s: string) => string): unknown {
   return value
 }
 
-/** `dir` in a result string printed as `$tmp`. On Windows the app joins paths with `\\` and Rust keeps the `/` a scenario wrote, so the
- *  separators of the path after `$tmp` are all printed as `/` (kb-cli does the same, scenario.rs `mask_tmp`). */
-function maskDir(s: string, dir: string): string {
-  if (!s.includes(dir)) return s
-  if (process.platform !== 'win32') return s.replaceAll(dir, '$tmp')
-  const escaped = dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return s.replace(new RegExp(`${escaped}((?:[\\\\/][^\\\\/\\s"'<>|:*?]+)*)`, 'g'), (_, tail: string) => '$tmp' + tail.replaceAll('\\', '/'))
+/** The spellings of the scenario folder a result may hold: as given and resolved (on Windows the temporary folder may be spelled
+ *  with 8.3 short names, `RUNNER~1`, and the resolved form is the long one), each with `\\` as is, as `/` and doubled (a path
+ *  inside a JSON text, such as a settings value). The same as scenario.rs `tmp_roots`. */
+function tmpRoots(dir: string): string[] {
+  const named = [...new Set([dir, realpathSync.native(dir)])]
+  const roots = named.flatMap((n) => [n.replaceAll('\\', '/'), n.replaceAll('\\', '\\\\'), n])
+  return [...new Set(roots)].sort((a, b) => b.length - a.length || (a < b ? -1 : 1))
+}
+
+/** The scenario folder in a result string printed as `$tmp`. On Windows the paths compare without regard to case, the app joins
+ *  them with `\\` and Rust keeps the `/` a scenario wrote, so there the separators of the path after `$tmp` (`\\`, a doubled `\\` or
+ *  `/`) are all printed as `/` (kb-cli does the same, scenario.rs `mask_dir`). */
+function maskDir(s: string, roots: string[]): string {
+  const escape = (r: string): string => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (process.platform !== 'win32') return roots.reduce((text, root) => text.replaceAll(root, '$tmp'), s)
+  const pattern = new RegExp(`(?:${roots.map(escape).join('|')})((?:(?:\\\\\\\\|\\\\|/)[^\\\\/\\s"'<>|:*?]+)*)`, 'gi')
+  return s.replace(pattern, (_, tail: string) => '$tmp' + tail.replaceAll('\\\\', '/').replaceAll('\\', '/'))
 }
 
 /** Replaces the string "$custom" anywhere in an input by the id of the latest custom AI provider a result named (its `aiProvider`). */
@@ -229,7 +239,8 @@ export interface RunnerEnv {
 export async function runScenario(original: Scenario, env: RunnerEnv): Promise<Outcome> {
   const dir = mkdtempSync(join(process.env.KB_PARITY_TMP ?? tmpdir(), 'kb-scn-'))
   const scenario = mapStrings(original, (s) => s.replaceAll('$tmp', dir)) as Scenario
-  const unTmp = (v: unknown): unknown => mapStrings(v, (s) => maskDir(s, dir))
+  const roots = tmpRoots(dir)
+  const unTmp = (v: unknown): unknown => mapStrings(v, (s) => maskDir(s, roots))
   const { state } = env
   state.dialogs = [...(scenario.dialogs ?? [])]
   state.http = [...(scenario.http ?? [])]
