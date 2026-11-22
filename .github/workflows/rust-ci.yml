@@ -39,9 +39,9 @@ jobs:
   rust:
     name: ${{ matrix.os_name }}-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    # macOS Intel (slow, release build about 24 minutes) and Windows need more than 60 minutes in total; every long step has a limit of
-    # its own, so that a hang fails that step instead of using up the job.
-    timeout-minutes: 120
+    # macOS Intel (slow, the release build alone took more than 45 minutes) and Windows need more than 60 minutes in total; every long
+    # step has a limit of its own, so that a hang fails that step instead of using up the job.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -122,9 +122,10 @@ jobs:
             echo "::warning::python3 with reportlab is not available on this runner: the 25 reportlab files of the PDF parity corpus are skipped"
           fi
 
+      # Without the app crate (Slint, the slowest to build; rust-app.yml builds it in release): the parity suite needs kb-cli from here.
       - name: Build (release)
-        timeout-minutes: 45
-        run: cargo build --workspace --release --locked --manifest-path rust/Cargo.toml
+        timeout-minutes: 75
+        run: cargo build --workspace --exclude kasboek --release --locked --manifest-path rust/Cargo.toml
       # The dev drivers of the parity suite (feature parity; never shipped): kb-rules-cli, kb-pdf-cli, kb-session-cli.
       - name: Build the parity drivers (parity feature)
         timeout-minutes: 30

@@ -33,10 +33,11 @@
 //! of a result that folder is printed as `$tmp` again. A service scenario runs `@lock` and `@unlock` as `auth.lock` and
 //! `auth.unlock`, and every step as the person (`actor` is refused); `lastAuth` is left out of the printed prefs.json.
 use crate::commands::CliError;
+use kb_core::backup_tiers::{FixedZone, LocalZone};
 use kb_core::{Actor, Core, CoreConfig, FixedClock, SeededRng};
 use kb_db::{Cell, DbKey, OpenOptions, SqliteStore, Store};
 use kb_service::{
-    block_on, AppService, CoreService, ExecOutput, FakeDesktop, FakeExec, FakeHttp, McpEnv, McpSetup, Recorded, DEMO_PASSWORD,
+    block_on, AppService, CoreService, ExecOutput, FakeDesktop, FakeExec, FakeHttp, McpEnv, McpSetup, OsZone, Recorded, DEMO_PASSWORD,
 };
 use kb_session::time::ManualClock;
 use serde_json::{json, Map, Value};
@@ -277,40 +278,81 @@ fn with_tmp(value: &mut Value, dir: &str) {
     }
 }
 
+/// The spellings of the scenario folder a result may hold: as given and resolved (on Windows the temporary folder may be
+/// spelled with 8.3 short names, `RUNNER~1`, and the resolved form is the long one), each with `\` as is, as `/` and doubled
+/// (a path inside a JSON text, such as a settings value). Longest first.
+fn tmp_roots(dir: &Path) -> Vec<String> {
+    let mut named = vec![dir.to_string_lossy().into_owned()];
+    if let Ok(real) = std::fs::canonicalize(dir) {
+        let real = real.to_string_lossy().into_owned();
+        named.push(real.strip_prefix(r"\\?\").map_or(real.clone(), str::to_owned));
+    }
+    let mut roots = Vec::new();
+    for name in named {
+        roots.push(name.replace('\\', "/"));
+        roots.push(name.replace('\\', "\\\\"));
+        roots.push(name);
+    }
+    roots.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
+    roots.dedup();
+    roots
+}
+
 /// The reverse of `with_tmp`, for the results (the folder differs between the two sides).
-fn mask_tmp(value: &mut Value, dir: &str) {
+fn mask_tmp(value: &mut Value, roots: &[String]) {
     match value {
-        Value::String(s) if s.contains(dir) => *s = mask_dir(s, dir),
-        Value::Array(items) => items.iter_mut().for_each(|v| mask_tmp(v, dir)),
-        Value::Object(map) => map.values_mut().for_each(|v| mask_tmp(v, dir)),
+        Value::String(s) => *s = mask_dir(s, roots),
+        Value::Array(items) => items.iter_mut().for_each(|v| mask_tmp(v, roots)),
+        Value::Object(map) => map.values_mut().for_each(|v| mask_tmp(v, roots)),
         _ => {}
     }
 }
 
-/// `dir` in `text` as `$tmp`. On Windows the TypeScript app joins paths with `\` and this side keeps the `/` a scenario wrote, so
-/// there the separators of the path after `$tmp` are all printed as `/` (mirrored in scenario-runner.ts `maskDir`).
-fn mask_dir(text: &str, dir: &str) -> String {
-    if !cfg!(windows) {
-        return text.replace(dir, "$tmp");
-    }
+/// The scenario folder in `text` as `$tmp`. On Windows the paths compare without regard to case, the TypeScript app joins them
+/// with `\` and this side keeps the `/` a scenario wrote, so there the separators of the path after `$tmp` (`\`, a doubled
+/// `\` or `/`) are all printed as `/` (mirrored in scenario-runner.ts `maskDir`).
+fn mask_dir(text: &str, roots: &[String]) -> String {
+    let windows = cfg!(windows);
+    let haystack = if windows { text.to_ascii_lowercase() } else { text.to_owned() };
+    let needles: Vec<String> = roots.iter().map(|r| if windows { r.to_ascii_lowercase() } else { r.clone() }).collect();
     let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = rest.find(dir) {
-        out.push_str(&rest[..at]);
+    let mut at = 0;
+    while let Some((start, len)) = (at..haystack.len()).find_map(|i| {
+        haystack.is_char_boundary(i).then(|| needles.iter().find(|n| haystack[i..].starts_with(n.as_str())).map(|n| (i, n.len()))).flatten()
+    }) {
+        out.push_str(&text[at..start]);
         out.push_str("$tmp");
-        rest = &rest[at + dir.len()..];
-        while let Some(tail) = rest.strip_prefix(['\\', '/']) {
-            let end = tail.find(|c: char| c.is_whitespace() || "\\/\"'<>|:*?".contains(c)).unwrap_or(tail.len());
-            if end == 0 {
+        at = start + len;
+        if !windows {
+            continue;
+        }
+        loop {
+            let rest = &text[at..];
+            let sep = ["\\\\", "\\", "/"].into_iter().find(|s| rest.starts_with(s)).map_or(0, str::len);
+            let segment = rest[sep..].find(|c: char| c.is_whitespace() || "\\/\"'<>|:*?".contains(c)).unwrap_or(rest.len() - sep);
+            if sep == 0 || segment == 0 {
                 break;
             }
             out.push('/');
-            out.push_str(&tail[..end]);
-            rest = &tail[end..];
+            out.push_str(&rest[sep..sep + segment]);
+            at += sep + segment;
         }
     }
-    out.push_str(rest);
+    out.push_str(&text[at..]);
     out
+}
+
+/// The time zone of the names of backup files. The TypeScript side runs with `TZ` set (the specs set `UTC`) and Node honours it
+/// on every system; chrono's local time honours it everywhere but on Windows, where it is the system's zone. So there `TZ` is read
+/// here: `UTC` (also `GMT`, `Etc/UTC`, empty) is supported and anything else fails, rather than silently using another zone.
+fn backup_zone() -> Result<Arc<dyn LocalZone>, CliError> {
+    match std::env::var("TZ") {
+        Ok(tz) if cfg!(windows) => match tz.trim_start_matches(':') {
+            "" | "UTC" | "GMT" | "Etc/UTC" | "Etc/GMT" | "Z" => Ok(Arc::new(FixedZone(0))),
+            other => Err(CliError { code: "scenario".into(), message: format!("TZ={other} is not supported on Windows (only UTC)") }),
+        },
+        _ => Ok(Arc::new(OsZone)),
+    }
 }
 
 /// What the steps run against: a bare `Core`, or the service with the fake desktop and network of the scenario.
@@ -386,6 +428,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
     let dir_text = dir.to_string_lossy().into_owned();
     let mut substituted = original.clone();
     with_tmp(&mut substituted, &dir_text);
+    let roots = tmp_roots(dir);
     let scenario = &substituted;
     let prefs_file = dir.join("prefs.json");
     if let Some(text) = scenario.get("prefs").and_then(Value::as_str) {
@@ -422,8 +465,14 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
             dev_build: false,
         };
         let mcp = Arc::new(McpSetup::new(env, fake_exec.clone(), dir.to_owned()));
-        let service =
-            CoreService::scenario_with_mcp(dir.to_owned(), clock.clone(), Arc::new(FakeDesktop::new(dialogs)), fake_http.clone(), mcp)?;
+        let service = CoreService::scenario_with_mcp(
+            dir.to_owned(),
+            clock.clone(),
+            Arc::new(FakeDesktop::new(dialogs)),
+            fake_http.clone(),
+            mcp,
+            backup_zone()?,
+        )?;
         Backend::Service { service: Box::new(service), http: fake_http, exec: fake_exec.clone(), clock }
     } else {
         let store = SqliteStore::open(&dir.join("kasboek.db"), &DbKey::from_hex(KEY_HEX)?, OpenOptions::default())?;
@@ -500,13 +549,13 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
         if quiet && result["ok"] == true {
             result["data"] = json!("<quiet>");
         }
-        mask_tmp(&mut result, &dir_text);
+        mask_tmp(&mut result, &roots);
         results.push(result);
     }
     let mut tables = backend
         .with_db(|db| dump(db).map_err(|e| kb_core::AppError::new(&e.code, e.message)))
         .map_err(|e| CliError { code: e.code, message: e.message })?;
-    mask_tmp(&mut tables, &dir_text);
+    mask_tmp(&mut tables, &roots);
     let mut prefs_text = std::fs::read_to_string(&prefs_file).ok();
     if matches!(backend, Backend::Service { .. }) {
         prefs_text = prefs_text.and_then(without_last_auth);
@@ -516,7 +565,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
         let runs: Vec<Value> = exec.calls().iter().map(|c| json!({ "file": c.file.to_string_lossy(), "args": c.args })).collect();
         if !runs.is_empty() {
             let mut runs = Value::Array(runs);
-            mask_tmp(&mut runs, &dir_text);
+            mask_tmp(&mut runs, &roots);
             outcome["commands"] = runs;
         }
     }
@@ -528,7 +577,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
             .collect();
         if !seen.is_empty() {
             let mut seen = Value::Array(seen);
-            mask_tmp(&mut seen, &dir_text);
+            mask_tmp(&mut seen, &roots);
             outcome["requests"] = seen;
         }
     }
@@ -540,7 +589,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
             files.insert(key.to_owned(), json!(text));
         }
         let mut files = Value::Object(files);
-        mask_tmp(&mut files, &dir_text);
+        mask_tmp(&mut files, &roots);
         outcome["files"] = files;
     }
     Ok(outcome.to_string())
