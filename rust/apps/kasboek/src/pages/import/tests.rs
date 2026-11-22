@@ -5,63 +5,13 @@
 use super::*;
 use crate::app::{Config, Ctl};
 use crate::prefs::Prefs;
+use crate::testkit::hook;
 use crate::DateCheck;
 use kb_service::{block_on, CoreService, FakeDesktop};
 use kb_ui::shot;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::Model;
 use std::path::PathBuf;
-
-pub(super) mod hook {
-    use super::*;
-    use std::cell::Cell;
-    use std::sync::mpsc::{channel, Receiver, Sender};
-
-    type Job = Box<dyn FnOnce() + Send>;
-
-    // Per test thread: the tests run side by side, each with its own page and queue.
-    thread_local! {
-        static OUTSTANDING: Cell<usize> = const { Cell::new(0) };
-        static CHANNEL: RefCell<Option<Sender<Job>>> = const { RefCell::new(None) };
-        static RX: RefCell<Option<Receiver<Job>>> = const { RefCell::new(None) };
-    }
-
-    pub fn install() {
-        let (tx, rx) = channel();
-        CHANNEL.with(|c| *c.borrow_mut() = Some(tx));
-        RX.with(|r| *r.borrow_mut() = Some(rx));
-    }
-
-    pub fn active() -> bool {
-        CHANNEL.with(|c| c.borrow().is_some())
-    }
-
-    pub fn run(service: Arc<dyn AppService>, op: &'static str, input: Value, then: Box<dyn FnOnce(Res) + Send>) {
-        OUTSTANDING.with(|o| o.set(o.get() + 1));
-        let tx = CHANNEL.with(|c| c.borrow().clone()).expect("installed");
-        std::thread::spawn(move || {
-            let res = block_on(service.invoke(op, input));
-            let _ = tx.send(Box::new(move || then(res)));
-        });
-    }
-
-    /// Runs the answers that have arrived; with `wait`, until no call is outstanding.
-    pub fn pump(wait: bool) {
-        loop {
-            let job = RX.with(|r| {
-                r.borrow().as_ref().and_then(|rx| rx.recv_timeout(std::time::Duration::from_millis(if wait { 20 } else { 0 })).ok())
-            });
-            match job {
-                Some(job) => {
-                    job();
-                    OUTSTANDING.with(|o| o.set(o.get() - 1));
-                }
-                None if !wait || OUTSTANDING.with(Cell::get) == 0 => break,
-                None => {}
-            }
-        }
-    }
-}
 
 struct Harness {
     ui: App,
@@ -80,7 +30,7 @@ impl Harness {
     /// of `tests/`); the service starts the test binary itself otherwise, which is no reader.
     fn with_reader(theme: &str, lang: &str, reader: Option<PathBuf>) -> Self {
         let service: Arc<dyn AppService> = Arc::new(CoreService::temporary_with_reader(true, reader).expect("service"));
-        let window = shot::install();
+        let window = crate::testkit::window();
         let ui = App::new().expect("ui");
         kb_ui::wire_rules!(&ui);
         let prefs = Prefs { theme: theme.into(), language: lang.into(), ..Prefs::default() };
@@ -102,7 +52,7 @@ impl Harness {
         crate::pages::show(&self.ctl, &self.ui, "import");
         self.ui.global::<ShellState>().set_page("import".into());
         self.ui.set_screen("shell".into());
-        hook::pump(true);
+        hook::pump();
     }
 
     fn state(&self) -> ImportState<'_> {
@@ -124,7 +74,7 @@ impl Harness {
     fn choose(&self, name: &str, bytes: &[u8]) {
         self.offer(name, bytes);
         self.state().invoke_choose_clicked();
-        hook::pump(true);
+        hook::pump();
     }
 
     fn rows(&self) -> usize {
@@ -159,164 +109,172 @@ const CAMT: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Document xmlns=
 
 #[test]
 fn a_csv_is_read_fixed_committed_and_undone() {
-    let h = Harness::new("light", "en");
-    h.open();
-    let state = h.state();
-    assert_eq!(state.get_view(), "start");
-    assert!(state.get_has_accounts());
-    assert_eq!(state.get_accounts().row_count(), 2);
-    h.choose("november.csv", CSV.as_bytes());
-    assert_eq!(state.get_view(), "review");
-    assert!(!state.get_busy());
-    assert!(state.get_subtitle().contains("november.csv → Everyday account"), "{}", state.get_subtitle());
-    // The problem row is the one shown first.
-    assert_eq!(h.rows(), 1);
-    let label = h.labels().remove(0);
-    assert!(label.contains("Unreadable") && label.contains("Problem") && label.contains("date not readable"), "{label}");
-    assert!(state.get_commit_text().contains("3 transactions"), "{}", state.get_commit_text());
-    state.invoke_filter_picked(0);
-    assert_eq!(h.rows(), 4);
-    // The account number of the description is masked while numbers are hidden.
-    assert!(h.labels()[0].contains("BE") && !h.labels()[0].contains("096123456769"), "{}", h.labels()[0]);
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.open();
+        let state = h.state();
+        assert_eq!(state.get_view(), "start");
+        assert!(state.get_has_accounts());
+        assert_eq!(state.get_accounts().row_count(), 2);
+        h.choose("november.csv", CSV.as_bytes());
+        assert_eq!(state.get_view(), "review");
+        assert!(!state.get_busy());
+        assert!(state.get_subtitle().contains("november.csv → Everyday account"), "{}", state.get_subtitle());
+        // The problem row is the one shown first.
+        assert_eq!(h.rows(), 1);
+        let label = h.labels().remove(0);
+        assert!(label.contains("Unreadable") && label.contains("Problem") && label.contains("date not readable"), "{label}");
+        assert!(state.get_commit_text().contains("3 transactions"), "{}", state.get_commit_text());
+        state.invoke_filter_picked(0);
+        assert_eq!(h.rows(), 4);
+        // The account number of the description is masked while numbers are hidden.
+        assert!(h.labels()[0].contains("BE") && !h.labels()[0].contains("096123456769"), "{}", h.labels()[0]);
 
-    // Fix the date of the problem row (the filter drops back to the problem rows).
-    state.set_filter_index(3);
-    state.invoke_filter_picked(3);
-    assert_eq!(h.rows(), 1);
-    state.invoke_activated(0);
-    assert!(state.get_row_open());
-    assert_eq!(state.get_row_title(), "Fix the date");
-    assert_eq!(state.get_row_date(), "");
-    assert!(state.invoke_amount_ok("-8,00".into()) && !state.invoke_amount_ok("abc".into()));
-    state.invoke_row_save("2026-11-07".into(), "-8,00".into(), 0);
-    hook::pump(true);
-    assert!(!state.get_row_open());
-    assert_eq!(h.rows(), 0, "no problem is left");
-    assert!(state.get_commit_text().contains("4 transactions"), "{}", state.get_commit_text());
+        // Fix the date of the problem row (the filter drops back to the problem rows).
+        state.set_filter_index(3);
+        state.invoke_filter_picked(3);
+        assert_eq!(h.rows(), 1);
+        state.invoke_activated(0);
+        assert!(state.get_row_open());
+        assert_eq!(state.get_row_title(), "Fix the date");
+        assert_eq!(state.get_row_date(), "");
+        assert!(state.invoke_amount_ok("-8,00".into()) && !state.invoke_amount_ok("abc".into()));
+        state.invoke_row_save("2026-11-07".into(), "-8,00".into(), 0);
+        hook::pump();
+        assert!(!state.get_row_open());
+        assert_eq!(h.rows(), 0, "no problem is left");
+        assert!(state.get_commit_text().contains("4 transactions"), "{}", state.get_commit_text());
 
-    // Skip one row with its box, then commit.
-    state.invoke_filter_picked(0);
-    assert_eq!(state.get_selected_count(), 4);
-    assert!(state.invoke_is_selected(1));
-    state.invoke_select(1, false, true);
-    hook::pump(true);
-    assert!(!state.invoke_is_selected(1));
-    assert!(state.get_commit_text().contains("3 transactions"));
-    state.invoke_commit_clicked();
-    hook::pump(true);
-    assert_eq!(state.get_view(), "start");
-    assert!(state.get_done_visible());
-    assert!(state.get_done_text().contains("3 transactions imported"), "{}", state.get_done_text());
-    assert_eq!(state.get_batches().row_count(), 1);
-    let items = h.transactions()["items"].as_array().unwrap().len();
-    assert_eq!(items, 3);
+        // Skip one row with its box, then commit.
+        state.invoke_filter_picked(0);
+        assert_eq!(state.get_selected_count(), 4);
+        assert!(state.invoke_is_selected(1));
+        state.invoke_select(1, false, true);
+        hook::pump();
+        assert!(!state.invoke_is_selected(1));
+        assert!(state.get_commit_text().contains("3 transactions"));
+        state.invoke_commit_clicked();
+        hook::pump();
+        assert_eq!(state.get_view(), "start");
+        assert!(state.get_done_visible());
+        assert!(state.get_done_text().contains("3 transactions imported"), "{}", state.get_done_text());
+        assert_eq!(state.get_batches().row_count(), 1);
+        let items = h.transactions()["items"].as_array().unwrap().len();
+        assert_eq!(items, 3);
 
-    // Undo asks first.
-    state.invoke_done_undo();
-    assert!(state.get_undo_open());
-    assert!(state.get_undo_message().contains("3 transactions"), "{}", state.get_undo_message());
-    state.invoke_undo_cancelled();
-    assert_eq!(h.transactions()["items"].as_array().unwrap().len(), 3);
-    state.invoke_batch_undo(0);
-    state.invoke_undo_confirmed();
-    hook::pump(true);
-    assert!(!state.get_undo_open() && !state.get_done_visible());
-    assert_eq!(h.transactions()["items"].as_array().unwrap().len(), 0);
-    assert!(state.get_batches().iter().all(|b| !b.can_undo), "nothing is left to undo");
+        // Undo asks first.
+        state.invoke_done_undo();
+        assert!(state.get_undo_open());
+        assert!(state.get_undo_message().contains("3 transactions"), "{}", state.get_undo_message());
+        state.invoke_undo_cancelled();
+        assert_eq!(h.transactions()["items"].as_array().unwrap().len(), 3);
+        state.invoke_batch_undo(0);
+        state.invoke_undo_confirmed();
+        hook::pump();
+        assert!(!state.get_undo_open() && !state.get_done_visible());
+        assert_eq!(h.transactions()["items"].as_array().unwrap().len(), 0);
+        assert!(state.get_batches().iter().all(|b| !b.can_undo), "nothing is left to undo");
 
-    // The same file again: everything is new again, and "Cancel" closes the import.
-    h.choose("november.csv", CSV.as_bytes());
-    assert_eq!(state.get_view(), "review");
-    state.invoke_cancel_clicked();
-    hook::pump(true);
-    assert_eq!(state.get_view(), "start");
-    assert!(h.call("import.current", json!({})).is_null());
+        // The same file again: everything is new again, and "Cancel" closes the import.
+        h.choose("november.csv", CSV.as_bytes());
+        assert_eq!(state.get_view(), "review");
+        state.invoke_cancel_clicked();
+        hook::pump();
+        assert_eq!(state.get_view(), "start");
+        assert!(h.call("import.current", json!({})).is_null());
+    });
 }
 
 #[test]
 fn the_columns_are_chosen_when_the_file_has_none() {
-    let h = Harness::new("light", "en");
-    h.open();
-    let state = h.state();
-    h.choose("plain.csv", PLAIN.as_bytes());
-    assert_eq!(state.get_view(), "review");
-    assert_eq!(state.get_map_instance().row_count(), 1, "the dialog opens by itself");
-    assert_eq!(state.get_map_fields().row_count(), 13);
-    assert_eq!(state.get_map_choices().row_count(), 4);
-    assert!(state.get_map_choices().row_data(1).unwrap().contains("A · A"), "{:?}", state.get_map_choices().row_data(1));
-    state.invoke_map_field(0, 1);
-    state.invoke_map_field(1, 2);
-    state.invoke_map_desc_toggled(2, true);
-    state.invoke_map_date_order_picked(0);
-    state.invoke_map_decimal_picked(0);
-    assert!(state.get_map_valid());
-    state.invoke_map_apply();
-    hook::pump(true);
-    assert_eq!(state.get_map_instance().row_count(), 0);
-    assert!(state.get_has_mapping());
-    state.invoke_filter_picked(0);
-    assert_eq!(h.rows(), 2);
-    assert!(h.labels()[0].starts_with("03/11/2026, BAKERY") && h.labels()[0].contains("minus €12,50"), "{}", h.labels()[0]);
-    // Flip the signs in one step: the amounts change sign.
-    state.invoke_columns_clicked();
-    assert_eq!(state.get_map_instance().row_count(), 1);
-    assert_eq!(state.get_map_values().row_data(1), Some(2));
-    state.invoke_map_invert_toggled(true);
-    state.invoke_map_apply();
-    hook::pump(true);
-    assert!(h.labels()[0].contains("€12,50") && !h.labels()[0].contains("minus"), "{}", h.labels()[0]);
-    // Reset starts the dialog again from the mapping of the import.
-    state.invoke_columns_clicked();
-    state.invoke_map_invert_toggled(false);
-    state.invoke_map_reset();
-    assert!(state.get_map_invert());
-    state.invoke_map_close();
-    assert_eq!(state.get_map_instance().row_count(), 0);
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.open();
+        let state = h.state();
+        h.choose("plain.csv", PLAIN.as_bytes());
+        assert_eq!(state.get_view(), "review");
+        assert_eq!(state.get_map_instance().row_count(), 1, "the dialog opens by itself");
+        assert_eq!(state.get_map_fields().row_count(), 13);
+        assert_eq!(state.get_map_choices().row_count(), 4);
+        assert!(state.get_map_choices().row_data(1).unwrap().contains("A · A"), "{:?}", state.get_map_choices().row_data(1));
+        state.invoke_map_field(0, 1);
+        state.invoke_map_field(1, 2);
+        state.invoke_map_desc_toggled(2, true);
+        state.invoke_map_date_order_picked(0);
+        state.invoke_map_decimal_picked(0);
+        assert!(state.get_map_valid());
+        state.invoke_map_apply();
+        hook::pump();
+        assert_eq!(state.get_map_instance().row_count(), 0);
+        assert!(state.get_has_mapping());
+        state.invoke_filter_picked(0);
+        assert_eq!(h.rows(), 2);
+        assert!(h.labels()[0].starts_with("03/11/2026, BAKERY") && h.labels()[0].contains("minus €12,50"), "{}", h.labels()[0]);
+        // Flip the signs in one step: the amounts change sign.
+        state.invoke_columns_clicked();
+        assert_eq!(state.get_map_instance().row_count(), 1);
+        assert_eq!(state.get_map_values().row_data(1), Some(2));
+        state.invoke_map_invert_toggled(true);
+        state.invoke_map_apply();
+        hook::pump();
+        assert!(h.labels()[0].contains("€12,50") && !h.labels()[0].contains("minus"), "{}", h.labels()[0]);
+        // Reset starts the dialog again from the mapping of the import.
+        state.invoke_columns_clicked();
+        state.invoke_map_invert_toggled(false);
+        state.invoke_map_reset();
+        assert!(state.get_map_invert());
+        state.invoke_map_close();
+        assert_eq!(state.get_map_instance().row_count(), 0);
+    });
 }
 
 #[test]
 fn an_xml_statement_is_read_and_its_balance_agrees() {
-    let h = Harness::new("light", "en");
-    h.open();
-    let state = h.state();
-    h.choose("statement.xml", CAMT.as_bytes());
-    assert_eq!(state.get_view(), "review");
-    assert!(state.get_subtitle().contains("XML"), "{}", state.get_subtitle());
-    assert_eq!(state.get_banner(), "The amounts add up to the closing balance on the statement.");
-    assert!(!state.get_banner_warn());
-    state.invoke_filter_picked(0);
-    assert_eq!(h.rows(), 1);
-    assert!(h.labels()[0].contains("Boulangerie Dupont"), "{}", h.labels()[0]);
-    // A row the person skips is no longer imported, and the header box includes it again.
-    state.invoke_row_action(0, 2);
-    hook::pump(true);
-    assert!(!state.get_can_commit());
-    state.invoke_select_all(true);
-    hook::pump(true);
-    assert!(state.get_can_commit());
-    state.invoke_commit_clicked();
-    hook::pump(true);
-    assert_eq!(h.transactions()["items"][0]["counterpartyName"], "Boulangerie Dupont");
-    assert!(state.get_done_lines().row_count() >= 1);
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.open();
+        let state = h.state();
+        h.choose("statement.xml", CAMT.as_bytes());
+        assert_eq!(state.get_view(), "review");
+        assert!(state.get_subtitle().contains("XML"), "{}", state.get_subtitle());
+        assert_eq!(state.get_banner(), "The amounts add up to the closing balance on the statement.");
+        assert!(!state.get_banner_warn());
+        state.invoke_filter_picked(0);
+        assert_eq!(h.rows(), 1);
+        assert!(h.labels()[0].contains("Boulangerie Dupont"), "{}", h.labels()[0]);
+        // A row the person skips is no longer imported, and the header box includes it again.
+        state.invoke_row_action(0, 2);
+        hook::pump();
+        assert!(!state.get_can_commit());
+        state.invoke_select_all(true);
+        hook::pump();
+        assert!(state.get_can_commit());
+        state.invoke_commit_clicked();
+        hook::pump();
+        assert_eq!(h.transactions()["items"][0]["counterpartyName"], "Boulangerie Dupont");
+        assert!(state.get_done_lines().row_count() >= 1);
+    });
 }
 
 #[test]
 fn a_file_that_cannot_be_imported_says_why_and_a_cancelled_dialog_says_nothing() {
-    // The PDF goes to a reader that does not exist: `import.pdf_reader_unavailable`, and the page is back at the start.
-    let h = Harness::with_reader("light", "en", Some(PathBuf::from("/nonexistent/kb-reader")));
-    h.open();
-    let state = h.state();
-    // Cancelled: the queue of the fake desktop is empty.
-    with_page(|p| *p.desktop.borrow_mut() = Arc::new(FakeDesktop::new(vec![None])));
-    state.invoke_choose_clicked();
-    assert_eq!(state.get_view(), "start");
-    assert!(!state.get_busy());
-    h.choose("statement.pdf", b"%PDF-1.4 invented");
-    assert_eq!(state.get_view(), "start");
-    assert!(!state.get_busy());
-    h.choose("empty.csv", b"");
-    assert_eq!(state.get_view(), "start");
-    assert!(h.call("import.current", json!({})).is_null());
+    crate::testkit::run(|| {
+        // The PDF goes to a reader that does not exist: `import.pdf_reader_unavailable`, and the page is back at the start.
+        let h = Harness::with_reader("light", "en", Some(PathBuf::from("/nonexistent/kb-reader")));
+        h.open();
+        let state = h.state();
+        // Cancelled: the queue of the fake desktop is empty.
+        with_page(|p| *p.desktop.borrow_mut() = Arc::new(FakeDesktop::new(vec![None])));
+        state.invoke_choose_clicked();
+        assert_eq!(state.get_view(), "start");
+        assert!(!state.get_busy());
+        h.choose("statement.pdf", b"%PDF-1.4 invented");
+        assert_eq!(state.get_view(), "start");
+        assert!(!state.get_busy());
+        h.choose("empty.csv", b"");
+        assert_eq!(state.get_view(), "start");
+        assert!(h.call("import.current", json!({})).is_null());
+    });
 }
 
 /// The app's own binary, which `cargo test` builds for the tests of `tests/`.
@@ -337,165 +295,185 @@ mod kb_pdf_support;
 
 #[test]
 fn a_pdf_statement_is_chosen_read_and_reviewed_like_a_csv_file() {
-    let h = Harness::with_reader("light", "en", Some(app_binary()));
-    h.open();
-    let state = h.state();
-    assert!(!state.get_reading());
-    h.offer("statement.pdf", &statement_pdf());
-    state.invoke_choose_pdf_clicked();
-    hook::pump(true);
-    // The review is the CSV one: the rows, the PDF badge, the balances that add up, and the commit.
-    assert_eq!(state.get_view(), "review");
-    assert!(!state.get_busy() && !state.get_reading());
-    assert_eq!(h.rows(), 4);
-    assert!(state.get_subtitle().contains("PDF"), "{}", state.get_subtitle());
-    assert_eq!(state.get_banner(), "The amounts add up to the closing balance on the statement.");
-    assert!(!state.get_banner_warn());
-    assert!(state.get_can_commit());
-    state.invoke_commit_clicked();
-    hook::pump(true);
-    assert_eq!(h.transactions()["total"], 4);
-    assert_eq!(state.get_view(), "start");
+    crate::testkit::run(|| {
+        let h = Harness::with_reader("light", "en", Some(app_binary()));
+        h.open();
+        let state = h.state();
+        assert!(!state.get_reading());
+        h.offer("statement.pdf", &statement_pdf());
+        state.invoke_choose_pdf_clicked();
+        hook::pump();
+        // The review is the CSV one: the rows, the PDF badge, the balances that add up, and the commit.
+        assert_eq!(state.get_view(), "review");
+        assert!(!state.get_busy() && !state.get_reading());
+        assert_eq!(h.rows(), 4);
+        assert!(state.get_subtitle().contains("PDF"), "{}", state.get_subtitle());
+        assert_eq!(state.get_banner(), "The amounts add up to the closing balance on the statement.");
+        assert!(!state.get_banner_warn());
+        assert!(state.get_can_commit());
+        state.invoke_commit_clicked();
+        hook::pump();
+        assert_eq!(h.transactions()["total"], 4);
+        assert_eq!(state.get_view(), "start");
+    });
 }
 
 #[test]
 fn a_pdf_chosen_with_the_file_button_is_read_as_a_pdf_too() {
-    let h = Harness::with_reader("light", "en", Some(app_binary()));
-    h.open();
-    h.choose("statement.pdf", &statement_pdf());
-    assert_eq!(h.state().get_view(), "review");
-    assert_eq!(h.rows(), 4);
+    crate::testkit::run(|| {
+        let h = Harness::with_reader("light", "en", Some(app_binary()));
+        h.open();
+        h.choose("statement.pdf", &statement_pdf());
+        assert_eq!(h.state().get_view(), "review");
+        assert_eq!(h.rows(), 4);
+    });
 }
 
 #[test]
 fn a_pdf_without_a_table_says_so_and_does_not_ask_for_columns() {
-    use kb_pdf_support::*;
-    let h = Harness::with_reader("light", "en", Some(app_binary()));
-    h.open();
-    let page =
-        PageSpec { texts: vec![t(40.0, 700.0, "Dear customer, this letter has no table of transactions in it.")], ..PageSpec::default() };
-    h.choose("letter.pdf", &make_pdf(&[page], &Opts::default()));
-    let state = h.state();
-    assert_eq!(state.get_view(), "review");
-    assert_eq!(state.get_map_instance().row_count(), 0, "no columns to choose in a PDF without a table");
-    assert!(!state.get_can_commit());
-    let notes: Vec<String> = state.get_notes().iter().map(|n| n.to_string()).collect();
-    assert!(notes.iter().any(|n| n.starts_with("Kasboek couldn’t find the transactions table")), "{notes:?}");
-    assert!(notes.iter().any(|n| n.starts_with("No table was found. Pages read: 1")), "{notes:?}");
+    crate::testkit::run(|| {
+        use kb_pdf_support::*;
+        let h = Harness::with_reader("light", "en", Some(app_binary()));
+        h.open();
+        let page = PageSpec {
+            texts: vec![t(40.0, 700.0, "Dear customer, this letter has no table of transactions in it.")],
+            ..PageSpec::default()
+        };
+        h.choose("letter.pdf", &make_pdf(&[page], &Opts::default()));
+        let state = h.state();
+        assert_eq!(state.get_view(), "review");
+        assert_eq!(state.get_map_instance().row_count(), 0, "no columns to choose in a PDF without a table");
+        assert!(!state.get_can_commit());
+        let notes: Vec<String> = state.get_notes().iter().map(|n| n.to_string()).collect();
+        assert!(notes.iter().any(|n| n.starts_with("Kasboek couldn’t find the transactions table")), "{notes:?}");
+        assert!(notes.iter().any(|n| n.starts_with("No table was found. Pages read: 1")), "{notes:?}");
+    });
 }
 
 #[test]
 fn the_page_shows_the_progress_of_the_read_and_cancel_is_the_persons_own_choice() {
-    let h = Harness::new("light", "en");
-    h.open();
-    let state = h.state();
-    // Progress before a read has started is not shown.
-    with_page(|p| p.pdf_progress(1, 3));
-    assert!(!state.get_reading());
-    with_page(|p| p.reading_started());
-    assert!(state.get_reading());
-    assert_eq!(state.get_reading_text(), "Reading the PDF…");
-    with_page(|p| p.pdf_progress(2, 3));
-    assert_eq!(state.get_reading_text(), "Reading the PDF… page 2 of 3");
-    // Cancel asks the service, which has no read to stop: nothing is wrong.
-    state.invoke_pdf_cancel_clicked();
-    hook::pump(true);
-    // A cancelled read ends quietly at the start; the text and the busy state are gone.
-    state.set_busy(true);
-    with_page(|p| p.opened(Opened::Analysed(Err(kb_service::AppError::new("import.pdf_cancelled", "Reading the PDF was cancelled.")))));
-    assert!(!state.get_reading() && !state.get_busy());
-    assert_eq!(state.get_view(), "start");
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.open();
+        let state = h.state();
+        // Progress before a read has started is not shown.
+        with_page(|p| p.pdf_progress(1, 3));
+        assert!(!state.get_reading());
+        with_page(|p| p.reading_started());
+        assert!(state.get_reading());
+        assert_eq!(state.get_reading_text(), "Reading the PDF…");
+        with_page(|p| p.pdf_progress(2, 3));
+        assert_eq!(state.get_reading_text(), "Reading the PDF… page 2 of 3");
+        // Cancel asks the service, which has no read to stop: nothing is wrong.
+        state.invoke_pdf_cancel_clicked();
+        hook::pump();
+        // A cancelled read ends quietly at the start; the text and the busy state are gone.
+        state.set_busy(true);
+        with_page(|p| p.opened(Opened::Analysed(Err(kb_service::AppError::new("import.pdf_cancelled", "Reading the PDF was cancelled.")))));
+        assert!(!state.get_reading() && !state.get_busy());
+        assert_eq!(state.get_view(), "start");
+    });
 }
 
 #[test]
 fn the_kind_of_a_file_comes_from_its_first_bytes() {
-    assert_eq!(file_kind(b"%PDF-1.7"), "pdf");
-    assert_eq!(file_kind(b"  \n<?xml version"), "xml");
-    assert_eq!(file_kind(b"\xef\xbb\xbf<Document>"), "xml");
-    assert_eq!(file_kind(b"\xff\xfe<\0?\0"), "xml");
-    assert_eq!(file_kind(b"<\0?\0x\0"), "xml");
-    assert_eq!(file_kind(b"\0<\0?"), "xml");
-    assert_eq!(file_kind(b"Date;Amount"), "csv");
-    assert_eq!(file_kind(b""), "csv");
+    crate::testkit::run(|| {
+        assert_eq!(file_kind(b"%PDF-1.7"), "pdf");
+        assert_eq!(file_kind(b"  \n<?xml version"), "xml");
+        assert_eq!(file_kind(b"\xef\xbb\xbf<Document>"), "xml");
+        assert_eq!(file_kind(b"\xff\xfe<\0?\0"), "xml");
+        assert_eq!(file_kind(b"<\0?\0x\0"), "xml");
+        assert_eq!(file_kind(b"\0<\0?"), "xml");
+        assert_eq!(file_kind(b"Date;Amount"), "csv");
+        assert_eq!(file_kind(b""), "csv");
+    });
 }
 
 #[test]
 fn base64_matches_the_standard_alphabet() {
-    assert_eq!(base64(b""), "");
-    assert_eq!(base64(b"a"), "YQ==");
-    assert_eq!(base64(b"ab"), "YWI=");
-    assert_eq!(base64(b"hello world"), "aGVsbG8gd29ybGQ=");
-    assert_eq!(base64(&[0xfb, 0xff, 0xbf]), "+/+/");
+    crate::testkit::run(|| {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"a"), "YQ==");
+        assert_eq!(base64(b"ab"), "YWI=");
+        assert_eq!(base64(b"hello world"), "aGVsbG8gd29ybGQ=");
+        assert_eq!(base64(&[0xfb, 0xff, 0xbf]), "+/+/");
+    });
 }
 
 #[test]
 fn the_fixture_answers_what_the_page_reads() {
-    use kb_service::{FixtureConfig, FixtureService};
-    let config = FixtureConfig { state: "unlocked".into(), ..FixtureConfig::default() };
-    let service = FixtureService::from_json(include_str!("../../../fixtures/pages/import.json"), config).expect("fixture");
-    let batches = parse_batches(&block_on(service.invoke("import.batches", json!({}))).expect("batches"));
-    assert_eq!((batches.len(), batches[0].remaining, batches[1].remaining), (2, 42, 0));
-    assert!(block_on(service.invoke("import.current", json!({}))).expect("current").is_null());
+    crate::testkit::run(|| {
+        use kb_service::{FixtureConfig, FixtureService};
+        let config = FixtureConfig { state: "unlocked".into(), ..FixtureConfig::default() };
+        let service = FixtureService::from_json(include_str!("../../../fixtures/pages/import.json"), config).expect("fixture");
+        let batches = parse_batches(&block_on(service.invoke("import.batches", json!({}))).expect("batches"));
+        assert_eq!((batches.len(), batches[0].remaining, batches[1].remaining), (2, 42, 0));
+        assert!(block_on(service.invoke("import.current", json!({}))).expect("current").is_null());
+    });
 }
 
 /// The page in its states (`P4_SHOTS`, `P4_THEME`, `P4_LANG`).
 #[test]
 #[ignore = "writes screenshots: needs P4_SHOTS"]
 fn screenshots() {
-    let (Ok(dir), theme, lang) =
-        (std::env::var("P4_SHOTS"), std::env::var("P4_THEME").unwrap_or("light".into()), std::env::var("P4_LANG").unwrap_or("en".into()))
-    else {
-        return;
-    };
-    let h = Harness::new(&theme, &lang);
-    let out = |name: &str| PathBuf::from(&dir).join(format!("{name}-{theme}-{lang}.png"));
-    let snap = |name: &str| {
-        hook::pump(true);
-        slint::platform::update_timers_and_animations();
-        shot::write_png(&h.window, &out(name));
-    };
-    let mut csv = String::from("Date;Amount;Description;Counterparty;Account\n");
-    for (i, (who, desc, cents)) in [
-        ("Delhaize", "CARD PAYMENT DELHAIZE 4411", "-42,50"),
-        ("Landlord", "STANDING ORDER RENT", "-850,00"),
-        ("Employer", "SALARY NOVEMBER", "2850,00"),
-        ("Cafe Central", "COFFEE", "-4,20"),
-        ("Proximus", "INVOICE 2026-11", "-54,90"),
-        ("Bakery", "BREAD", "-18,99"),
-    ]
-    .iter()
-    .cycle()
-    .take(30)
-    .enumerate()
-    {
-        csv.push_str(&format!("{:02}/11/2026;{cents};{desc};{who};BE71096123456769\n", 14 - i / 3));
-    }
-    csv.push_str("31/13/2026;-8,00;UNKNOWN DATE;Cafe;\n01/11/2026;abc;UNKNOWN AMOUNT;Cafe;\n");
-    h.call("transactions.create", json!({ "accountId": 1, "bookingDate": "2026-11-13", "amountCents": -4250, "description": "CARD PAYMENT DELHAIZE 4411", "counterpartyName": "Delhaize" }));
-    h.call("categories.create", json!({ "name": "Groceries (import)", "kind": "expense" }));
-    h.open();
-    shot::open(&h.window, &h.ui, 1440, 900, 1.0);
-    h.choose("older.csv", b"Date;Amount;Description\n02/11/2026;-5,00;OLD\n");
-    h.state().invoke_commit_clicked();
-    hook::pump(true);
-    snap("start");
-    h.choose("november.csv", csv.as_bytes());
-    snap("review-problems");
-    h.state().invoke_filter_picked(0);
-    h.state().set_cursor(0);
-    h.state().invoke_cursor_changed(0);
-    snap("review-all");
-    h.state().invoke_filter_picked(h.state().get_filters().row_count() as i32 - 2);
-    h.state().invoke_activated(0);
-    snap("row-dialog");
-    h.state().invoke_row_close();
-    h.state().invoke_columns_clicked();
-    snap("columns");
-    h.state().invoke_map_close();
-    h.state().invoke_filter_picked(0);
-    h.state().invoke_commit_clicked();
-    hook::pump(true);
-    snap("done");
-    h.state().invoke_batch_undo(0);
-    snap("undo");
+    crate::testkit::run(|| {
+        let (Ok(dir), theme, lang) = (
+            std::env::var("P4_SHOTS"),
+            std::env::var("P4_THEME").unwrap_or("light".into()),
+            std::env::var("P4_LANG").unwrap_or("en".into()),
+        ) else {
+            return;
+        };
+        let h = Harness::new(&theme, &lang);
+        let out = |name: &str| PathBuf::from(&dir).join(format!("{name}-{theme}-{lang}.png"));
+        let snap = |name: &str| {
+            hook::pump();
+            slint::platform::update_timers_and_animations();
+            shot::write_png(&h.window, &out(name));
+        };
+        let mut csv = String::from("Date;Amount;Description;Counterparty;Account\n");
+        for (i, (who, desc, cents)) in [
+            ("Delhaize", "CARD PAYMENT DELHAIZE 4411", "-42,50"),
+            ("Landlord", "STANDING ORDER RENT", "-850,00"),
+            ("Employer", "SALARY NOVEMBER", "2850,00"),
+            ("Cafe Central", "COFFEE", "-4,20"),
+            ("Proximus", "INVOICE 2026-11", "-54,90"),
+            ("Bakery", "BREAD", "-18,99"),
+        ]
+        .iter()
+        .cycle()
+        .take(30)
+        .enumerate()
+        {
+            csv.push_str(&format!("{:02}/11/2026;{cents};{desc};{who};BE71096123456769\n", 14 - i / 3));
+        }
+        csv.push_str("31/13/2026;-8,00;UNKNOWN DATE;Cafe;\n01/11/2026;abc;UNKNOWN AMOUNT;Cafe;\n");
+        h.call("transactions.create", json!({ "accountId": 1, "bookingDate": "2026-11-13", "amountCents": -4250, "description": "CARD PAYMENT DELHAIZE 4411", "counterpartyName": "Delhaize" }));
+        h.call("categories.create", json!({ "name": "Groceries (import)", "kind": "expense" }));
+        h.open();
+        shot::open(&h.window, &h.ui, 1440, 900, 1.0);
+        h.choose("older.csv", b"Date;Amount;Description\n02/11/2026;-5,00;OLD\n");
+        h.state().invoke_commit_clicked();
+        hook::pump();
+        snap("start");
+        h.choose("november.csv", csv.as_bytes());
+        snap("review-problems");
+        h.state().invoke_filter_picked(0);
+        h.state().set_cursor(0);
+        h.state().invoke_cursor_changed(0);
+        snap("review-all");
+        h.state().invoke_filter_picked(h.state().get_filters().row_count() as i32 - 2);
+        h.state().invoke_activated(0);
+        snap("row-dialog");
+        h.state().invoke_row_close();
+        h.state().invoke_columns_clicked();
+        snap("columns");
+        h.state().invoke_map_close();
+        h.state().invoke_filter_picked(0);
+        h.state().invoke_commit_clicked();
+        hook::pump();
+        snap("done");
+        h.state().invoke_batch_undo(0);
+        snap("undo");
+    });
 }

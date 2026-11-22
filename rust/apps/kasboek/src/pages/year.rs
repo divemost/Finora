@@ -59,8 +59,8 @@ fn with_page(f: impl FnOnce(&Rc<Page>)) {
 /// tests have no event loop: their answers come back through the queue of `testkit`, which the test empties.
 pub(crate) fn run(ctl: &Ctl, op: &'static str, input: Value, then: impl FnOnce(Res) + Send + 'static) {
     #[cfg(test)]
-    if testkit::hook::active() {
-        testkit::hook::run(ctl.service.clone(), op, input, Box::new(then));
+    if crate::testkit::hook::active() {
+        crate::testkit::hook::run(ctl.service.clone(), op, input, Box::new(then));
         return;
     }
     ctl.run(op, input, move |_, _, res| then(res));

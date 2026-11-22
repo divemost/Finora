@@ -318,8 +318,8 @@ impl Page {
         if let Some(ctl) = self.ctl() {
             // The tests have no event loop: their answers come back through a queue the test empties.
             #[cfg(test)]
-            if tests::hook::active() {
-                tests::hook::run(ctl.service.clone(), op, input, Box::new(move |res| with_page(|p| then(p, res))));
+            if crate::testkit::hook::active() {
+                crate::testkit::hook::run(ctl.service.clone(), op, input, Box::new(move |res| with_page(|p| then(p, res))));
                 return;
             }
             ctl.run(op, input, move |_, _, res| with_page(|p| then(p, res)));
@@ -493,7 +493,7 @@ impl Page {
         let (title, label) = (ctl.cat.t("native.import.openTitle"), ctl.cat.t("native.import.fileFilter"));
         let (service, desktop) = (ctl.service.clone(), self.desktop.borrow().clone());
         #[cfg(test)]
-        if tests::hook::active() {
+        if crate::testkit::hook::active() {
             let opened = open_and_analyze(&*service, &*desktop, (&title, &label), account, pdf, &|| self.reading_started());
             return self.opened(opened);
         }

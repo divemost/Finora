@@ -214,38 +214,40 @@ mod tests {
 
     #[test]
     fn a_new_language_from_prefs_update_re_renders_the_texts_made_in_rust() {
-        let _window = kb_ui::shot::install();
-        let ui = App::new().expect("ui");
-        kb_ui::wire_rules!(&ui);
-        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
-        let cfg = Config {
-            data_dir: std::env::temp_dir().join("kasboek-z1-test"),
-            today: (2026, 11, 15),
-            #[cfg(feature = "dev-start")]
-            fake_device: false,
-            caption_inset: 148.0,
-            device_in_service: false,
-        };
-        let prefs = Prefs { theme: "light".into(), language: "en".into(), ..Prefs::default() };
-        let ctl = Ctl::attach(&ui, service.clone(), cfg, &prefs);
-        let first = |ui: &App| ui.global::<AppearanceState>().get_graphics_options().row_data(0).unwrap().to_string();
+        crate::testkit::run(|| {
+            let _window = crate::testkit::window();
+            let ui = App::new().expect("ui");
+            kb_ui::wire_rules!(&ui);
+            let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+            let cfg = Config {
+                data_dir: std::env::temp_dir().join("kasboek-z1-test"),
+                today: (2026, 11, 15),
+                #[cfg(feature = "dev-start")]
+                fake_device: false,
+                caption_inset: 148.0,
+                device_in_service: false,
+            };
+            let prefs = Prefs { theme: "light".into(), language: "en".into(), ..Prefs::default() };
+            let ctl = Ctl::attach(&ui, service.clone(), cfg, &prefs);
+            let first = |ui: &App| ui.global::<AppearanceState>().get_graphics_options().row_data(0).unwrap().to_string();
 
-        let saved = block_on(service.invoke("prefs.update", json!({ "language": "en" }))).unwrap();
-        ctl.show_prefs(&ui, &saved);
-        assert_eq!(first(&ui), Catalog::new("en").t("settings.graphics.auto"));
-        let rev = ui.global::<Tx>().get_rev();
+            let saved = block_on(service.invoke("prefs.update", json!({ "language": "en" }))).unwrap();
+            ctl.show_prefs(&ui, &saved);
+            assert_eq!(first(&ui), Catalog::new("en").t("settings.graphics.auto"));
+            let rev = ui.global::<Tx>().get_rev();
 
-        let patch = json!({ "language": "nl" });
-        ctl.prefs_saved(&ui, &patch, block_on(service.invoke("prefs.update", patch.clone())));
-        assert_eq!(ctl.cat.lang(), "nl");
-        assert_eq!(first(&ui), Catalog::new("nl").t("settings.graphics.auto"));
-        assert_ne!(first(&ui), Catalog::new("en").t("settings.graphics.auto"));
-        assert_eq!(ui.get_window_title(), Catalog::new("nl").t("app.name"));
-        assert!(ui.global::<Tx>().get_rev() > rev);
-        assert_eq!(ui.global::<Tx>().invoke_t("settings.theme".into(), 0), Catalog::new("nl").t("settings.theme"));
+            let patch = json!({ "language": "nl" });
+            ctl.prefs_saved(&ui, &patch, block_on(service.invoke("prefs.update", patch.clone())));
+            assert_eq!(ctl.cat.lang(), "nl");
+            assert_eq!(first(&ui), Catalog::new("nl").t("settings.graphics.auto"));
+            assert_ne!(first(&ui), Catalog::new("en").t("settings.graphics.auto"));
+            assert_eq!(ui.get_window_title(), Catalog::new("nl").t("app.name"));
+            assert!(ui.global::<Tx>().get_rev() > rev);
+            assert_eq!(ui.global::<Tx>().invoke_t("settings.theme".into(), 0), Catalog::new("nl").t("settings.theme"));
 
-        assert!(!crate::app::restart_requested());
-        ctl.on_event(&ui, kb_service::AppEvent::Restart);
-        assert!(crate::app::restart_requested());
+            assert!(!crate::app::restart_requested());
+            ctl.on_event(&ui, kb_service::AppEvent::Restart);
+            assert!(crate::app::restart_requested());
+        });
     }
 }

@@ -300,8 +300,8 @@ impl Page {
         if let Some(ctl) = self.ctl() {
             // The tests have no event loop: their answers come back through a queue the test empties.
             #[cfg(test)]
-            if tests::hook::active() {
-                tests::hook::run(ctl.service.clone(), op, input, Box::new(move |res| with_page(|p| then(p, res))));
+            if crate::testkit::hook::active() {
+                crate::testkit::hook::run(ctl.service.clone(), op, input, Box::new(move |res| with_page(|p| then(p, res))));
                 return;
             }
             ctl.run(op, input, move |_, _, res| with_page(|p| then(p, res)));

@@ -36,8 +36,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
       - name: Tests
+        timeout-minutes: 30
         run: cargo test -p kb-ui
       - name: Build the gallery
+        timeout-minutes: 45
         run: cargo build --release -p kb-ui
       - name: Stills of every case (light and dark)
         shell: bash

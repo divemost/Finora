@@ -79,7 +79,8 @@ jobs:
     needs: notices
     name: ${{ matrix.os_name }}-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # Slow Intel macOS and Windows runners need more than 60 minutes in total; each long step has a limit of its own.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -129,6 +130,7 @@ jobs:
       # `dev-start` adds the hidden development flags (--demo-setup) the real-service start-up test needs; a release build for
       # users is made without it.
       - name: Build (release, with dev-start for the start-up test)
+        timeout-minutes: 45
         shell: bash
         working-directory: rust
         run: cargo build --release --locked -p kasboek --features dev-start
@@ -159,11 +161,13 @@ jobs:
           ls -l stage
 
       - name: Test
+        timeout-minutes: 30
         shell: bash
         working-directory: rust
         run: cargo test --locked -p kasboek --features dev-start -p kb-service -p kb-session -p kb-i18n -p kb-rules -p kb-ui
 
       - name: Clippy
+        timeout-minutes: 30
         shell: bash
         working-directory: rust
         run: |
