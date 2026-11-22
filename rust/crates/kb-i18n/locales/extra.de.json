@@ -7,6 +7,17 @@
     "unlocking": "Wird entsperrt…"
   },
   "native": {
+    "import": {
+      "dropTitle": "CSV- oder XML-Export hier auswählen",
+      "choose": "CSV- oder XML-Datei auswählen…",
+      "choosePdf": "PDF-Kontoauszug auswählen…",
+      "skipRow": "Diese Zeile überspringen",
+      "openTitle": "Bankdatei auswählen",
+      "fileFilter": "CSV- oder XML-Kontoauszug",
+      "tooBig": "Diese Datei ist größer als {{mb}} MB.",
+      "unreadable": "Die Datei konnte nicht gelesen werden.",
+      "undoBatch": "Den Import von {{file}} rückgängig machen"
+    },
     "notPortedTitle": "In dieser Version noch nicht verfügbar",
     "notPortedBody": "{{page}} wird noch in die neue native App übertragen. Deine Daten bleiben unberührt: Öffne Kasboek 0.22, um diese Seite zu nutzen.",
     "opNotPorted": "{{op}} ist in dieser Version noch nicht verfügbar.",
@@ -39,6 +50,13 @@
       "ruleDeleted": "Regel gelöscht.",
       "ruleUpdated_one": "Regel gespeichert. Noch {{count}} Umsatz einer Kategorie zugeordnet.",
       "ruleUpdated_other": "Regel gespeichert. Noch {{count}} Umsätze einer Kategorie zugeordnet."
+    },
+    "networth": {
+      "deleteLabel": "Eintrag vom {{date}} löschen",
+      "deleteValueTitle": "Diesen Wert löschen?",
+      "deleteValueMessage": "Der Wert von {{name}} am {{date}} ({{amount}}) wird entfernt. Das kann nicht rückgängig gemacht werden.",
+      "deleteBalanceTitle": "Diesen Kontostand löschen?",
+      "deleteBalanceMessage": "Der Bankkontostand von {{name}} am {{date}} ({{amount}}) wird entfernt. Das kann nicht rückgängig gemacht werden."
     }
   }
 }

@@ -1,0 +1,51 @@
+// The state of the Year page: what Rust puts on screen and what the controls ask for. Texts that are plain words come from
+// `Tx.tr` in the components; texts with a number or a name in them are made in Rust and arrive here.
+import { MonthDatum } from "@kb-ui";
+
+// A line of the table by category: a section head ("section"), a category ("row") or the total of a section ("total"). `cells`
+// are the twelve months as short money text (empty for zero); `label` is the whole line as one sentence for a screen reader.
+export struct YearRow {
+    kind: string,
+    name: string,
+    cells: [string],
+    total: string,
+    label: string,
+}
+
+// A year of "All years".
+export struct YearTotals {
+    year: int,
+    income: string,
+    spending: string,
+    net: string,
+    // "accent", "negative" or "" (zero).
+    tone: string,
+    current: bool,
+    label: string,
+}
+
+export global YearState {
+    in-out property <int> year;
+    in property <bool> loaded: false;
+    // The summary could not be read (the person is told why instead of the numbers).
+    in property <string> error;
+    in property <string> income: "—";
+    in property <string> spending: "—";
+    in property <string> spending-hint;
+    in property <string> net: "—";
+    in property <string> net-tone;
+    in property <string> net-hint;
+    // The year has money in or out: the exports are offered.
+    in property <bool> can-export: false;
+    in property <bool> exporting: false;
+    // Why the PDF report is not there (the operation is not ported).
+    in property <string> pdf-note;
+    in property <[MonthDatum]> months;
+    in property <float> month-top: 1;
+    in property <string> chart-summary;
+    in property <[string]> month-heads;
+    in property <[YearRow]> rows;
+    in property <[YearTotals]> years;
+    callback year-picked(int);
+    callback export-clicked();
+}
