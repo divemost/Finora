@@ -7,6 +7,17 @@
     "unlocking": "Déverrouillage…"
   },
   "native": {
+    "import": {
+      "dropTitle": "Choisissez ici un export CSV ou XML",
+      "choose": "Choisir un fichier CSV ou XML…",
+      "choosePdf": "Choisir un relevé PDF…",
+      "skipRow": "Ignorer cette ligne",
+      "openTitle": "Choisir un fichier de banque",
+      "fileFilter": "Relevé CSV ou XML",
+      "tooBig": "Ce fichier dépasse {{mb}} Mo.",
+      "unreadable": "Le fichier n’a pas pu être lu.",
+      "undoBatch": "Annuler l’import de {{file}}"
+    },
     "notPortedTitle": "Pas encore disponible dans cette version",
     "notPortedBody": "{{page}} est en cours de transfert vers la nouvelle application native. Vos données ne sont pas touchées : ouvrez Kasboek 0.22 pour utiliser cette page.",
     "opNotPorted": "{{op}} n’est pas encore disponible dans cette version.",
@@ -39,6 +50,13 @@
       "ruleDeleted": "Règle supprimée.",
       "ruleUpdated_one": "Règle enregistrée. {{count}} transaction de plus classée.",
       "ruleUpdated_other": "Règle enregistrée. {{count}} transactions de plus classées."
+    },
+    "networth": {
+      "deleteLabel": "Supprimer l’entrée du {{date}}",
+      "deleteValueTitle": "Supprimer cette valeur ?",
+      "deleteValueMessage": "La valeur de {{name}} au {{date}} ({{amount}}) sera supprimée. Cette action est irréversible.",
+      "deleteBalanceTitle": "Supprimer ce solde ?",
+      "deleteBalanceMessage": "Le solde bancaire de {{name}} au {{date}} ({{amount}}) sera supprimé. Cette action est irréversible."
     }
   }
 }

@@ -1,0 +1,116 @@
+// The state of the Net worth page: what Rust puts on screen and what the controls ask for. Texts that are plain words come from
+// `Tx.tr` in the components; texts with a number or a name in them are made in Rust and arrive here.
+import { SegmentOption, TrendPoint } from "@kb-ui";
+
+// An account in a group.
+export struct AccountLine {
+    id: int,
+    name: string,
+    archived: bool,
+    // "Savings · value from 14/11/2026".
+    subtitle: string,
+    has-gain: bool,
+    gain: string,
+    gain-negative: bool,
+    value: string,
+    // "≈ €12,00" or "No exchange rate" for an account in another currency; empty otherwise.
+    approx: string,
+    // An investment is given a value ("Update value"), the rest the balance the bank shows ("Bank balance").
+    investment: bool,
+    action: string,
+    // The button's owner for a screen reader.
+    owner: string,
+}
+
+// "Everyday", "Savings", "Investments" or "Debts" with its accounts.
+export struct AccountGroup {
+    title: string,
+    total: string,
+    accounts: [AccountLine],
+}
+
+// A recorded value of an investment (`valuations.list`).
+export struct ValueLine {
+    date: string,
+    amount: string,
+    note: string,
+    // Names the delete button: "Delete the value of 14/11/2026".
+    label: string,
+}
+
+// A balance recorded from the bank (`balances.list`) and how it compared with what Kasboek expected.
+export struct BalanceLine {
+    date: string,
+    amount: string,
+    note: string,
+    // "matches" / "€5,00 off"; empty for the first balance (nothing to compare with).
+    status: string,
+    status-ok: bool,
+    // The sentence under a line that is off: what Kasboek expected and which way the difference goes.
+    verdict: string,
+    label: string,
+}
+
+export global NetworthState {
+    // ---- the page ----
+    in property <bool> loaded: false;
+    in property <string> error;
+    in property <string> total: "—";
+    in property <string> total-hint;
+    in property <string> assets: "—";
+    in property <string> debts: "—";
+    in property <string> unconverted-text;
+    in property <[SegmentOption]> ranges;
+    in property <int> range-index: 1;
+    in property <[TrendPoint]> points;
+    in property <float> lo: 0;
+    in property <float> hi: 100;
+    in property <[float]> ticks;
+    in property <[string]> tick-texts;
+    in property <string> chart-summary;
+    in property <string> starts-at;
+    in property <[AccountGroup]> groups;
+    in property <bool> no-accounts: false;
+    callback range-picked(int);
+    callback value-clicked(int);
+    callback balance-clicked(int);
+
+    // ---- the dialogs: "", "value" or "balance"; the question before a delete lies over the one that is open ----
+    in-out property <string> dialog;
+    in property <string> example-date;
+    callback dialog-close();
+
+    // The value of an investment.
+    in property <string> value-title;
+    in property <string> value-amount-label;
+    in-out property <string> value-date;
+    in-out property <string> value-amount;
+    in property <string> value-initial;
+    in-out property <string> value-note;
+    in property <string> value-error;
+    in property <bool> value-busy: false;
+    in property <[ValueLine]> values;
+    callback value-save();
+    callback value-delete(int);
+
+    // The balance of a bank account.
+    in property <string> balance-title;
+    in property <string> balance-amount-label;
+    in-out property <string> balance-date;
+    in-out property <string> balance-amount;
+    in property <string> balance-error;
+    in property <bool> balance-busy: false;
+    // What the last "Save balance" found: the sentence, and whether it matched.
+    in property <string> balance-result;
+    in property <bool> balance-result-ok: false;
+    in property <[BalanceLine]> balances;
+    callback balance-save();
+    callback balance-delete(int);
+
+    // The question before a recorded value or balance is deleted.
+    in property <bool> delete-open: false;
+    in property <string> delete-title;
+    in property <string> delete-message;
+    callback delete-confirmed();
+    callback delete-cancelled();
+}

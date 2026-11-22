@@ -7,6 +7,17 @@
     "unlocking": "Ontgrendelen…"
   },
   "native": {
+    "import": {
+      "dropTitle": "Kies hier een CSV- of XML-export",
+      "choose": "Kies een CSV- of XML-bestand…",
+      "choosePdf": "Kies een PDF-afschrift…",
+      "skipRow": "Deze rij overslaan",
+      "openTitle": "Kies een bankbestand",
+      "fileFilter": "CSV- of XML-afschrift",
+      "tooBig": "Dit bestand is groter dan {{mb}} MB.",
+      "unreadable": "Het bestand kon niet worden gelezen.",
+      "undoBatch": "De import van {{file}} ongedaan maken"
+    },
     "notPortedTitle": "Nog niet beschikbaar in deze versie",
     "notPortedBody": "{{page}} wordt nog naar de nieuwe native app verplaatst. Je gegevens blijven ongemoeid: open Kasboek 0.22 om deze pagina te gebruiken.",
     "opNotPorted": "{{op}} is nog niet beschikbaar in deze versie.",
@@ -39,6 +50,13 @@
       "ruleDeleted": "Regel verwijderd.",
       "ruleUpdated_one": "Regel opgeslagen. Nog {{count}} transactie van een categorie voorzien.",
       "ruleUpdated_other": "Regel opgeslagen. Nog {{count}} transacties van een categorie voorzien."
+    },
+    "networth": {
+      "deleteLabel": "Verwijder de invoer van {{date}}",
+      "deleteValueTitle": "Deze waarde verwijderen?",
+      "deleteValueMessage": "De waarde van {{name}} op {{date}} ({{amount}}) wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
+      "deleteBalanceTitle": "Dit saldo verwijderen?",
+      "deleteBalanceMessage": "Het banksaldo van {{name}} op {{date}} ({{amount}}) wordt verwijderd. Dit kan niet ongedaan worden gemaakt."
     }
   }
 }

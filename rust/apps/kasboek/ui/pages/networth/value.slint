@@ -1,0 +1,147 @@
+// The dialogs of the Net worth page that are about an investment: its recorded values, and the question before one is deleted.
+import { Theme, Icons, Label, IconButton, Badge, Input, AmountInput, DateInput, Field, FormDialog, ConfirmDialog, Scrollbar } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { NetworthState as S } from "state.slint";
+
+export component ValueDialog inherits FormDialog {
+    open: true;
+    title: S.value-title;
+    primary-text: Tx.tr("networth.saveValue");
+    secondary-text: Tx.tr("settings.cancel");
+    error: S.value-error;
+    busy: S.value-busy;
+    primary-enabled: S.value-amount != "" && S.value-date != "";
+    dirty: S.value-note != "" || S.value-amount != S.value-initial;
+    dialog-width: min(560px, self.width - 48px);
+    opened => {
+        amount.focus();
+    }
+    submitted => {
+        S.value-save();
+    }
+    close-requested => {
+        S.dialog-close();
+    }
+
+    Label {
+        text: Tx.tr("networth.valueHelp");
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Field {
+            label: Tx.tr("fx.date");
+            DateInput {
+                value <=> S.value-date;
+                label: Tx.tr("fx.date");
+                example: S.example-date;
+            }
+        }
+        Field {
+            label: S.value-amount-label;
+            amount := AmountInput {
+                text <=> S.value-amount;
+                label: S.value-amount-label;
+            }
+        }
+    }
+    Field {
+        label: Tx.tr("networth.note");
+        Input {
+            text <=> S.value-note;
+            label: Tx.tr("networth.note");
+        }
+    }
+    if S.values.length > 0: VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+        Label {
+            text: Tx.tr("networth.recorded");
+            font-size: Theme.fs-ui;
+            font-weight: 500;
+            lh: Theme.lh-ui;
+            accessible-role: text;
+        }
+        Rectangle {
+            height: min(S.values.length * 37px, 148px);
+            fl := Flickable {
+                width: parent.width - 10px;
+                height: parent.height;
+                content-height: S.values.length * 37px;
+                interactive: false;
+                accessible-role: list;
+                accessible-label: Tx.tr("networth.recorded");
+                for v[i] in S.values: Rectangle {
+                    y: i * 37px;
+                    height: 37px;
+                    accessible-role: list-item;
+                    accessible-label: v.date + ": " + v.amount + (v.note != "" ? ", " + v.note : "");
+                    HorizontalLayout {
+                        padding-right: 4px;
+                        spacing: 12px;
+                        Label {
+                            width: 112px;
+                            text: v.date;
+                            numeric: true;
+                            font-size: Theme.fs-ui;
+                            color: Theme.muted;
+                        }
+                        Label {
+                            horizontal-stretch: 1;
+                            text: v.amount;
+                            numeric: true;
+                            font-size: Theme.fs-ui;
+                            font-weight: 500;
+                        }
+                        if v.note != "": VerticalLayout {
+                            alignment: center;
+                            Badge {
+                                text: v.note;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                icon: Icons.trash;
+                                label: v.label;
+                                clicked => {
+                                    S.value-delete(i);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Scrollbar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content-height: fl.content-height;
+                visible-height: fl.height;
+                content-y <=> fl.content-y;
+            }
+        }
+    }
+}
+
+// Deleting asks first (the renderer deletes at once): the core has no operation that brings a value back.
+export component DeleteDialog inherits ConfirmDialog {
+    open: true;
+    title: S.delete-title;
+    message: S.delete-message;
+    confirm-text: Tx.tr("fx.remove");
+    cancel-text: Tx.tr("settings.cancel");
+    destructive: true;
+    confirmed => {
+        S.delete-confirmed();
+    }
+    close-requested => {
+        S.delete-cancelled();
+    }
+}

@@ -1,14 +1,375 @@
-// Year page: a stub until it is ported (the global is the page's own; the page batch replaces both).
-import { PlaceholderPage } from "../page.slint";
+// The Year page (Year.tsx): the year's income, spending and net, the months as bars, the table by category and the totals of every
+// year. The global is in year/state.slint (exported from here, where app.slint imports it).
+import { Theme, Icons, Label, Button, Card, CardHeader, PageHeader, MonthBars, Scrollbar } from "@kb-ui";
 import { Tx } from "../tx.slint";
+import { YearState, YearRow, YearTotals } from "year/state.slint";
+import { Stat, YearNav } from "year/parts.slint";
+export { YearState }
 
-export global YearState {
-    in property <string> heading;
-    in property <string> body;
+component Cell inherits Label {
+    font-size: 12px;
+    lh: 16px;
+    numeric: true;
+    horizontal-alignment: right;
+    overflow: elide;
 }
 
-export component YearPage inherits PlaceholderPage {
-    title: Tx.tr("nav.year");
-    heading: YearState.heading;
-    body: YearState.body;
+// A line of the table: the name, twelve months and the total. The line is one list item for a screen reader.
+component TableLine inherits Rectangle {
+    in property <YearRow> item;
+    in property <length> cell-w;
+    in property <bool> last: false;
+    height: 33px;
+    background: root.item.kind == "section" ? Theme.surface-2.with-alpha(0.5) : transparent;
+    accessible-role: list-item;
+    accessible-label: root.item.label;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 0px;
+        Label {
+            horizontal-stretch: 1;
+            text: root.item.name;
+            font-size: 12px;
+            lh: 16px;
+            font-weight: root.item.kind == "row" ? 400 : 500;
+            letter-spacing: root.item.kind == "section" ? 0.6px : 0px;
+            color: root.item.kind == "section" ? Theme.muted : Theme.text;
+            overflow: elide;
+        }
+        for c in root.item.cells: Cell {
+            width: root.cell-w;
+            text: c;
+            color: root.item.kind == "total" ? Theme.text : Theme.muted;
+            font-weight: root.item.kind == "total" ? 500 : 400;
+        }
+        Cell {
+            width: 88px;
+            text: root.item.total;
+            font-weight: root.item.kind == "section" ? 400 : 500;
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+component HeadCell inherits Label {
+    font-size: 12px;
+    lh: 16px;
+    font-weight: 500;
+    color: Theme.muted;
+    horizontal-alignment: right;
+    accessible-role: none;
+}
+
+component YearsLine inherits Rectangle {
+    in property <YearTotals> item;
+    in property <bool> last: false;
+    callback picked(int);
+    height: 37px;
+    background: root.item.current ? Theme.accent-soft.with-alpha(0.4) : transparent;
+    accessible-role: list-item;
+    accessible-label: root.item.label;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 20px;
+        spacing: 12px;
+        // The year number is a button: it opens that year.
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    small: true;
+                    variant: "ghost";
+                    text: root.item.year;
+                    description: root.item.label;
+                    clicked => {
+                        root.picked(root.item.year);
+                    }
+                }
+            }
+        }
+        Label {
+            width: 120px;
+            text: root.item.income;
+            numeric: true;
+            font-size: 13px;
+            horizontal-alignment: right;
+        }
+        Label {
+            width: 120px;
+            text: root.item.spending;
+            numeric: true;
+            font-size: 13px;
+            horizontal-alignment: right;
+        }
+        Label {
+            width: 120px;
+            text: root.item.net;
+            numeric: true;
+            font-size: 13px;
+            font-weight: 500;
+            color: root.item.tone == "accent" ? Theme.accent : root.item.tone == "negative" ? Theme.negative : Theme.text;
+            horizontal-alignment: right;
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+export component YearPage inherits Rectangle {
+    property <length> content-w: min(944px, root.width - 80px);
+    property <length> cell-w: clamp((root.content-w - 2px - 32px - 112px - 88px) / 12, 32px, 64px);
+    background: Theme.bg;
+
+    flick := Flickable {
+        width: parent.width - 10px;
+        height: parent.height;
+        content-height: page.preferred-height + 16px + 64px;
+        interactive: false;
+        page := VerticalLayout {
+            alignment: start;
+            x: (parent.width - root.content-w) / 2;
+            y: 14px;
+            width: root.content-w;
+            PageHeader {
+                title: Tx.tr("year.title");
+                subtitle: Tx.tr("year.subtitle");
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    if YearState.can-export: Button {
+                        small: true;
+                        has-icon: true;
+                        icon: Icons.download;
+                        text: Tx.tr("export.csv");
+                        description: Tx.tr("export.csvHint");
+                        enabled: !YearState.exporting;
+                        clicked => {
+                            YearState.export-clicked();
+                        }
+                    }
+                    if YearState.can-export: Button {
+                        small: true;
+                        has-icon: true;
+                        icon: Icons.file-text;
+                        text: Tx.tr("export.pdf");
+                        description: YearState.pdf-note;
+                        enabled: false;
+                    }
+                    YearNav {
+                        year: YearState.year;
+                        previous-label: Tx.tr("year.previous");
+                        next-label: Tx.tr("year.next");
+                        changed(y) => {
+                            YearState.year-picked(y);
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 29px;
+            }
+            if YearState.error != "": Card {
+                height: err.preferred-height + 2px;
+                err := VerticalLayout {
+                    padding: 20px;
+                    Label {
+                        text: YearState.error;
+                        font-size: Theme.fs-ui;
+                        lh: Theme.lh-ui;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+            }
+            if YearState.error == "": HorizontalLayout {
+                spacing: 16px;
+                Stat {
+                    label: Tx.tr("overview.income");
+                    value: YearState.income;
+                    min-h: stat2.height;
+                }
+                stat2 := Stat {
+                    label: Tx.tr("overview.spending");
+                    value: YearState.spending;
+                    hint: YearState.spending-hint;
+                    min-h: stat3.height;
+                }
+                stat3 := Stat {
+                    label: Tx.tr("year.net");
+                    value: YearState.net;
+                    tone: YearState.net-tone;
+                    hint: YearState.net-hint;
+                }
+            }
+            if YearState.error == "" && YearState.loaded: VerticalLayout {
+                Rectangle {
+                    height: 16px;
+                }
+                Card {
+                    height: chart.preferred-height + 2px;
+                    chart := VerticalLayout {
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        CardHeader {
+                            title: Tx.tr("year.perMonth");
+                            description: Tx.tr("overview.trendHint");
+                        }
+                        VerticalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            padding-top: 16px;
+                            padding-bottom: 16px;
+                            MonthBars {
+                                data: YearState.months;
+                                top: YearState.month-top;
+                                label: Tx.tr("year.perMonth");
+                                summary: YearState.chart-summary;
+                                income-legend: Tx.tr("overview.income");
+                                spending-legend: Tx.tr("overview.spending");
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 16px;
+                }
+                Card {
+                    height: cats.preferred-height + 2px;
+                    cats := VerticalLayout {
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        CardHeader {
+                            title: Tx.tr("year.byCategory");
+                            description: Tx.tr("year.byCategoryHint");
+                        }
+                        if YearState.rows.length == 0: VerticalLayout {
+                            padding: 20px;
+                            padding-top: 16px;
+                            padding-bottom: 16px;
+                            Label {
+                                text: Tx.tr("year.empty");
+                                font-size: Theme.fs-body;
+                                color: Theme.muted;
+                                accessible-role: text;
+                            }
+                        }
+                        if YearState.rows.length > 0: VerticalLayout {
+                            accessible-role: list;
+                            accessible-label: Tx.tr("year.byCategory");
+                            Rectangle {
+                                height: 33px;
+                                HorizontalLayout {
+                                    padding-left: 16px;
+                                    padding-right: 16px;
+                                    Label {
+                                        horizontal-stretch: 1;
+                                        text: Tx.tr("transactions.category");
+                                        font-size: 12px;
+                                        lh: 16px;
+                                        font-weight: 500;
+                                        color: Theme.muted;
+                                    }
+                                    for m in YearState.month-heads: HeadCell {
+                                        width: root.cell-w;
+                                        text: m;
+                                    }
+                                    HeadCell {
+                                        width: 88px;
+                                        text: Tx.tr("year.total");
+                                    }
+                                }
+                                Rectangle {
+                                    y: parent.height - 1px;
+                                    height: 1px;
+                                    background: Theme.border;
+                                }
+                            }
+                            for r[i] in YearState.rows: TableLine {
+                                item: r;
+                                cell-w: root.cell-w;
+                                last: i == YearState.rows.length - 1;
+                            }
+                        }
+                    }
+                }
+                if YearState.years.length > 1: VerticalLayout {
+                    Rectangle {
+                        height: 16px;
+                    }
+                    Card {
+                        height: all.preferred-height + 2px;
+                        all := VerticalLayout {
+                            x: 1px;
+                            y: 1px;
+                            width: parent.width - 2px;
+                            CardHeader {
+                                title: Tx.tr("year.allYears");
+                            }
+                            VerticalLayout {
+                                accessible-role: list;
+                                accessible-label: Tx.tr("year.allYears");
+                                Rectangle {
+                                    height: 33px;
+                                    HorizontalLayout {
+                                        padding-left: 20px;
+                                        padding-right: 20px;
+                                        spacing: 12px;
+                                        HeadCell {
+                                            horizontal-stretch: 1;
+                                            text: Tx.tr("year.yearCol");
+                                            horizontal-alignment: left;
+                                        }
+                                        HeadCell {
+                                            width: 120px;
+                                            text: Tx.tr("overview.income");
+                                        }
+                                        HeadCell {
+                                            width: 120px;
+                                            text: Tx.tr("overview.spending");
+                                        }
+                                        HeadCell {
+                                            width: 120px;
+                                            text: Tx.tr("year.net");
+                                        }
+                                    }
+                                    Rectangle {
+                                        y: parent.height - 1px;
+                                        height: 1px;
+                                        background: Theme.border;
+                                    }
+                                }
+                                for y[i] in YearState.years: YearsLine {
+                                    item: y;
+                                    last: i == YearState.years.length - 1;
+                                    picked(year) => {
+                                        YearState.year-picked(year);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Scrollbar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content-height: flick.content-height;
+        visible-height: flick.height;
+        content-y <=> flick.content-y;
+    }
 }
