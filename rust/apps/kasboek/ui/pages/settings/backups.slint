@@ -1,12 +1,162 @@
-// Settings -> Backups: a stub until it is ported (the global is the section's own; the page batch replaces both).
-import { SectionStub } from "../../page.slint";
+// Settings -> Backups (BackupSection.tsx): the automatic backups, their folder, "Back up now" and the list with "Restore…" (the
+// restore dialog is the import dialog of transfer.slint).
+import { Theme, Icons, Label, Button, Switch, Badge } from "@kb-ui";
 import { Tx } from "../../tx.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
 
-export global BackupsState {
-    in property <string> body;
+export struct BackupRow {
+    // The time of the backup, the tier ("Last 24 hours"), whether it is the recent one (accent badge) and the size ("12 KB").
+    when: string,
+    tier: string,
+    recent: bool,
+    size: string,
 }
 
-export component BackupsSection inherits SectionStub {
+export global BackupsState {
+    in-out property <bool> auto-enabled: false;
+    // The folder as a path (not masked); "" when none is chosen.
+    in property <string> folder;
+    in property <string> folder-text;
+    in property <[BackupRow]> rows;
+    // "Show all 9 backups" / "Show fewer"; "" when the list is short.
+    in property <string> more-text;
+    in property <bool> busy: false;
+    callback auto-toggled(bool);
+    callback choose-folder();
+    callback open-folder();
+    callback run-now();
+    callback restore(int);
+    callback toggle-all();
+}
+
+component BackupRowView inherits Rectangle {
+    in property <BackupRow> item;
+    callback restore();
+    height: row.preferred-height + 1px;
+    row := HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 12px;
+        Label {
+            horizontal-stretch: 1;
+            text: root.item.when;
+            font-family: Theme.num;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+        }
+        VerticalLayout {
+            alignment: center;
+            Badge {
+                text: root.item.tier;
+                tone: root.item.recent ? "accent" : "neutral";
+            }
+        }
+        Label {
+            width: 64px;
+            text: root.item.size;
+            font-family: Theme.num;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                small: true;
+                variant: "ghost";
+                text: Tx.tr("settings.restoreThis");
+                description: root.item.when;
+                clicked => {
+                    root.restore();
+                }
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+}
+
+export component BackupsSection inherits SettingsCard {
     title: Tx.tr("settings.backups");
-    body: BackupsState.body;
+    description: Tx.tr("settings.backupsHint");
+
+    SettingsRow {
+        label: Tx.tr("settings.auto");
+        hint: Tx.tr("settings.autoHint");
+        Switch {
+            label: Tx.tr("settings.auto");
+            checked <=> BackupsState.auto-enabled;
+            enabled: !BackupsState.busy;
+            toggled(on) => {
+                BackupsState.auto-toggled(on);
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.folder");
+        hint: BackupsState.folder-text;
+        if BackupsState.folder != "": Button {
+            small: true;
+            variant: "ghost";
+            has-icon: true;
+            icon: Icons.folder-open;
+            text: Tx.tr("settings.openFolder");
+            clicked => {
+                BackupsState.open-folder();
+            }
+        }
+        Button {
+            small: true;
+            text: Tx.tr("settings.chooseFolder");
+            enabled: !BackupsState.busy;
+            description: Tx.tr("settings.folder");
+            clicked => {
+                BackupsState.choose-folder();
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.whenBackup");
+        hint: Tx.tr("settings.whenBackupHint");
+        last: BackupsState.rows.length == 0;
+        Button {
+            small: true;
+            text: Tx.tr("settings.backupNow");
+            enabled: BackupsState.folder != "" && !BackupsState.busy;
+            clicked => {
+                BackupsState.run-now();
+            }
+        }
+    }
+    for item[i] in BackupsState.rows: BackupRowView {
+        item: item;
+        restore => {
+            BackupsState.restore(i);
+        }
+    }
+    if BackupsState.more-text != "": Rectangle {
+        height: 40px;
+        HorizontalLayout {
+            padding-left: 12px;
+            alignment: start;
+            Button {
+                small: true;
+                variant: "ghost";
+                text: BackupsState.more-text;
+                clicked => {
+                    BackupsState.toggle-all();
+                }
+            }
+        }
+    }
 }

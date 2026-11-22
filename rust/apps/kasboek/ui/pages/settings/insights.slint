@@ -1,12 +1,34 @@
-// Settings -> Insights: a stub until it is ported (the global is the section's own; the page batch replaces both).
-import { SectionStub } from "../../page.slint";
+// Settings -> Insights (InsightsSection.tsx): the switch for the tips on the Overview, and "Show hidden tips again".
+import { Button, Switch } from "@kb-ui";
 import { Tx } from "../../tx.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
 
 export global InsightsState {
-    in property <string> body;
+    in-out property <bool> enabled: true;
+    // The hint changes with the assistant: with it on, a summary can be sent when asked.
+    in property <string> hint;
+    callback toggled(bool);
+    callback restore();
 }
 
-export component InsightsSection inherits SectionStub {
-    title: Tx.tr("settings.insights");
-    body: InsightsState.body;
+export component InsightsSection inherits SettingsCard {
+    SettingsRow {
+        label: Tx.tr("settings.insights");
+        hint: InsightsState.hint;
+        last: true;
+        Button {
+            small: true;
+            text: Tx.tr("settings.insightsRestore");
+            clicked => {
+                InsightsState.restore();
+            }
+        }
+        Switch {
+            label: Tx.tr("settings.insights");
+            checked <=> InsightsState.enabled;
+            toggled(on) => {
+                InsightsState.toggled(on);
+            }
+        }
+    }
 }
