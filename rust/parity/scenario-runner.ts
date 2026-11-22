@@ -13,7 +13,10 @@
 // scenario is its temporary folder, and that folder in a result string is printed as `$tmp` again. `service` is for the Rust
 // side only (the app's `dispatch` has the desktop operations itself). The step `@clock {at}` moves the fake clock (Date only), a
 // `token` of a result is masked as `<token>`, and `session.secrets()` hands out an invented account (the export operations).
-// The random id of a custom AI provider (`custom-` and 12 hex digits) is printed as `custom-<id>`, and `"$custom"` in an input stands
+// A step with `quiet: true` has only its success compared (its answer depends on how far the assistant's turn has got).
+// `@settle {until?}` waits until the assistant's answer is over, or waits for approval, or (until: 'text') has some text; `"$confirm"` in an input stands for the
+// id of the change the chat waits on (the latest confirm message that was pending in a result), and the ids of the chat's messages are printed as `<id>`.
+// A recorded answer with `hang: true` keeps its stream open until the request is aborted. The random id of a custom AI provider (`custom-` and 12 hex digits) is printed as `custom-<id>`, and `"$custom"` in an input stands
 // for the latest one a result named in `aiProvider`.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -32,6 +35,8 @@ export interface Step {
   op: string
   input?: unknown
   actor?: 'user' | 'assistant' | 'system'
+  /** Only whether the step worked is compared: its answer depends on how far the assistant's turn has got by then. */
+  quiet?: boolean
 }
 export interface Scenario {
   name: string
@@ -48,6 +53,8 @@ export interface Scenario {
   exec?: ExecEntry[]
   /** The system (`process.platform`) the scenario is for; the spec skips it elsewhere. */
   platform?: string
+  /** The processor (`process.arch`) the scenario is for; the spec skips it elsewhere. */
+  arch?: string
 }
 export interface Outcome {
   results: unknown[]
@@ -99,7 +106,12 @@ function maskResult(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(maskResult)
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [maskCustom(k), (k === 'createdAt' || k === 'updatedAt' || k === 'committedAt') && typeof v === 'string' ? '<time>' : k === 'sessionId' && typeof v === 'string' ? '<session>' : k === 'token' && typeof v === 'string' ? '<token>' : maskResult(v)])
+      Object.entries(value).map(([k, v]) => [
+        maskCustom(k),
+        k === 'id' && typeof v === 'string' && typeof (value as { role?: unknown }).role === 'string'
+          ? '<id>'
+          : (k === 'createdAt' || k === 'updatedAt' || k === 'committedAt') && typeof v === 'string' ? '<time>' : k === 'sessionId' && typeof v === 'string' ? '<session>' : k === 'token' && typeof v === 'string' ? '<token>' : maskResult(v)
+      ])
     )
   }
   return value
@@ -145,6 +157,26 @@ function withCustom(value: unknown, id: string | null): unknown {
   if (Array.isArray(value)) return value.map((v) => withCustom(v, id))
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withCustom(v, id)]))
   return value
+}
+
+/** Replaces the string "$confirm" anywhere in an input by the id of the change the assistant's chat waits on. */
+function withConfirm(value: unknown, id: string | null): unknown {
+  if (value === '$confirm') return id
+  if (Array.isArray(value)) return value.map((v) => withConfirm(v, id))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withConfirm(v, id)]))
+  return value
+}
+
+/** `@settle`: waits (at most 10 seconds) until the assistant's answer is over, waits for the person's approval, or, with `until: 'text'`, has some text. */
+async function settle(dispatch: Dispatch, until: string | undefined): Promise<void> {
+  type Status = { busy: boolean; activity: { kind: string } | null; messages: { role: string; text?: string }[] }
+  for (let i = 0; i < 400; i++) {
+    const status = ((await dispatch('assistant.status', {}, 'user')) as { data?: Status }).data
+    const hasText = !!status?.messages.some((m) => m.role === 'assistant' && m.text)
+    if (!status?.busy || status.activity?.kind === 'approval' || (until === 'text' && hasText)) return
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error('@settle: the assistant did not settle')
 }
 
 /** Replaces the string "$session" anywhere in an input by the id of the import that is open. */
@@ -210,6 +242,7 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
     const results: unknown[] = []
     let session: string | null = null
     let custom: string | null = null
+    let confirm: string | null = null
     for (const step of scenario.steps) {
       let result: unknown
       switch (step.op) {
@@ -236,6 +269,10 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
             result = { ok: true, data: null }
           }
           break
+        case '@settle':
+          await settle(dispatch, (step.input as { until?: string } | undefined)?.until)
+          result = { ok: true, data: null }
+          break
         case '@sql':
           db.exec((step.input as { sql: string }).sql)
           result = { ok: true, data: null }
@@ -251,12 +288,16 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
           }
           break
         default:
-          result = await dispatch(step.op, step.input === undefined ? null : withCustom(withSession(step.input, session), custom), step.actor ?? 'user')
+          result = await dispatch(step.op, step.input === undefined ? null : withConfirm(withCustom(withSession(step.input, session), custom), confirm), step.actor ?? 'user')
       }
       const found = (result as { ok?: boolean; data?: { sessionId?: unknown } } | undefined)?.data?.sessionId
       if (typeof found === 'string') session = found
       const provider = (result as { data?: { aiProvider?: unknown } } | undefined)?.data?.aiProvider
       if (typeof provider === 'string' && /^custom-[0-9a-f]{12}$/.test(provider)) custom = provider
+      const shown = (result as { data?: { messages?: { id: string; role: string; state?: string }[] } } | undefined)?.data?.messages
+      const waiting = shown?.filter((m) => m.role === 'confirm' && m.state === 'pending').at(-1)
+      if (waiting) confirm = waiting.id
+      if (step.quiet && (result as { ok?: boolean } | undefined)?.ok) result = { ok: true, data: '<quiet>' }
       results.push(unTmp(maskResult(JSON.parse(JSON.stringify(result)))))
     }
     let prefsFile: string | null = null

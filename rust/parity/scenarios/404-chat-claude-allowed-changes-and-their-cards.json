@@ -1,0 +1,86 @@
+{
+  "name": "Claude: with everything allowed the changes run without asking (an auto card each, with the sentence the person would have seen: formats, names, amounts), the one that fails is marked failed",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 200,
+      "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_0\",\"name\":\"transactions_categorize\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"ids\\\":[1,2],\\\"categoryId\\\":3}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"transactions_rename\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"ids\\\":[1],\\\"counterpartyName\\\":\\\"Bakker Jansen\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_2\",\"name\":\"transactions_edit\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"id\\\":1,\\\"categoryId\\\":null,\\\"notes\\\":\\\"for the party\\\",\\\"description\\\":\\\"Bread\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":2}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":3,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_3\",\"name\":\"rules_create\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":3,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"field\\\":\\\"counterparty\\\",\\\"pattern\\\":\\\"Bakker\\\",\\\"match\\\":\\\"word\\\",\\\"categoryId\\\":3}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":3}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":4,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_4\",\"name\":\"categories_create\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":4,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"name\\\":\\\"Pets\\\",\\\"kind\\\":\\\"expense\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":4}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":5,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_5\",\"name\":\"goals_create\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":5,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"name\\\":\\\"Holiday\\\",\\\"targetCents\\\":150000,\\\"targetDate\\\":\\\"2027-06-01\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":5}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":6,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_6\",\"name\":\"budgets_set\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":6,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"categoryId\\\":3,\\\"month\\\":\\\"2026-11\\\",\\\"amountCents\\\":null}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":6}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":7,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_7\",\"name\":\"valuations_set\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":7,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"accountId\\\":1,\\\"date\\\":\\\"2026-11-01\\\",\\\"valueCents\\\":1234567}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":7}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":8,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_8\",\"name\":\"balances_set\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":8,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"accountId\\\":1,\\\"date\\\":\\\"2026-11-02\\\",\\\"balanceCents\\\":-2500}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":8}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":9,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_9\",\"name\":\"fx_setRate\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":9,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"currency\\\":\\\"USD\\\",\\\"date\\\":\\\"2026-11-03\\\",\\\"perEur\\\":1.0842}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":9}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":10,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_10\",\"name\":\"transactions_split\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":10,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"id\\\":1,\\\"parts\\\":[{\\\"categoryId\\\":3,\\\"amountCents\\\":-3000},{\\\"categoryId\\\":null,\\\"amountCents\\\":-1250}]}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":10}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":11,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_11\",\"name\":\"rules_delete\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":11,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"id\\\":1}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":11}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":12,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_12\",\"name\":\"budgets_set\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":12,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"categoryId\\\":99999,\\\"month\\\":\\\"2026-11\\\",\\\"amountCents\\\":1000}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":12}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 200,
+      "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"All done, except one.\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+    }
+  ],
+  "steps": [
+    {
+      "op": "@sql",
+      "input": {
+        "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "trust",
+          "rules": {},
+          "mcpAlwaysAsk": true
+        }
+      }
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Checking",
+        "bank": "Invented Bank",
+        "iban": "BE68 5390 0754 7034",
+        "currency": "EUR",
+        "openingBalanceCents": 100000
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-11-03",
+        "amountCents": -4250,
+        "description": "Bread and rolls",
+        "counterpartyName": "Bakker Jansen"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-11-05",
+        "amountCents": -1999,
+        "description": "Bread again",
+        "counterpartyName": "Bakker Jansen"
+      }
+    },
+    {
+      "op": "rules.create",
+      "input": {
+        "field": "counterparty",
+        "pattern": "Kiosk",
+        "categoryId": 5
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "do everything"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

@@ -26,11 +26,22 @@ pub struct HttpRequest {
     pub max_body: usize,
     /// Time for the whole call; `None` is the client's default of 60 seconds.
     pub timeout: Option<Duration>,
+    /// The hosts (lower case) the request and every redirect of it may go to; any other is refused before it is called.
+    /// `None` is any host.
+    pub only_hosts: Option<Vec<String>>,
 }
 
 impl HttpRequest {
     pub fn new(method: &str, url: &str) -> Self {
-        Self { method: method.to_owned(), url: url.to_owned(), headers: Vec::new(), body: None, max_body: DEFAULT_MAX_BODY, timeout: None }
+        Self {
+            method: method.to_owned(),
+            url: url.to_owned(),
+            headers: Vec::new(),
+            body: None,
+            max_body: DEFAULT_MAX_BODY,
+            timeout: None,
+            only_hosts: None,
+        }
     }
 
     pub fn get(url: &str) -> Self {
@@ -43,6 +54,12 @@ impl HttpRequest {
 
     pub fn header(mut self, name: &str, value: &str) -> Self {
         self.headers.push((name.to_owned(), value.to_owned()));
+        self
+    }
+
+    /// Limits the request, and the redirects it follows, to these hosts.
+    pub fn only_hosts(mut self, hosts: &[&str]) -> Self {
+        self.only_hosts = Some(hosts.iter().map(|h| (*h).to_owned()).collect());
         self
     }
 }
@@ -149,6 +166,7 @@ impl UreqHttp {
         let started = Instant::now();
         let total = req.timeout.unwrap_or(DEFAULT_TIMEOUT);
         let (mut url, mut method, mut headers, mut body) = (req.url.clone(), req.method.clone(), req.headers.clone(), req.body.clone());
+        host_allowed(req, &url)?;
         for _ in 0..=MAX_REDIRECTS {
             let left = total.checked_sub(started.elapsed()).filter(|d| !d.is_zero()).ok_or(HttpError::Timeout)?;
             let response = self.once(&method, &url, &headers, body.clone(), left)?;
@@ -156,6 +174,7 @@ impl UreqHttp {
             let location = response.headers().get("location").and_then(|v| v.to_str().ok());
             let (true, Some(location)) = (matches!(status, 301 | 302 | 303 | 307 | 308), location) else { return Ok(response) };
             let next = next_hop(&url, location)?;
+            host_allowed(req, &next)?;
             let same_origin = origin_of(&url) == origin_of(&next);
             let to_get = status == 303 || (matches!(status, 301 | 302) && method == "POST");
             if to_get {
@@ -205,6 +224,15 @@ fn origin_of(url: &str) -> Option<(String, String, u16)> {
     let scheme = uri.scheme_str()?.to_ascii_lowercase();
     let port = uri.port_u16().unwrap_or(if scheme == "https" { 443 } else { 80 });
     Some((scheme, uri.host()?.to_ascii_lowercase(), port))
+}
+
+/// Refuses a URL whose host is not one the request is limited to.
+fn host_allowed(req: &HttpRequest, url: &str) -> Result<(), HttpError> {
+    let Some(hosts) = &req.only_hosts else { return Ok(()) };
+    match origin_of(url) {
+        Some((_, host, _)) if hosts.contains(&host) => Ok(()),
+        _ => Err(HttpError::Network("refusing to go to a host that is not allowed".into())),
+    }
 }
 
 /// The URL a redirect from `from` points to (`location` may be relative). A redirect from https to anything else is refused.
@@ -274,18 +302,21 @@ impl Http for UreqHttp {
     }
 }
 
-/// One recorded answer of a scenario's `http` list: `{"url", "status"?, "body"? | "sse"? | "bodyBase64"?}`. `sse` is a list of
+/// One recorded answer of a scenario's `http` list: `{"url", "status"?, "body"? | "sse"? | "bodyBase64"?, "hang"?}`. `sse` is a list of
 /// event data strings and is served as `data: <text>` lines each followed by a blank line; `bodyBase64` is a binary body (a ZIP).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Recorded {
     pub url: String,
     pub status: u16,
     pub body: Vec<u8>,
+    /// A stream that sends its lines and then stays open until the caller cancels (`"hang": true`): for a scenario that stops an
+    /// answer half way.
+    pub hang: bool,
 }
 
 impl Recorded {
     pub fn new(url: &str, status: u16, body: &str) -> Self {
-        Self { url: url.to_owned(), status, body: body.as_bytes().to_vec() }
+        Self { url: url.to_owned(), status, body: body.as_bytes().to_vec(), hang: false }
     }
 
     /// From the scenario JSON (`status` defaults to 200, `body` to the empty string).
@@ -293,13 +324,14 @@ impl Recorded {
         let url = entry.get("url")?.as_str()?.to_owned();
         let status = entry.get("status").and_then(serde_json::Value::as_u64).unwrap_or(200) as u16;
         if let Some(encoded) = entry.get("bodyBase64").and_then(serde_json::Value::as_str) {
-            return Some(Self { url, status, body: kb_crypto::encoding::base64_decode(encoded)? });
+            return Some(Self { url, status, body: kb_crypto::encoding::base64_decode(encoded)?, hang: false });
         }
         let body = match entry.get("sse").and_then(serde_json::Value::as_array) {
             Some(events) => events.iter().filter_map(serde_json::Value::as_str).map(|e| format!("data: {e}\n\n")).collect(),
             None => entry.get("body").and_then(serde_json::Value::as_str).unwrap_or_default().to_owned(),
         };
-        Some(Self { url, status, body: body.into_bytes() })
+        let hang = entry.get("hang").and_then(serde_json::Value::as_bool).unwrap_or(false);
+        Some(Self { url, status, body: body.into_bytes(), hang })
     }
 }
 
@@ -347,6 +379,13 @@ impl Http for FakeHttp {
                 return Err(HttpError::Cancelled);
             }
             line(text);
+        }
+        // A stream that does not end until it is cancelled.
+        if answer.hang {
+            while !cancel.is_cancelled() {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            return Err(HttpError::Cancelled);
         }
         Ok(answer.status)
     }
@@ -433,6 +472,20 @@ mod tests {
         let _ = seen.recv().unwrap();
         let second = seen.recv().unwrap();
         assert!(second.starts_with("get /get ") && !second.contains("content-type"), "{second}");
+    }
+
+    #[test]
+    fn a_request_limited_to_hosts_refuses_other_hosts_before_calling_them() {
+        // The first host is fine, the redirect goes elsewhere: the second host is never called.
+        let (a, _seen) = serve(vec![redirect(302, "http://evil.invalid/next")]);
+        let req = HttpRequest::get(&format!("http://127.0.0.1:{a}/start")).only_hosts(&["127.0.0.1"]);
+        let err = UreqHttp::new().send(req).unwrap_err();
+        assert!(matches!(err, HttpError::Network(m) if m.contains("not allowed")));
+        let err = UreqHttp::new().send(HttpRequest::get("http://evil.invalid/").only_hosts(&["api.github.com"])).unwrap_err();
+        assert!(matches!(err, HttpError::Network(m) if m.contains("not allowed")));
+        let (b, _seen) = serve(vec![OK.into()]);
+        let ok = UreqHttp::new().send(HttpRequest::get(&format!("http://127.0.0.1:{b}/")).only_hosts(&["127.0.0.1"])).unwrap();
+        assert_eq!(ok.status, 200);
     }
 
     #[test]

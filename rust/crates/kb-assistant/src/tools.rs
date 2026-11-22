@@ -8,9 +8,8 @@
 //! phone numbers hidden, whatever the field is called and however deep it sits, and the app's own configuration is left out of the
 //! settings it may read.
 //!
-//! Not here, with the chat loop (batch A2): checking a tool call's input against its schema (`precheck`; the operation validates
-//! its own input and answers `op.invalid_input`), the confirmation card texts (`describeChange`) and the PDF-import check
-//! (`isPdfCommit`).
+//! The check of a tool call's input before the person is asked (`precheck`) is in [`crate::precheck`]; the confirmation card texts
+//! (`describeChange`) and the PDF-import check (`isPdfCommit`) need the database and are in `kb-service` (`ops/assistant_describe.rs`).
 use kb_core::contract::contract;
 use kb_core::jsstr::slice_units;
 use kb_core::table::OPS;

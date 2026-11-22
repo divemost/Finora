@@ -1,0 +1,128 @@
+{
+  "name": "Claude: the provider answers with an error status; each is told to the person in words and the turn is taken back",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 401,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 403,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"no access to this model\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 400,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"max_tokens: too large for this model\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 404,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: nope\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 400,
+      "body": "not json at all"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 200,
+      "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"stop_reason\":null,\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\nevent: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n"
+    }
+  ],
+  "steps": [
+    {
+      "op": "@sql",
+      "input": {
+        "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "a"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "b"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "c"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "d"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "e"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "f"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

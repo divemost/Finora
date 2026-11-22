@@ -1,0 +1,22 @@
+{
+  "name": "update.status before a check is idle and supported; openPage works without a release",
+  "service": true,
+  "platform": "linux",
+  "arch": "x64",
+  "exec": [],
+  "http": [],
+  "steps": [
+    {
+      "op": "update.status",
+      "input": {}
+    },
+    {
+      "op": "update.openPage",
+      "input": {}
+    },
+    {
+      "op": "update.status",
+      "input": {}
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 //! Service operations: assistant.status/setKey/models/clearKey/addProvider/renameProvider/removeProvider/configure (A1;
 //! src/main/ipc.ts, src/main/assistant/{claude,models,provider}.ts, src/core/secrets.ts). The chat itself (send, confirm, stop,
-//! reset) is batch A2.
+//! reset) is `assistant_chat.rs` (batch A2).
 //!
 //! These operations run on job threads because the key check and the list of models go over the network. Being service
 //! operations they do not pass `Core::dispatch_checked`, so each one repeats what it does: the assistant switch
@@ -16,6 +16,7 @@ use crate::http::{Http, HttpError, HttpRequest};
 use crate::jobs::{JobCtx, ServiceTable};
 use crate::{AppError, AppEvent};
 use kb_assistant::providers::claude::{check_key, explain_error};
+use kb_assistant::providers::claude_chat::claude_effort;
 use kb_assistant::providers::openai::{explain_provider_error, list_models, ProviderFailure};
 use kb_assistant::providers::{
     active_provider, add_custom_provider, check_base_url, is_custom_id, is_known_provider, is_provider_id, new_custom_id,
@@ -48,9 +49,11 @@ pub(super) fn register(table: &mut ServiceTable) {
 /* ----- the network, as the assistant crate sees it ----- */
 
 /// The service's [`Http`] as the assistant's [`HttpClient`]: the same requests, the same answers, the job's cancel flag.
-struct ServiceHttp<'a> {
-    http: &'a dyn Http,
-    cancel: &'a crate::Cancel,
+pub(super) struct ServiceHttp<'a> {
+    pub(super) http: &'a dyn Http,
+    pub(super) cancel: &'a crate::Cancel,
+    /// A second way to stop a call: the assistant's turn that is stopped by the person.
+    pub(super) abort: Option<&'a kb_assistant::chat::Abort>,
 }
 
 fn failure(e: HttpError) -> Failure {
@@ -71,6 +74,7 @@ fn http_request(req: Request) -> HttpRequest {
         body: req.body,
         max_body: req.max_body,
         timeout: Some(req.timeout),
+        only_hosts: None,
     }
 }
 
@@ -81,15 +85,30 @@ impl HttpClient for ServiceHttp<'_> {
     }
 
     fn stream(&self, req: Request, cancelled: &dyn Fn() -> bool, line: &mut dyn FnMut(&str)) -> Result<u16, Failure> {
-        // The service's stream looks at a `Cancel` flag; this one is set from the caller's check between lines.
+        // The service's stream looks at a `Cancel` flag. It is set from the caller's check between lines, and by a watcher that
+        // looks at the job's own flags, so that a stop also ends a stream that has gone quiet.
         let flag = crate::Cancel::new();
-        let mut inner = |l: &str| {
-            if cancelled() {
-                flag.cancel();
-            }
-            line(l);
-        };
-        self.http.stream(http_request(req), &flag, &mut inner).map_err(failure)
+        let done = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !done.load(std::sync::atomic::Ordering::SeqCst) {
+                    if self.cancel.is_cancelled() || self.abort.is_some_and(kb_assistant::chat::Abort::is_aborted) {
+                        flag.cancel();
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            });
+            let mut inner = |l: &str| {
+                if cancelled() {
+                    flag.cancel();
+                }
+                line(l);
+            };
+            let result = self.http.stream(http_request(req), &flag, &mut inner).map_err(failure);
+            done.store(true, std::sync::atomic::Ordering::SeqCst);
+            result
+        })
     }
 }
 
@@ -100,7 +119,7 @@ fn cancelled_error() -> AppError {
 }
 
 /// The refusal while the assistant is switched off (`assistantRefusal`): first, before the input is even looked at.
-fn refuse(ctx: &JobCtx, op: &'static str, input: Value) -> Result<(), AppError> {
+pub(super) fn refuse(ctx: &JobCtx, op: &'static str, input: Value) -> Result<(), AppError> {
     match ctx.with_core(move |w| w.core().assistant_refusal(op, Actor::User, &input))? {
         Some(refusal) => Err(refusal),
         None => Ok(()),
@@ -125,26 +144,31 @@ fn provider_in_use(w: &crate::Worker) -> Result<Option<ActiveProvider>, AppError
     Ok(Some(active_provider(&settings, key)))
 }
 
-/// What the panel shows of the conversation. Nothing is said yet: the chat loop (batch A2) keeps the messages and fills this in.
-fn chat_view() -> ChatView {
-    ChatView::default()
+/// `assistantStatus()` from a job thread.
+pub(super) fn status_of(ctx: &JobCtx) -> Result<Value, AppError> {
+    status_with(ctx, ctx.chat().view())
 }
 
-/// `assistantStatus()`.
-fn status_now(w: &crate::Worker) -> Result<Value, AppError> {
-    Ok(assistant_status(provider_in_use(w)?.as_ref(), &chat_view()))
+/// The status with the conversation as it was when `view` was taken (for an answer that must show the moment of the change).
+pub(super) fn status_with(ctx: &JobCtx, view: ChatView) -> Result<Value, AppError> {
+    ctx.with_core(move |w| Ok(assistant_status(provider_in_use(w)?.as_ref(), &view)))?
 }
 
 /// `publishStatus()`: tells the panel (`assistant.update`).
-fn publish_status(ctx: &JobCtx) -> Result<(), AppError> {
-    let status = ctx.with_core(|w| status_now(w))??;
-    ctx.emit(AppEvent::Other(json!({ "type": "assistant.update", "status": status })));
+pub(super) fn publish_status(ctx: &JobCtx) -> Result<(), AppError> {
+    publish(ctx, &status_of(ctx)?);
     Ok(())
 }
 
+/// Tells the panel this status.
+pub(super) fn publish(ctx: &JobCtx, status: &Value) {
+    ctx.emit(AppEvent::Other(json!({ "type": "assistant.update", "status": status })));
+}
+
 /// `resetChat()`: the conversation is tied to one provider's message format and starts over when the provider, its key or its
-/// address changes. There is no conversation yet (batch A2 keeps it); the panel still hears that the state changed.
+/// address changes.
 fn reset_chat(ctx: &JobCtx) -> Result<(), AppError> {
+    ctx.chat().reset();
     publish_status(ctx)
 }
 
@@ -358,7 +382,7 @@ fn skip_key_check() -> bool {
 fn status(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     refuse(ctx, "assistant.status", Value::Null)?;
     parse_input::<Empty>(input)?;
-    ctx.with_core(|w| status_now(w))?
+    status_of(ctx)
 }
 
 fn set_key(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
@@ -371,7 +395,7 @@ fn set_key(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         return Err(unknown_provider());
     }
     if !skip_key_check() {
-        let http = ServiceHttp { http: ctx.http(), cancel: ctx.cancel() };
+        let http = ServiceHttp { http: ctx.http(), cancel: ctx.cancel(), abort: None };
         let cancelled = || http.cancel.is_cancelled();
         if id == "anthropic" {
             check_key(&http, &key, &cancelled).map_err(|e| match e {
@@ -397,7 +421,7 @@ fn set_key(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         })
     })??;
     publish_status(ctx)?;
-    ctx.with_core(|w| status_now(w))?
+    status_of(ctx)
 }
 
 fn clear_key(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
@@ -412,7 +436,7 @@ fn clear_key(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         })
     })??;
     reset_chat(ctx)?;
-    ctx.with_core(|w| status_now(w))?
+    status_of(ctx)
 }
 
 fn models(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
@@ -422,7 +446,7 @@ fn models(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     if provider.preset().id == "anthropic" {
         return Ok(json!(ASSISTANT_MODELS));
     }
-    let http = ServiceHttp { http: ctx.http(), cancel: ctx.cancel() };
+    let http = ServiceHttp { http: ctx.http(), cancel: ctx.cancel(), abort: None };
     match list_models(&http, &provider, &|| http.cancel.is_cancelled()) {
         Ok(list) => Ok(json!(list)),
         Err(ProviderFailure::Cancelled) => Err(cancelled_error()),
@@ -490,17 +514,6 @@ fn remove_provider(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let next = save(ctx, "assistant.removeProvider", input, patch, Some(key))?;
     reset_chat(ctx)?;
     Ok(next)
-}
-
-/// `claudeEffort`: the chosen level, or the nearest one this model has (Opus 5.5 and Fable 5.2 always think, so "off" is `low`).
-fn claude_effort(model: &str, effort: &str) -> String {
-    let can_stop = model == "claude-sonnet-5-5" || model == "claude-haiku-5-5";
-    let known = ["off", "low", "medium", "high", "xhigh", "max"].contains(&effort);
-    if known && (can_stop || effort != "off") {
-        effort.to_owned()
-    } else {
-        "low".to_owned()
-    }
 }
 
 fn configure(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {

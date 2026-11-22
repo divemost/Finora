@@ -14,10 +14,12 @@ kb-assistant.workspace = true
 kb-core.workspace = true
 kb-crypto.workspace = true
 kb-db.workspace = true
+kb-i18n = { path = "../kb-i18n" }
 kb-mcp.workspace = true
 kb-oseal = { path = "../kb-oseal" }
 kb-pdf.workspace = true
 kb-session.workspace = true
+kb-update.workspace = true
 rustls.workspace = true
 rusqlite.workspace = true
 sha2.workspace = true

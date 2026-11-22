@@ -13,7 +13,11 @@
 //! for the `token` of the latest result that had one (a picked file), and `"$totp"` for the 6-digit code, at the scenario's
 //! clock, of the `secret` the latest result had (`auth.totpBegin`; Rust side only). A `token` of a result is printed as
 //! `<token>`. `"$custom"` stands for the id of the latest custom AI provider a result named in `aiProvider`; that random id (`custom-` and
-//! 12 hex digits) is printed as `custom-<id>`. The step `@clock {"at": "2026-11-14T10:00:00Z"}` moves the clock of a service scenario. The random `transfer_pair` keys are
+//! 12 hex digits) is printed as `custom-<id>`. `"$confirm"` stands for the id of the change the assistant's chat is waiting on (the latest
+//! `confirm` message with the state `pending` a result showed); the ids of the chat's messages are printed as `<id>`. The step
+//! A step with `"quiet": true` has only its success compared (its answer depends on how far the assistant's turn on another thread has got).
+//! `@settle {"until"?: "text"}` waits until the assistant's answer is over, or waits for approval, or (`until: text`) has some text; a recorded
+//! answer with `"hang": true` keeps its stream open after its events until it is cancelled. The step `@clock {"at": "2026-11-14T10:00:00Z"}` moves the clock of a service scenario. The random `transfer_pair` keys are
 //! numbered in order of first appearance (`<pair 1>`), so which rows share a pair is still compared.
 //!
 //! Desktop and network (plan section 11, O0), served identically by the TypeScript runner: `"service": true` runs the steps
@@ -25,7 +29,7 @@
 //! empty list runs nothing), the runs seen are printed as `commands` (`file`, `args`), and it puts the scenario on an invented
 //! computer: the home folder is `$tmp/home`, no `PATH`, the helper program is `$tmp/resources/kasboek-mcp`, and the app counts as
 //! installed. The harness step `@writeFile {"path", "text"}` writes (or, with a null `text`, deletes) a file, to set up Claude's
-//! files. `"platform": "linux"` is read by the TypeScript spec only (the scenario runs on that system alone). In every string of the scenario `$tmp` is the scenario's temporary folder, and in every string
+//! files. `"platform": "linux"` and `"arch": "x64"` are read by the TypeScript spec only (the scenario runs on that system and processor alone). In every string of the scenario `$tmp` is the scenario's temporary folder, and in every string
 //! of a result that folder is printed as `$tmp` again. A service scenario runs `@lock` and `@unlock` as `auth.lock` and
 //! `auth.unlock`, and every step as the person (`actor` is refused); `lastAuth` is left out of the printed prefs.json.
 use crate::commands::CliError;
@@ -133,8 +137,12 @@ fn mask_result(value: &mut Value) {
         Value::Object(map) => {
             // The keys too: `aiProviders` is keyed by the (random) id of a custom provider.
             let old = std::mem::take(map);
+            // The id of a message of the assistant's chat is random.
+            let is_message = old.get("role").is_some_and(Value::is_string);
             for (key, mut v) in old {
-                if (key == "createdAt" || key == "updatedAt" || key == "committedAt") && v.is_string() {
+                if key == "id" && is_message && v.is_string() {
+                    v = json!("<id>");
+                } else if (key == "createdAt" || key == "updatedAt" || key == "committedAt") && v.is_string() {
                     v = json!("<time>");
                 } else if key == "sessionId" && v.is_string() {
                     v = json!("<session>");
@@ -160,6 +168,7 @@ struct Vars {
     session: Option<String>,
     token: Option<String>,
     custom: Option<String>,
+    confirm: Option<String>,
     totp_secret: Option<String>,
     now_ms: i64,
 }
@@ -172,6 +181,10 @@ impl Vars {
         self.token = text("token").or(self.token.take());
         let provider = text("aiProvider").filter(|p| mask_custom(p) != *p);
         self.custom = provider.or(self.custom.take());
+        let pending = data.get("messages").and_then(Value::as_array).and_then(|all| {
+            all.iter().rev().find(|m| m["role"] == "confirm" && m["state"] == "pending").and_then(|m| m["id"].as_str().map(str::to_owned))
+        });
+        self.confirm = pending.or(self.confirm.take());
         self.totp_secret = text("secret").map(|s| s.replace(' ', "")).or(self.totp_secret.take());
     }
 
@@ -187,6 +200,7 @@ fn with_vars(value: &mut Value, vars: &Vars) {
         Value::String(s) if s == "$session" => *value = text(&vars.session),
         Value::String(s) if s == "$token" => *value = text(&vars.token),
         Value::String(s) if s == "$custom" => *value = text(&vars.custom),
+        Value::String(s) if s == "$confirm" => *value = text(&vars.confirm),
         Value::String(s) if s == "$totp" => *value = text(&vars.totp()),
         Value::Array(items) => items.iter_mut().for_each(|v| with_vars(v, vars)),
         Value::Object(map) => map.values_mut().for_each(|v| with_vars(v, vars)),
@@ -298,6 +312,24 @@ impl Backend {
             Self::Service { service, .. } => service.with_core(move |worker| f(worker.core().db()?))?,
         }
     }
+}
+
+/// `@settle`: waits (at most 10 seconds) until the assistant's answer is over, waits for the person's approval, or, when `text` is
+/// set, has some text.
+fn settle(service: &CoreService, text: bool) -> Result<(), kb_core::AppError> {
+    for _ in 0..400 {
+        // Switched off or locked: nothing is going on.
+        let Ok(status) = block_on(service.invoke("assistant.status", json!({}))) else { return Ok(()) };
+        let activity = status["activity"]["kind"].as_str();
+        let has_text = status["messages"]
+            .as_array()
+            .is_some_and(|all| all.iter().any(|m| m["role"] == "assistant" && m["text"].as_str().is_some_and(|t| !t.is_empty())));
+        if status["busy"] != true || activity == Some("approval") || (text && has_text) {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    Err(kb_core::AppError::new("scenario", "@settle: the assistant did not settle"))
 }
 
 /// `@writeFile`: `{"path", "text"}` writes the file (and the folders above it), a null `text` deletes it.
@@ -414,6 +446,12 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
                 _ => Err(kb_core::AppError::new("scenario", "@clock needs a service scenario and an `at` like 2026-11-14T10:00:00Z")),
             },
             "@writeFile" => write_file(&input).map(|()| Value::Null),
+            "@settle" => match &backend {
+                Backend::Service { service, .. } => {
+                    settle(service, input.get("until").and_then(Value::as_str) == Some("text")).map(|()| Value::Null)
+                }
+                Backend::Core(_) => Err(kb_core::AppError::new("scenario", "@settle needs a service scenario")),
+            },
             "@sql" => {
                 let sql = input.get("sql").and_then(Value::as_str).unwrap_or_default().to_owned();
                 backend.with_db(move |db| Ok(db.execute_script(&sql)?)).map(|()| Value::Null)
@@ -429,7 +467,13 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
         if let Ok(data) = &result {
             vars.learn(data);
         }
+        let quiet = step.get("quiet").and_then(Value::as_bool).unwrap_or(false);
         let mut result = result_json(result);
+        // A step marked `quiet` has an answer that depends on timing (what an assistant turn on another thread has done by then):
+        // only whether it worked is compared.
+        if quiet && result["ok"] == true {
+            result["data"] = json!("<quiet>");
+        }
         mask_tmp(&mut result, &dir_text);
         results.push(result);
     }

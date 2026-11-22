@@ -65,7 +65,7 @@ pub trait HttpClient: Send + Sync {
 
     /// One request whose reply is read line by line (server-sent events): `line` gets each line without its line ending (blank
     /// lines too). Returns the status; the lines of a non-2xx reply are delivered the same way. `Failure::Cancelled` once
-    /// `cancelled` says so, checked between lines. (Used by the chat loop, batch A2.)
+    /// `cancelled` says so, checked between lines. (Used by the chat calls, `providers::{claude_chat, openai_chat}`.)
     fn stream(&self, req: Request, cancelled: &dyn Fn() -> bool, line: &mut dyn FnMut(&str)) -> Result<u16, Failure>;
 
     /// Waits `ms` milliseconds (a retry's pause); `false` when cancelled meanwhile. A test client does not wait.

@@ -1,6 +1,6 @@
 //! Talking to the Anthropic API, as far as batch A1 needs it: checking a key (`checkKey` of src/main/assistant/claude.ts, which
 //! the TypeScript does with the Anthropic SDK: one `GET /v1/models?limit=1`, 20 seconds, one retry) and the plain-language
-//! errors (`explainError`, `claudeFailure`). The messages call (`client`, `modelParams`) comes with the chat loop (batch A2).
+//! errors (`explainError`, `claudeFailure`). The messages call (`client`, `modelParams`) is in `claude_chat`.
 //!
 //! The request, the retry rules and the error messages follow the SDK in `node_modules/@anthropic-ai/sdk` (version 1.8.0, the one
 //! the app is built with). The key goes in the one header the SDK puts it in, and only to the address of Anthropic.
@@ -13,7 +13,7 @@ use std::time::Duration;
 /// Where Claude lives unless a dev build points the app elsewhere.
 pub const DEFAULT_BASE_URL: &str = "https://api.anthropic.com";
 /// The API version the SDK sends.
-const API_VERSION: &str = "2026-10-21";
+pub(super) const API_VERSION: &str = "2026-10-21";
 /// `timeout` of the key check.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 /// The retries of the key check (`maxRetries`).
@@ -44,11 +44,16 @@ pub enum ClaudeError {
     },
     /// No answer: no connection, or too slow (`APIConnectionError`).
     Connection,
+    /// The stream ended with an error event of the API (an `APIError` without a status).
+    Stream,
+    /// Anything else that went wrong with a call (a stream that ended without a message, JSON that did not parse): not an API
+    /// answer, so the chat loop may ask again.
+    Other,
     Cancelled,
 }
 
 /// The SDK's message for a failed answer (`APIError.makeMessage`): the status and what the body says, in the body's own JSON.
-fn api_message(status: u16, body: &[u8]) -> String {
+pub(super) fn api_message(status: u16, body: &[u8]) -> String {
     let text = String::from_utf8_lossy(body);
     let parsed = serde_json::from_str::<Value>(&text).ok().filter(|v| match v {
         Value::Null | Value::Bool(false) => false,
@@ -72,7 +77,7 @@ fn api_message(status: u16, body: &[u8]) -> String {
 }
 
 /// `shouldRetry` of the SDK: the server's own word first, then request timeouts, lock timeouts, rate limits and server errors.
-fn should_retry(res: &Response) -> bool {
+pub(super) fn should_retry(res: &Response) -> bool {
     match res.header("x-should-retry") {
         Some("true") => return true,
         Some("false") => return false,
@@ -83,7 +88,7 @@ fn should_retry(res: &Response) -> bool {
 
 /// The SDK's pause before a retry: the server's `retry-after-ms` or `retry-after` (seconds) when they are a usable positive
 /// time, else half a second less up to a quarter.
-fn retry_pause_ms(res: Option<&Response>) -> u64 {
+pub(super) fn retry_pause_ms(res: Option<&Response>) -> u64 {
     let parse_float = |s: &str| -> f64 {
         // `parseFloat`: the longest number at the start.
         let t = s.trim_start();
@@ -169,7 +174,8 @@ pub fn explain_error(err: &ClaudeError) -> String {
         ClaudeError::Connection => "Can’t reach Anthropic. Check your internet connection.".to_owned(),
         ClaudeError::Status { status: 400, message } => format!("The request was rejected: {message}"),
         ClaudeError::Status { status, .. } => format!("Anthropic returned an error ({status}). Try again."),
-        ClaudeError::Cancelled => "Something went wrong talking to Claude.".to_owned(),
+        ClaudeError::Stream => "Anthropic returned an error (?). Try again.".to_owned(),
+        ClaudeError::Other | ClaudeError::Cancelled => "Something went wrong talking to Claude.".to_owned(),
     }
 }
 
@@ -189,6 +195,8 @@ pub fn claude_failure(err: &ClaudeError) -> Value {
             let message = if kind == "bad_request" { kb_core::jsstr::slice_units(message, 300) } else { "" };
             serde_json::json!({ "kind": kind, "status": status, "message": message })
         }
-        ClaudeError::Cancelled => serde_json::json!({ "kind": "unknown", "status": 0, "message": "" }),
+        ClaudeError::Stream | ClaudeError::Other | ClaudeError::Cancelled => {
+            serde_json::json!({ "kind": "unknown", "status": 0, "message": "" })
+        }
     }
 }

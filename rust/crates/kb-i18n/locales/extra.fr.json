@@ -57,6 +57,11 @@
       "deleteValueMessage": "La valeur de {{name}} au {{date}} ({{amount}}) sera supprimée. Cette action est irréversible.",
       "deleteBalanceTitle": "Supprimer ce solde ?",
       "deleteBalanceMessage": "Le solde bancaire de {{name}} au {{date}} ({{amount}}) sera supprimé. Cette action est irréversible."
+    },
+    "about": {
+      "notices": "Mentions des tiers",
+      "noticesHint": "Les licences des bibliothèques que contient Kasboek.",
+      "noticesFailed": "Impossible d’ouvrir les mentions."
     }
   }
 }

@@ -37,23 +37,36 @@ export interface HttpEntry {
   sse?: string[]
   /** A binary body (a ZIP), as base64. */
   bodyBase64?: string
+  /** The answer's stream stays open after its text, until the request is aborted (an answer stopped half way). */
+  hang?: boolean
 }
 
 const nextDialog = (state: MockState): string | null => state.dialogs?.shift() ?? null
 
-async function fakeFetch(state: MockState, url: unknown, init?: { method?: string; body?: unknown }): Promise<Response> {
+async function fakeFetch(state: MockState, url: unknown, init?: { method?: string; body?: unknown; signal?: AbortSignal | null }): Promise<Response> {
   const text = String(url)
   const body = init?.body
   state.requests?.push({ method: init?.method ?? 'GET', url: text, body: typeof body === 'string' ? body : body instanceof Uint8Array ? Buffer.from(body).toString('utf8') : null })
   const next = state.http?.shift()
   if (!next || next.url !== text) throw new Error(`unexpected request ${text}`)
   const served = next.bodyBase64 !== undefined ? Buffer.from(next.bodyBase64, 'base64') : next.sse ? next.sse.map((e) => `data: ${e}\n\n`).join('') : (next.body ?? '')
+  if (next.hang) {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(String(served)))
+        const stop = (): void => controller.error(new DOMException('Aborted', 'AbortError'))
+        if (init?.signal?.aborted) stop()
+        else init?.signal?.addEventListener('abort', stop, { once: true })
+      }
+    })
+    return new Response(body, { status: next.status ?? 200 })
+  }
   return new Response(served, { status: next.status ?? 200 })
 }
 
 /** Electron's `net.fetch` on the recorded answers. The Anthropic SDK (the key check of `assistant.setKey`) calls the global fetch instead: the same answers serve it. */
 function netFetch(state: MockState) {
-  const fetch = vi.fn((url: unknown, init?: { method?: string; body?: unknown }) => fakeFetch(state, url, init))
+  const fetch = vi.fn((url: unknown, init?: { method?: string; body?: unknown; signal?: AbortSignal | null }) => fakeFetch(state, url, init))
   vi.stubGlobal('fetch', fetch)
   return fetch
 }

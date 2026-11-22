@@ -57,6 +57,11 @@
       "deleteValueMessage": "De waarde van {{name}} op {{date}} ({{amount}}) wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "deleteBalanceTitle": "Dit saldo verwijderen?",
       "deleteBalanceMessage": "Het banksaldo van {{name}} op {{date}} ({{amount}}) wordt verwijderd. Dit kan niet ongedaan worden gemaakt."
+    },
+    "about": {
+      "notices": "Licenties van derden",
+      "noticesHint": "De licenties van de bibliotheken die in Kasboek zitten.",
+      "noticesFailed": "De licenties konden niet worden geopend."
     }
   }
 }

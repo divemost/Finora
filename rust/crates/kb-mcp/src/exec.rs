@@ -16,6 +16,20 @@ pub struct ExecOutput {
 pub trait Exec: Send + Sync {
     /// Runs `file` with `args` and waits at most `timeout`; the program is stopped when it takes longer.
     fn run(&self, file: &Path, args: &[String], timeout: Duration) -> ExecOutput;
+
+    /// Starts `file` with `args` without waiting for it, apart from this program (it goes on when this one ends), with no
+    /// console and no input or output. `None` when it could not be started (the default: nothing starts).
+    fn spawn_detached(&self, _file: &Path, _args: &[String]) -> Option<Box<dyn Spawned>> {
+        None
+    }
+}
+
+/// A program started by [`Exec::spawn_detached`].
+pub trait Spawned: Send {
+    /// Whether the program has ended.
+    fn has_ended(&mut self) -> bool;
+    /// Stops the program.
+    fn kill(&mut self);
 }
 
 /// Runs nothing: every program fails to start. The default of a service whose app gave it no way to run programs.
@@ -58,6 +72,23 @@ impl Exec for FakeExec {
         self.calls.lock().unwrap_or_else(|e| e.into_inner()).push(ExecCall { file: file.to_owned(), args: args.to_vec() });
         self.answers.lock().unwrap_or_else(|e| e.into_inner()).pop_front().unwrap_or_default()
     }
+
+    /// Takes the next answer like a run does: `ok` is a program that started and keeps running, anything else one that could
+    /// not be started.
+    fn spawn_detached(&self, file: &Path, args: &[String]) -> Option<Box<dyn Spawned>> {
+        self.run(file, args, Duration::ZERO).ok.then(|| Box::new(Running) as Box<dyn Spawned>)
+    }
+}
+
+/// A program a [`FakeExec`] started: it never ends by itself.
+struct Running;
+
+impl Spawned for Running {
+    fn has_ended(&mut self) -> bool {
+        false
+    }
+
+    fn kill(&mut self) {}
 }
 
 /// The real thing: a child process with piped output, killed when it outlives the timeout. The environment is the app's own
@@ -67,6 +98,36 @@ pub struct SystemExec;
 impl Exec for SystemExec {
     fn run(&self, file: &Path, args: &[String], timeout: Duration) -> ExecOutput {
         run_child(file, args, timeout).unwrap_or_default()
+    }
+
+    fn spawn_detached(&self, file: &Path, args: &[String]) -> Option<Box<dyn Spawned>> {
+        use std::process::Stdio;
+        let mut c = command(file, args);
+        c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const DETACHED_PROCESS: u32 = 0x0000_0008;
+            const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+            c.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+        }
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut c, 0);
+        c.spawn().ok().map(|child| Box::new(Child(child)) as Box<dyn Spawned>)
+    }
+}
+
+/// A started child that is left running when this value is dropped.
+struct Child(std::process::Child);
+
+impl Spawned for Child {
+    fn has_ended(&mut self) -> bool {
+        self.0.try_wait().map_or(true, |status| status.is_some())
+    }
+
+    fn kill(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 
@@ -154,6 +215,31 @@ mod tests {
         let r = SystemExec.run(Path::new("/bin/sh"), &["-c".into(), "sleep 30".into()], Duration::from_millis(200));
         assert!(!r.ok);
         assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn a_program_can_be_started_apart_and_watched() {
+        let mut child = SystemExec.spawn_detached(Path::new("/bin/sh"), &["-c".into(), "exit 0".into()]).unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while !child.has_ended() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(child.has_ended());
+        let mut slow = SystemExec.spawn_detached(Path::new("/bin/sh"), &["-c".into(), "sleep 30".into()]).unwrap();
+        assert!(!slow.has_ended());
+        slow.kill();
+        assert!(slow.has_ended());
+        assert!(SystemExec.spawn_detached(Path::new("/nonexistent/helper"), &[]).is_none());
+    }
+
+    #[test]
+    fn the_fake_starts_what_it_answers_ok_and_records_the_start() {
+        let fake = FakeExec::new(vec![ExecOutput { ok: true, ..Default::default() }]);
+        let mut running = fake.spawn_detached(Path::new("helper"), &["--apply-update".into()]).unwrap();
+        assert!(!running.has_ended());
+        assert!(fake.spawn_detached(Path::new("helper"), &[]).is_none());
+        assert_eq!(fake.calls().len(), 2);
+        assert_eq!(fake.calls()[0].args, ["--apply-update"]);
     }
 
     #[test]

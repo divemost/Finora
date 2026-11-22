@@ -69,6 +69,11 @@
       "deleteValueMessage": "The value of {{name}} on {{date}} ({{amount}}) will be removed. This cannot be undone.",
       "deleteBalanceTitle": "Delete this balance?",
       "deleteBalanceMessage": "The bank balance of {{name}} on {{date}} ({{amount}}) will be removed. This cannot be undone."
+    },
+    "about": {
+      "notices": "Third-party notices",
+      "noticesHint": "The licences of the libraries Kasboek contains.",
+      "noticesFailed": "The notices could not be opened."
     }
   }
 }
