@@ -506,4 +506,20 @@ mod tests {
         assert_ne!(origin_of("https://a.example/"), origin_of("https://a.example:444/"));
         assert_eq!(origin_of("https://A.example/"), origin_of("https://a.example:443/"));
     }
+
+    #[test]
+    fn a_redirect_to_a_blob_address_is_refused_without_overflowing_the_stack() {
+        let nested = format!("{}https://example.com/", "blob:".repeat(10_000));
+        let refused = std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(move || {
+                ["blob:https://example.com/", "blob:ws://example.com/", nested.as_str()]
+                    .iter()
+                    .all(|to| next_hop("https://a.example/x", to).is_err() && next_hop("http://a.example/x", to).is_err())
+            })
+            .unwrap()
+            .join()
+            .expect("no stack overflow");
+        assert!(refused);
+    }
 }
