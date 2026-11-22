@@ -1,0 +1,406 @@
+//! The page against the real core on a temporary database, driven through the callbacks of `ImportState` the way the controls call
+//! them, with invented CSV and CAMT files and a `FakeDesktop` for the open dialog. There is no event loop in a test: the answers of
+//! the background calls come back through the queue of `hook`, which the test empties (`pump`). Also here, ignored by default: the
+//! screenshots (`P4_SHOTS=dir P4_THEME=light|dark P4_LANG=en|de`).
+use super::*;
+use crate::app::{Config, Ctl};
+use crate::prefs::Prefs;
+use crate::DateCheck;
+use kb_service::{block_on, CoreService, FakeDesktop};
+use kb_ui::shot;
+use slint::platform::software_renderer::MinimalSoftwareWindow;
+use slint::Model;
+use std::path::PathBuf;
+
+pub(super) mod hook {
+    use super::*;
+    use std::cell::Cell;
+    use std::sync::mpsc::{channel, Receiver, Sender};
+
+    type Job = Box<dyn FnOnce() + Send>;
+
+    // Per test thread: the tests run side by side, each with its own page and queue.
+    thread_local! {
+        static OUTSTANDING: Cell<usize> = const { Cell::new(0) };
+        static CHANNEL: RefCell<Option<Sender<Job>>> = const { RefCell::new(None) };
+        static RX: RefCell<Option<Receiver<Job>>> = const { RefCell::new(None) };
+    }
+
+    pub fn install() {
+        let (tx, rx) = channel();
+        CHANNEL.with(|c| *c.borrow_mut() = Some(tx));
+        RX.with(|r| *r.borrow_mut() = Some(rx));
+    }
+
+    pub fn active() -> bool {
+        CHANNEL.with(|c| c.borrow().is_some())
+    }
+
+    pub fn run(service: Arc<dyn AppService>, op: &'static str, input: Value, then: Box<dyn FnOnce(Res) + Send>) {
+        OUTSTANDING.with(|o| o.set(o.get() + 1));
+        let tx = CHANNEL.with(|c| c.borrow().clone()).expect("installed");
+        std::thread::spawn(move || {
+            let res = block_on(service.invoke(op, input));
+            let _ = tx.send(Box::new(move || then(res)));
+        });
+    }
+
+    /// Runs the answers that have arrived; with `wait`, until no call is outstanding.
+    pub fn pump(wait: bool) {
+        loop {
+            let job = RX.with(|r| {
+                r.borrow().as_ref().and_then(|rx| rx.recv_timeout(std::time::Duration::from_millis(if wait { 20 } else { 0 })).ok())
+            });
+            match job {
+                Some(job) => {
+                    job();
+                    OUTSTANDING.with(|o| o.set(o.get() - 1));
+                }
+                None if !wait || OUTSTANDING.with(Cell::get) == 0 => break,
+                None => {}
+            }
+        }
+    }
+}
+
+struct Harness {
+    ui: App,
+    window: Rc<MinimalSoftwareWindow>,
+    ctl: Rc<Ctl>,
+    service: Arc<dyn AppService>,
+    dir: tempfile::TempDir,
+}
+
+impl Harness {
+    fn new(theme: &str, lang: &str) -> Self {
+        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+        let window = shot::install();
+        let ui = App::new().expect("ui");
+        kb_ui::wire_rules!(&ui);
+        let prefs = Prefs { theme: theme.into(), language: lang.into(), ..Prefs::default() };
+        let cfg = Config {
+            data_dir: std::env::temp_dir().join("kasboek-p4-test"),
+            today: (2026, 11, 15),
+            #[cfg(feature = "dev-start")]
+            fake_device: false,
+            caption_inset: 148.0,
+            device_in_service: false,
+        };
+        let ctl = Ctl::attach(&ui, service.clone(), cfg, &prefs);
+        ctl.set_theme(&ui, theme == "dark");
+        hook::install();
+        Self { ui, window, ctl, service, dir: tempfile::tempdir().expect("dir") }
+    }
+
+    fn open(&self) {
+        crate::pages::show(&self.ctl, &self.ui, "import");
+        self.ui.global::<ShellState>().set_page("import".into());
+        self.ui.set_screen("shell".into());
+        hook::pump(true);
+    }
+
+    fn state(&self) -> ImportState<'_> {
+        self.ui.global::<ImportState>()
+    }
+
+    fn call(&self, op: &'static str, input: Value) -> Value {
+        block_on(self.service.invoke(op, input)).unwrap_or_else(|e| panic!("{op}: {}", e.message))
+    }
+
+    /// Writes a file and lets the open dialog answer with it.
+    fn offer(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        let path = self.dir.path().join(name);
+        std::fs::write(&path, bytes).unwrap();
+        with_page(|p| *p.desktop.borrow_mut() = Arc::new(FakeDesktop::new(vec![Some(path.clone())])));
+        path
+    }
+
+    fn choose(&self, name: &str, bytes: &[u8]) {
+        self.offer(name, bytes);
+        self.state().invoke_choose_clicked();
+        hook::pump(true);
+    }
+
+    fn rows(&self) -> usize {
+        self.state().get_rows().row_count()
+    }
+
+    fn labels(&self) -> Vec<String> {
+        let rows = self.state().get_rows();
+        (0..rows.row_count()).filter_map(|i| rows.row_data(i)).map(|r| r.label.to_string()).collect()
+    }
+
+    fn transactions(&self) -> Value {
+        self.call("transactions.list", json!({ "limit": 500 }))
+    }
+}
+
+const CSV: &str = "Date;Amount;Description;Counterparty;Account\n\
+03/11/2026;-12,50;PAYMENT BAKERY BE71096123456769;Bakery;BE71096123456769\n\
+05/11/2026;2500,00;SALARY NOVEMBER;Employer;\n\
+31/13/2026;-8,00;COFFEE;Cafe;\n\
+09/11/2026;-45,10;GROCERIES;Supermarket;\n";
+
+/// Columns the detection cannot name.
+const PLAIN: &str = "A;B;C\n03/11/2026;-12,50;BAKERY\n05/11/2026;2500,00;SALARY\n";
+
+const CAMT: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.053.001.02\"><BkToCstmrStmt><Stmt>\
+<Acct><Id><IBAN>BE68539007547034</IBAN></Id><Ccy>EUR</Ccy></Acct>\
+<Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy=\"EUR\">1000.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-03-01</Dt></Dt></Bal>\
+<Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy=\"EUR\">954.90</Amt><CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-03-31</Dt></Dt></Bal>\
+<Ntry><Amt Ccy=\"EUR\">45.10</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-03-04</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Cdtr><Nm>Boulangerie Dupont</Nm></Cdtr></RltdPties><RmtInf><Ustrd>Pain</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>\
+</Stmt></BkToCstmrStmt></Document>";
+
+#[test]
+fn a_csv_is_read_fixed_committed_and_undone() {
+    let h = Harness::new("light", "en");
+    h.open();
+    let state = h.state();
+    assert_eq!(state.get_view(), "start");
+    assert!(state.get_has_accounts());
+    assert_eq!(state.get_accounts().row_count(), 2);
+    h.choose("november.csv", CSV.as_bytes());
+    assert_eq!(state.get_view(), "review");
+    assert!(!state.get_busy());
+    assert!(state.get_subtitle().contains("november.csv → Everyday account"), "{}", state.get_subtitle());
+    // The problem row is the one shown first.
+    assert_eq!(h.rows(), 1);
+    let label = h.labels().remove(0);
+    assert!(label.contains("Unreadable") && label.contains("Problem") && label.contains("date not readable"), "{label}");
+    assert!(state.get_commit_text().contains("3 transactions"), "{}", state.get_commit_text());
+    state.invoke_filter_picked(0);
+    assert_eq!(h.rows(), 4);
+    // The account number of the description is masked while numbers are hidden.
+    assert!(h.labels()[0].contains("BE") && !h.labels()[0].contains("096123456769"), "{}", h.labels()[0]);
+
+    // Fix the date of the problem row (the filter drops back to the problem rows).
+    state.set_filter_index(3);
+    state.invoke_filter_picked(3);
+    assert_eq!(h.rows(), 1);
+    state.invoke_activated(0);
+    assert!(state.get_row_open());
+    assert_eq!(state.get_row_title(), "Fix the date");
+    assert_eq!(state.get_row_date(), "");
+    assert!(state.invoke_amount_ok("-8,00".into()) && !state.invoke_amount_ok("abc".into()));
+    state.invoke_row_save("2026-11-07".into(), "-8,00".into(), 0);
+    hook::pump(true);
+    assert!(!state.get_row_open());
+    assert_eq!(h.rows(), 0, "no problem is left");
+    assert!(state.get_commit_text().contains("4 transactions"), "{}", state.get_commit_text());
+
+    // Skip one row with its box, then commit.
+    state.invoke_filter_picked(0);
+    assert_eq!(state.get_selected_count(), 4);
+    assert!(state.invoke_is_selected(1));
+    state.invoke_select(1, false, true);
+    hook::pump(true);
+    assert!(!state.invoke_is_selected(1));
+    assert!(state.get_commit_text().contains("3 transactions"));
+    state.invoke_commit_clicked();
+    hook::pump(true);
+    assert_eq!(state.get_view(), "start");
+    assert!(state.get_done_visible());
+    assert!(state.get_done_text().contains("3 transactions imported"), "{}", state.get_done_text());
+    assert_eq!(state.get_batches().row_count(), 1);
+    let items = h.transactions()["items"].as_array().unwrap().len();
+    assert_eq!(items, 3);
+
+    // Undo asks first.
+    state.invoke_done_undo();
+    assert!(state.get_undo_open());
+    assert!(state.get_undo_message().contains("3 transactions"), "{}", state.get_undo_message());
+    state.invoke_undo_cancelled();
+    assert_eq!(h.transactions()["items"].as_array().unwrap().len(), 3);
+    state.invoke_batch_undo(0);
+    state.invoke_undo_confirmed();
+    hook::pump(true);
+    assert!(!state.get_undo_open() && !state.get_done_visible());
+    assert_eq!(h.transactions()["items"].as_array().unwrap().len(), 0);
+    assert!(state.get_batches().iter().all(|b| !b.can_undo), "nothing is left to undo");
+
+    // The same file again: everything is new again, and "Cancel" closes the import.
+    h.choose("november.csv", CSV.as_bytes());
+    assert_eq!(state.get_view(), "review");
+    state.invoke_cancel_clicked();
+    hook::pump(true);
+    assert_eq!(state.get_view(), "start");
+    assert!(h.call("import.current", json!({})).is_null());
+}
+
+#[test]
+fn the_columns_are_chosen_when_the_file_has_none() {
+    let h = Harness::new("light", "en");
+    h.open();
+    let state = h.state();
+    h.choose("plain.csv", PLAIN.as_bytes());
+    assert_eq!(state.get_view(), "review");
+    assert_eq!(state.get_map_instance().row_count(), 1, "the dialog opens by itself");
+    assert_eq!(state.get_map_fields().row_count(), 13);
+    assert_eq!(state.get_map_choices().row_count(), 4);
+    assert!(state.get_map_choices().row_data(1).unwrap().contains("A · A"), "{:?}", state.get_map_choices().row_data(1));
+    state.invoke_map_field(0, 1);
+    state.invoke_map_field(1, 2);
+    state.invoke_map_desc_toggled(2, true);
+    state.invoke_map_date_order_picked(0);
+    state.invoke_map_decimal_picked(0);
+    assert!(state.get_map_valid());
+    state.invoke_map_apply();
+    hook::pump(true);
+    assert_eq!(state.get_map_instance().row_count(), 0);
+    assert!(state.get_has_mapping());
+    state.invoke_filter_picked(0);
+    assert_eq!(h.rows(), 2);
+    assert!(h.labels()[0].starts_with("03/11/2026, BAKERY") && h.labels()[0].contains("minus €12,50"), "{}", h.labels()[0]);
+    // Flip the signs in one step: the amounts change sign.
+    state.invoke_columns_clicked();
+    assert_eq!(state.get_map_instance().row_count(), 1);
+    assert_eq!(state.get_map_values().row_data(1), Some(2));
+    state.invoke_map_invert_toggled(true);
+    state.invoke_map_apply();
+    hook::pump(true);
+    assert!(h.labels()[0].contains("€12,50") && !h.labels()[0].contains("minus"), "{}", h.labels()[0]);
+    // Reset starts the dialog again from the mapping of the import.
+    state.invoke_columns_clicked();
+    state.invoke_map_invert_toggled(false);
+    state.invoke_map_reset();
+    assert!(state.get_map_invert());
+    state.invoke_map_close();
+    assert_eq!(state.get_map_instance().row_count(), 0);
+}
+
+#[test]
+fn an_xml_statement_is_read_and_its_balance_agrees() {
+    let h = Harness::new("light", "en");
+    h.open();
+    let state = h.state();
+    h.choose("statement.xml", CAMT.as_bytes());
+    assert_eq!(state.get_view(), "review");
+    assert!(state.get_subtitle().contains("XML"), "{}", state.get_subtitle());
+    assert_eq!(state.get_banner(), "The amounts add up to the closing balance on the statement.");
+    assert!(!state.get_banner_warn());
+    state.invoke_filter_picked(0);
+    assert_eq!(h.rows(), 1);
+    assert!(h.labels()[0].contains("Boulangerie Dupont"), "{}", h.labels()[0]);
+    // A row the person skips is no longer imported, and the header box includes it again.
+    state.invoke_row_action(0, 2);
+    hook::pump(true);
+    assert!(!state.get_can_commit());
+    state.invoke_select_all(true);
+    hook::pump(true);
+    assert!(state.get_can_commit());
+    state.invoke_commit_clicked();
+    hook::pump(true);
+    assert_eq!(h.transactions()["items"][0]["counterpartyName"], "Boulangerie Dupont");
+    assert!(state.get_done_lines().row_count() >= 1);
+}
+
+#[test]
+fn a_file_that_cannot_be_imported_says_why_and_a_cancelled_dialog_says_nothing() {
+    let h = Harness::new("light", "en");
+    h.open();
+    let state = h.state();
+    // Cancelled: the queue of the fake desktop is empty.
+    with_page(|p| *p.desktop.borrow_mut() = Arc::new(FakeDesktop::new(vec![None])));
+    state.invoke_choose_clicked();
+    assert_eq!(state.get_view(), "start");
+    assert!(!state.get_busy());
+    h.choose("statement.pdf", b"%PDF-1.4 invented");
+    assert_eq!(state.get_view(), "start");
+    assert!(!state.get_busy());
+    h.choose("empty.csv", b"");
+    assert_eq!(state.get_view(), "start");
+    assert!(h.call("import.current", json!({})).is_null());
+}
+
+#[test]
+fn the_kind_of_a_file_comes_from_its_first_bytes() {
+    assert_eq!(file_kind(b"%PDF-1.7"), "pdf");
+    assert_eq!(file_kind(b"  \n<?xml version"), "xml");
+    assert_eq!(file_kind(b"\xef\xbb\xbf<Document>"), "xml");
+    assert_eq!(file_kind(b"\xff\xfe<\0?\0"), "xml");
+    assert_eq!(file_kind(b"<\0?\0x\0"), "xml");
+    assert_eq!(file_kind(b"\0<\0?"), "xml");
+    assert_eq!(file_kind(b"Date;Amount"), "csv");
+    assert_eq!(file_kind(b""), "csv");
+}
+
+#[test]
+fn base64_matches_the_standard_alphabet() {
+    assert_eq!(base64(b""), "");
+    assert_eq!(base64(b"a"), "YQ==");
+    assert_eq!(base64(b"ab"), "YWI=");
+    assert_eq!(base64(b"hello world"), "aGVsbG8gd29ybGQ=");
+    assert_eq!(base64(&[0xfb, 0xff, 0xbf]), "+/+/");
+}
+
+#[test]
+fn the_fixture_answers_what_the_page_reads() {
+    use kb_service::{FixtureConfig, FixtureService};
+    let config = FixtureConfig { state: "unlocked".into(), ..FixtureConfig::default() };
+    let service = FixtureService::from_json(include_str!("../../../fixtures/pages/import.json"), config).expect("fixture");
+    let batches = parse_batches(&block_on(service.invoke("import.batches", json!({}))).expect("batches"));
+    assert_eq!((batches.len(), batches[0].remaining, batches[1].remaining), (2, 42, 0));
+    assert!(block_on(service.invoke("import.current", json!({}))).expect("current").is_null());
+}
+
+/// The page in its states (`P4_SHOTS`, `P4_THEME`, `P4_LANG`).
+#[test]
+#[ignore = "writes screenshots: needs P4_SHOTS"]
+fn screenshots() {
+    let (Ok(dir), theme, lang) =
+        (std::env::var("P4_SHOTS"), std::env::var("P4_THEME").unwrap_or("light".into()), std::env::var("P4_LANG").unwrap_or("en".into()))
+    else {
+        return;
+    };
+    let h = Harness::new(&theme, &lang);
+    let out = |name: &str| PathBuf::from(&dir).join(format!("{name}-{theme}-{lang}.png"));
+    let snap = |name: &str| {
+        hook::pump(true);
+        slint::platform::update_timers_and_animations();
+        shot::write_png(&h.window, &out(name));
+    };
+    let mut csv = String::from("Date;Amount;Description;Counterparty;Account\n");
+    for (i, (who, desc, cents)) in [
+        ("Delhaize", "CARD PAYMENT DELHAIZE 4411", "-42,50"),
+        ("Landlord", "STANDING ORDER RENT", "-850,00"),
+        ("Employer", "SALARY NOVEMBER", "2850,00"),
+        ("Cafe Central", "COFFEE", "-4,20"),
+        ("Proximus", "INVOICE 2026-11", "-54,90"),
+        ("Bakery", "BREAD", "-18,99"),
+    ]
+    .iter()
+    .cycle()
+    .take(30)
+    .enumerate()
+    {
+        csv.push_str(&format!("{:02}/11/2026;{cents};{desc};{who};BE71096123456769\n", 14 - i / 3));
+    }
+    csv.push_str("31/13/2026;-8,00;UNKNOWN DATE;Cafe;\n01/11/2026;abc;UNKNOWN AMOUNT;Cafe;\n");
+    h.call("transactions.create", json!({ "accountId": 1, "bookingDate": "2026-11-13", "amountCents": -4250, "description": "CARD PAYMENT DELHAIZE 4411", "counterpartyName": "Delhaize" }));
+    h.call("categories.create", json!({ "name": "Groceries (import)", "kind": "expense" }));
+    h.open();
+    shot::open(&h.window, &h.ui, 1440, 900, 1.0);
+    h.choose("older.csv", b"Date;Amount;Description\n02/11/2026;-5,00;OLD\n");
+    h.state().invoke_commit_clicked();
+    hook::pump(true);
+    snap("start");
+    h.choose("november.csv", csv.as_bytes());
+    snap("review-problems");
+    h.state().invoke_filter_picked(0);
+    h.state().set_cursor(0);
+    h.state().invoke_cursor_changed(0);
+    snap("review-all");
+    h.state().invoke_filter_picked(h.state().get_filters().row_count() as i32 - 2);
+    h.state().invoke_activated(0);
+    snap("row-dialog");
+    h.state().invoke_row_close();
+    h.state().invoke_columns_clicked();
+    snap("columns");
+    h.state().invoke_map_close();
+    h.state().invoke_filter_picked(0);
+    h.state().invoke_commit_clicked();
+    hook::pump(true);
+    snap("done");
+    h.state().invoke_batch_undo(0);
+    snap("undo");
+}
