@@ -1,12 +1,276 @@
-// Settings -> Memory: a stub until it is ported (the global is the section's own; the page batch replaces both).
-import { SectionStub } from "../../page.slint";
+// Settings -> Memory (SettingsMemory.tsx): what the assistant remembers: the switch, the items (change, forget), a field to add one,
+// and "Forget everything" with its question (`MemoryDialogs`, placed over the window by `DataDialogs` in transfer.slint).
+import { Theme, Icons, Icon, Label, Button, IconButton, Switch, Input, Badge, ConfirmDialog } from "@kb-ui";
 import { Tx } from "../../tx.slint";
+import { HoldEye } from "../../parts.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
 
-export global MemoryState {
-    in property <string> body;
+export struct MemoryRow {
+    // The text as remembered, and as it shows while numbers are hidden (equal when nothing in it is a number to hide).
+    text: string,
+    masked: string,
+    // Who saved it ("Added by you" / "Saved by Claude").
+    by: string,
+    // The eye's name.
+    eye-label: string,
 }
 
-export component MemorySection inherits SectionStub {
+export global MemoryState {
+    in-out property <bool> enabled: false;
+    in property <string> description;
+    in property <[MemoryRow]> rows;
+    in property <bool> hide-numbers: true;
+    // "Remembered: 3 of 100" and the placeholder of the field (it says when the memory is full).
+    in property <string> count-text;
+    in property <string> placeholder;
+    in property <bool> full: false;
+    in property <bool> busy: false;
+    in-out property <string> new-text;
+    // The row being changed (-1 = none) and its text.
+    in property <int> editing: -1;
+    in-out property <string> edit-text;
+    in-out property <bool> forget-all-open: false;
+    in property <string> forget-all-text;
+    callback toggled(bool);
+    callback add();
+    callback edit(int);
+    callback save-edit();
+    callback cancel-edit();
+    callback forget(int);
+    callback forget-all();
+    callback forget-all-confirmed();
+}
+
+component MemoryItemView inherits Rectangle {
+    in property <MemoryRow> item;
+    in property <bool> editing: false;
+    in property <bool> last: false;
+    callback edit();
+    callback forget();
+    property <bool> reveal: !MemoryState.hide-numbers || eye.held;
+    height: row.preferred-height + 1px;
+
+    row := HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 8px;
+        if root.editing: Input {
+            horizontal-stretch: 1;
+            text <=> MemoryState.edit-text;
+            label: Tx.tr("memory.edit");
+            description: root.item.masked;
+            accepted(t) => {
+                MemoryState.save-edit();
+            }
+        }
+        if root.editing: VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 28px;
+                icon: Icons.check;
+                label: Tx.tr("memory.save");
+                description: root.item.masked;
+                enabled: MemoryState.edit-text != "" && MemoryState.edit-text.character-count <= 300 && !MemoryState.busy;
+                clicked => {
+                    MemoryState.save-edit();
+                }
+            }
+        }
+        if root.editing: VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 28px;
+                icon: Icons.x;
+                label: Tx.tr("settings.cancel");
+                description: root.item.masked;
+                clicked => {
+                    MemoryState.cancel-edit();
+                }
+            }
+        }
+        if !root.editing: Label {
+            horizontal-stretch: 1;
+            text: root.reveal ? root.item.text : root.item.masked;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+        }
+        eye := HoldEye {
+            visible: !root.editing && MemoryState.hide-numbers && root.item.text != root.item.masked;
+            width: self.visible ? 24px : 0px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+            label: root.item.eye-label;
+        }
+        if !root.editing: VerticalLayout {
+            alignment: center;
+            Badge {
+                text: root.item.by;
+            }
+        }
+        if !root.editing: VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 28px;
+                icon: Icons.pencil;
+                label: Tx.tr("memory.edit");
+                description: root.item.masked;
+                clicked => {
+                    root.edit();
+                }
+            }
+        }
+        if !root.editing: VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 28px;
+                icon: Icons.trash;
+                label: Tx.tr("memory.forget");
+                description: root.item.masked;
+                clicked => {
+                    root.forget();
+                }
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+export component MemorySection inherits SettingsCard {
     title: Tx.tr("memory.title");
-    body: MemoryState.body;
+    description: MemoryState.description;
+
+    SettingsRow {
+        label: Tx.tr("memory.enabled");
+        hint: Tx.tr("memory.enabledHint");
+        last: !MemoryState.enabled;
+        Switch {
+            label: Tx.tr("memory.enabled");
+            checked <=> MemoryState.enabled;
+            enabled: !MemoryState.busy;
+            toggled(on) => {
+                MemoryState.toggled(on);
+            }
+        }
+    }
+    if MemoryState.enabled: VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            Label {
+                horizontal-stretch: 1;
+                text: MemoryState.count-text;
+                font-size: Theme.fs-body;
+                font-weight: 500;
+                lh: Theme.lh-body;
+                vertical-alignment: center;
+                accessible-role: AccessibleRole.text;
+            }
+            if MemoryState.rows.length > 0: Button {
+                small: true;
+                variant: "ghost";
+                has-icon: true;
+                icon: Icons.trash;
+                text: Tx.tr("memory.forgetAll");
+                clicked => {
+                    MemoryState.forget-all();
+                }
+            }
+        }
+        if MemoryState.rows.length == 0: HorizontalLayout {
+            spacing: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: Icons.brain;
+                    size: 14px;
+                    tint: Theme.muted;
+                }
+            }
+            Label {
+                text: Tx.tr("memory.empty");
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.muted;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+        for item[i] in MemoryState.rows: MemoryItemView {
+            item: item;
+            editing: MemoryState.editing == i;
+            last: i == MemoryState.rows.length - 1;
+            edit => {
+                MemoryState.edit(i);
+            }
+            forget => {
+                MemoryState.forget(i);
+            }
+        }
+        Rectangle {
+            height: 4px;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Input {
+                horizontal-stretch: 1;
+                text <=> MemoryState.new-text;
+                label: Tx.tr("memory.add");
+                placeholder: MemoryState.placeholder;
+                enabled: !MemoryState.full && !MemoryState.busy;
+                accepted(t) => {
+                    MemoryState.add();
+                }
+            }
+            Button {
+                has-icon: true;
+                icon: Icons.plus;
+                text: Tx.tr("memory.add");
+                enabled: !MemoryState.full && !MemoryState.busy && MemoryState.new-text != "" && MemoryState.new-text.character-count <= 300;
+                clicked => {
+                    MemoryState.add();
+                }
+            }
+        }
+        Label {
+            text: Tx.tr("memory.noNumbers");
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+}
+
+// "Forget everything?" (a danger question, drawn over the window).
+export component MemoryDialogs inherits Rectangle {
+    if MemoryState.forget-all-open: ConfirmDialog {
+        open: true;
+        width: parent.width;
+        height: parent.height;
+        title: Tx.tr("memory.forgetAllTitle");
+        message: MemoryState.forget-all-text;
+        confirm-text: Tx.tr("memory.forgetAll");
+        cancel-text: Tx.tr("settings.cancel");
+        destructive: true;
+        close-requested => {
+            MemoryState.forget-all-open = false;
+        }
+        confirmed => {
+            MemoryState.forget-all-confirmed();
+        }
+    }
 }

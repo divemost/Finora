@@ -1,12 +1,58 @@
-// Settings -> About: a stub until it is ported (the global is the section's own; the page batch replaces both).
-import { SectionStub } from "../../page.slint";
+// Settings -> About (AboutSection.tsx): the version, the data folder, the licence and its notices, and the update row. The update
+// row shows the button disabled with the "not available" text until the update operations are wired.
+import { Theme, Label, Button } from "@kb-ui";
 import { Tx } from "../../tx.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
 
 export global AboutState {
-    in property <string> body;
+    in property <string> version;
+    in property <string> data-dir;
+    in property <string> update-hint;
+    callback open-notices();
 }
 
-export component AboutSection inherits SectionStub {
+export component AboutSection inherits SettingsCard {
     title: Tx.tr("settings.about");
-    body: AboutState.body;
+
+    SettingsRow {
+        label: Tx.tr("settings.dataFolder");
+        hint: AboutState.data-dir;
+        Label {
+            text: AboutState.version;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.license");
+        hint: Tx.tr("native.about.noticesHint");
+        Label {
+            text: "GPL-3.0-only";
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+        }
+        Button {
+            small: true;
+            text: Tx.tr("native.about.notices");
+            clicked => {
+                AboutState.open-notices();
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("update.auto");
+        hint: AboutState.update-hint;
+        last: true;
+        Button {
+            small: true;
+            text: Tx.tr("update.checkNow");
+            enabled: false;
+        }
+    }
 }

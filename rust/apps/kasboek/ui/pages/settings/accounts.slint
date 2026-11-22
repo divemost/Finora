@@ -6,6 +6,7 @@ import { Tx } from "../../tx.slint";
 import { HoldEye } from "../../parts.slint";
 import { SettingsCard, SettingsRow } from "appearance.slint";
 import { RateDialog, CurrenciesState } from "currencies.slint";
+import { DataDialogs } from "transfer.slint";
 
 export struct AccountItem {
     name: string,
@@ -452,6 +453,10 @@ export component SettingsDialogs inherits Rectangle {
         height: parent.height;
     }
     if CurrenciesState.dialog-open: RateDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    DataDialogs {
         width: parent.width;
         height: parent.height;
     }
