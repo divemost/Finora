@@ -1,14 +1,144 @@
-// Goals page: a stub until it is ported (the global is the page's own; the page batch replaces both).
-import { PlaceholderPage } from "../page.slint";
+// The Goals page (Goals.tsx): the goals as cards with their progress, and the dialogs to add, edit and delete one
+// (goals/dialogs.slint). The global is in goals/state.slint (exported from here, where app.slint imports it).
+import { Theme, Icons, Label, Button, Card, PageHeader, EmptyState, Meter, Scrollbar, PressTarget } from "@kb-ui";
 import { Tx } from "../tx.slint";
+import { GoalsState, GoalCard } from "goals/state.slint";
+import { GoalDialog, DeleteDialog } from "goals/dialogs.slint";
+export { GoalsState }
 
-export global GoalsState {
-    in property <string> heading;
-    in property <string> body;
+component GoalTile inherits Card {
+    in property <GoalCard> goal;
+    in property <int> index;
+    height: col.preferred-height + 2px;
+    col := VerticalLayout {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            Label {
+                horizontal-stretch: 1;
+                text: root.goal.name;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Label {
+                text: root.goal.target;
+                numeric: true;
+                font-size: Theme.fs-ui;
+                color: Theme.muted;
+            }
+        }
+        Meter {
+            value: root.goal.value;
+            limit: root.goal.limit;
+            label: root.goal.meter-label;
+        }
+        Label {
+            text: root.goal.saved-text;
+            numeric: true;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+        }
+        Label {
+            text: root.goal.detail;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+    }
+    // The whole card is the button that opens the goal.
+    PressTarget {
+        label: root.goal.action-label;
+        ring-radius: Theme.r-xl;
+        activated => {
+            GoalsState.edit-clicked(root.index);
+        }
+    }
 }
 
-export component GoalsPage inherits PlaceholderPage {
-    title: Tx.tr("nav.goals");
-    heading: GoalsState.heading;
-    body: GoalsState.body;
+export component GoalsPage inherits Rectangle {
+    property <length> content-w: min(944px, root.width - 80px);
+    background: Theme.bg;
+    fl := Flickable {
+        x: (parent.width - root.content-w) / 2;
+        width: root.content-w;
+        height: parent.height;
+        content-width: self.width;
+        content-height: page.preferred-height + 32px;
+        interactive: false;
+        page := VerticalLayout {
+            y: 16px;
+            width: parent.width;
+            spacing: 16px;
+            PageHeader {
+                title: Tx.tr("goals.title");
+                subtitle: Tx.tr("goals.subtitle");
+                Button {
+                    has-icon: true;
+                    icon: Icons.plus;
+                    text: Tx.tr("goals.add");
+                    clicked => {
+                        GoalsState.add-clicked();
+                    }
+                }
+            }
+            if GoalsState.loaded && GoalsState.cards.length == 0: Card {
+                height: empty.preferred-height + 2px;
+                empty := EmptyState {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    has-action: true;
+                    icon: Icons.piggy-bank;
+                    title: Tx.tr("goals.emptyTitle");
+                    body: Tx.tr("goals.emptyBody");
+                    Button {
+                        variant: "primary";
+                        text: Tx.tr("goals.add");
+                        clicked => {
+                            GoalsState.add-clicked();
+                        }
+                    }
+                }
+            }
+            if GoalsState.cards.length > 0: VerticalLayout {
+                spacing: 16px;
+                // Two cards per row.
+                for row[r] in (GoalsState.cards.length + 1) / 2: HorizontalLayout {
+                    spacing: 16px;
+                    GoalTile {
+                        goal: GoalsState.cards[r * 2];
+                        index: r * 2;
+                    }
+                    if r * 2 + 1 < GoalsState.cards.length: GoalTile {
+                        goal: GoalsState.cards[r * 2 + 1];
+                        index: r * 2 + 1;
+                    }
+                    if r * 2 + 1 >= GoalsState.cards.length: Rectangle { }
+                }
+            }
+        }
+    }
+    Scrollbar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content-height: fl.content-height;
+        visible-height: fl.height;
+        content-y <=> fl.content-y;
+    }
+    if GoalsState.edit-open: GoalDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if GoalsState.delete-open: DeleteDialog {
+        width: root.width;
+        height: root.height;
+    }
 }

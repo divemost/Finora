@@ -1,0 +1,104 @@
+// The dialogs of the Goals page: the goal (new or edited) and the question before one is deleted.
+import { Theme, Icons, Button, Input, AmountInput, Select, Field, DateInput, FormDialog, ConfirmDialog } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { GoalsState as S } from "state.slint";
+
+export component GoalDialog inherits FormDialog {
+    property <string> name: S.edit-name;
+    property <string> target: S.edit-target;
+    property <string> date: S.edit-date;
+    property <int> account: S.edit-account;
+    property <string> saved: S.edit-saved;
+    property <bool> date-bad: false;
+    open: true;
+    title: S.edit-title;
+    primary-text: Tx.tr("settings.save");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: S.edit-busy;
+    primary-enabled: !root.date-bad && root.name != "" && root.name.character-count <= 80 && S.target-ok(root.target) && (root.account > 0 || S.saved-ok(root.saved));
+    dirty: root.name != S.edit-name || root.target != S.edit-target || root.date != S.edit-date || root.account != S.edit-account || root.saved != S.edit-saved;
+    dialog-width: min(520px, self.width - 48px);
+    opened => {
+        first.focus();
+    }
+    submitted => {
+        S.edit-save(root.name, root.target, root.date, root.account, root.saved);
+    }
+    close-requested => {
+        S.edit-close();
+    }
+
+    Field {
+        label: Tx.tr("goals.name");
+        first := Input {
+            label: Tx.tr("goals.name");
+            text <=> root.name;
+            placeholder: Tx.tr("goals.namePlaceholder");
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Field {
+            label: Tx.tr("goals.target");
+            AmountInput {
+                label: Tx.tr("goals.target");
+                text <=> root.target;
+                invalid: root.target != "" && !S.target-ok(root.target);
+            }
+        }
+        Field {
+            label: Tx.tr("goals.date");
+            hint: Tx.tr("goals.dateHint");
+            DateInput {
+                value <=> root.date;
+                label: Tx.tr("goals.date");
+                example: S.example-date;
+                changed-date(iso, usable) => {
+                    root.date-bad = !usable;
+                }
+            }
+        }
+    }
+    Field {
+        label: Tx.tr("goals.trackWith");
+        Select {
+            label: Tx.tr("goals.trackWith");
+            model: S.edit-accounts;
+            current-index <=> root.account;
+        }
+    }
+    if root.account == 0: Field {
+        label: Tx.tr("goals.savedSoFar");
+        AmountInput {
+            label: Tx.tr("goals.savedSoFar");
+            text <=> root.saved;
+            placeholder: "0";
+            invalid: !S.saved-ok(root.saved);
+        }
+    }
+    if !S.edit-new: Button {
+        variant: "ghost";
+        has-icon: true;
+        icon: Icons.trash-2;
+        text: Tx.tr("transactions.delete");
+        description: S.edit-name;
+        clicked => {
+            S.edit-delete();
+        }
+    }
+}
+
+export component DeleteDialog inherits ConfirmDialog {
+    open: true;
+    title: Tx.tr("transactions.delete");
+    message: S.delete-message;
+    confirm-text: Tx.tr("transactions.delete");
+    cancel-text: Tx.tr("settings.cancel");
+    destructive: true;
+    confirmed => {
+        S.delete-confirmed();
+    }
+    close-requested => {
+        S.delete-cancelled();
+    }
+}

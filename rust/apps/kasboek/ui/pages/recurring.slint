@@ -1,14 +1,300 @@
-// Recurring page: a stub until it is ported (the global is the page's own; the page batch replaces both).
-import { PlaceholderPage } from "../page.slint";
+// The Recurring page (Recurring.tsx): the three totals, the fixed costs and the fixed income found in the transactions, and the
+// payments that are not counted. The dialog is in recurring/dialogs.slint. The global is in recurring/state.slint (exported from
+// here, where app.slint imports it).
+import { Theme, Icons, Label, Button, IconButton, Card, CardHeader, PageHeader, Badge, EmptyState, ContextMenu, Scrollbar } from "@kb-ui";
 import { Tx } from "../tx.slint";
+import { RecurringState, RecurringLine } from "recurring/state.slint";
+import { CategoryDialog } from "recurring/dialogs.slint";
+export { RecurringState }
 
-export global RecurringState {
-    in property <string> heading;
-    in property <string> body;
+component StatCard inherits Card {
+    in property <string> label;
+    in property <string> value;
+    in property <string> tone;
+    height: col.preferred-height + 2px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label + ": " + root.value;
+    col := VerticalLayout {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        padding: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        Label {
+            text: root.label;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+        }
+        Rectangle {
+            height: 4px;
+        }
+        Label {
+            text: root.value;
+            numeric: true;
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: -0.52px;
+            lh: 39px;
+            color: root.tone == "accent" ? Theme.accent : root.tone == "negative" ? Theme.negative : Theme.text;
+        }
+    }
 }
 
-export component RecurringPage inherits PlaceholderPage {
-    title: Tx.tr("nav.recurring");
-    heading: RecurringState.heading;
-    body: RecurringState.body;
+component Line inherits Rectangle {
+    in property <RecurringLine> line;
+    in property <bool> last: false;
+    // Where the actions button is, for the menu (in the window).
+    callback menu-requested(length, length);
+    // The undo line is a button's height; the others have a name, a rhythm line and maybe the price change, with 10px around.
+    height: root.line.kind == "undo" ? 48px : 20px + Theme.lh-ui + Theme.lh-xs + (root.line.change != "" ? Theme.lh-xs : 0px);
+
+    if root.line.kind == "undo": HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 12px;
+        Label {
+            horizontal-stretch: 1;
+            text: root.line.text;
+            color: Theme.muted;
+            font-size: Theme.fs-ui;
+            overflow: elide;
+            accessible-role: text;
+            accessible-live-region: polite;
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                small: true;
+                variant: "ghost";
+                text: Tx.tr("recurring.undo");
+                clicked => {
+                    RecurringState.undo(root.line.key);
+                }
+            }
+        }
+    }
+    if root.line.kind != "undo": HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Label {
+                text: root.line.name;
+                font-weight: 500;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                overflow: elide;
+                accessible-role: text;
+            }
+            Label {
+                text: root.line.meta;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                overflow: elide;
+                accessible-role: text;
+            }
+            if root.line.change != "": Label {
+                text: root.line.change;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: root.line.change-warn ? Theme.warning : Theme.accent;
+                overflow: elide;
+                accessible-role: text;
+            }
+        }
+        if root.line.kind == "item": VerticalLayout {
+            width: 128px;
+            alignment: center;
+            Label {
+                text: root.line.last;
+                numeric: true;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                horizontal-alignment: right;
+                accessible-role: text;
+            }
+            Label {
+                text: root.line.next;
+                numeric: true;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                horizontal-alignment: right;
+                accessible-role: text;
+            }
+        }
+        if root.line.kind == "item": VerticalLayout {
+            alignment: center;
+            Badge {
+                text: root.line.status;
+                tone: root.line.tone;
+            }
+        }
+        Label {
+            width: 112px;
+            text: root.line.amount;
+            numeric: true;
+            font-weight: 500;
+            font-size: Theme.fs-ui;
+            horizontal-alignment: right;
+            accessible-role: text;
+        }
+        if root.line.kind == "item": VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.more-horizontal;
+                label: root.line.actions;
+                clicked => {
+                    root.menu-requested(self.absolute-position.x + self.width, self.absolute-position.y + self.height);
+                }
+            }
+        }
+        if root.line.kind == "hidden": VerticalLayout {
+            alignment: center;
+            Button {
+                small: true;
+                text: root.line.text;
+                description: root.line.name;
+                clicked => {
+                    RecurringState.count-again(root.line.key);
+                }
+            }
+        }
+    }
+    if !root.last: Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+}
+
+export component RecurringPage inherits Rectangle {
+    property <length> content-w: min(944px, root.width - 80px);
+    property <string> menu-key;
+    property <string> menu-direction: "out";
+    background: Theme.bg;
+    fl := Flickable {
+        x: (parent.width - root.content-w) / 2;
+        y: 0px;
+        width: root.content-w;
+        height: parent.height;
+        content-width: self.width;
+        content-height: page.preferred-height + 32px;
+        interactive: false;
+        page := VerticalLayout {
+            y: 16px;
+            width: parent.width;
+            spacing: 16px;
+            PageHeader {
+                title: Tx.tr("recurring.title");
+                subtitle: Tx.tr("recurring.subtitle") + " " + Tx.tr("recurring.hint");
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                StatCard {
+                    label: Tx.tr("recurring.perMonth");
+                    value: RecurringState.per-month;
+                }
+                StatCard {
+                    label: Tx.tr("recurring.due");
+                    value: RecurringState.due;
+                    tone: RecurringState.due-warn ? "negative" : "";
+                }
+                StatCard {
+                    label: Tx.tr("recurring.incomePerMonth");
+                    value: RecurringState.income-per-month;
+                    tone: "accent";
+                }
+            }
+            if RecurringState.empty: Card {
+                height: empty.preferred-height + 2px;
+                empty := EmptyState {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    icon: Icons.repeat;
+                    title: Tx.tr("recurring.emptyTitle");
+                    body: Tx.tr("recurring.emptyBody");
+                }
+            }
+            for section in RecurringState.sections: Card {
+                height: col.preferred-height + 2px;
+                col := VerticalLayout {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    CardHeader {
+                        title: section.title;
+                    }
+                    for line[i] in section.lines: Line {
+                        line: line;
+                        last: i == section.lines.length - 1;
+                        menu-requested(x, y) => {
+                            root.menu-key = line.key;
+                            root.menu-direction = line.direction;
+                            menu.open-at(x - root.absolute-position.x - menu.menu-width, y - root.absolute-position.y);
+                        }
+                    }
+                }
+            }
+            if RecurringState.hidden-title != "": Card {
+                height: hcol.preferred-height + 2px;
+                hcol := VerticalLayout {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    Button {
+                        variant: "ghost";
+                        text: RecurringState.hidden-title;
+                        has-icon: true;
+                        icon: RecurringState.hidden-open ? Icons.chevron-down : Icons.chevron-right;
+                        clicked => {
+                            RecurringState.hidden-open = !RecurringState.hidden-open;
+                        }
+                    }
+                    if RecurringState.hidden-open: VerticalLayout {
+                        Label {
+                            text: Tx.tr("recurring.hiddenHint");
+                            font-size: Theme.fs-xs;
+                            lh: Theme.lh-xs;
+                            color: Theme.muted;
+                            wrap: word-wrap;
+                            accessible-role: text;
+                        }
+                        for line in RecurringState.hidden: Line {
+                            line: line;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Scrollbar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content-height: fl.content-height;
+        visible-height: fl.height;
+        content-y <=> fl.content-y;
+    }
+    menu := ContextMenu {
+        label: Tx.tr("recurring.title");
+        items: root.menu-direction == "in" ? RecurringState.actions-in : RecurringState.actions-out;
+        chosen(a) => {
+            RecurringState.row-action(root.menu-key, a);
+        }
+    }
+    if RecurringState.category-open: CategoryDialog {
+        width: root.width;
+        height: root.height;
+    }
 }

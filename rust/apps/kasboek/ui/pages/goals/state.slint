@@ -1,0 +1,47 @@
+// The state of the Goals page: what Rust puts on screen and what the controls ask for.
+
+// One goal card. `index` is its place in the list (what the callbacks take).
+export struct GoalCard {
+    name: string,
+    target: string,
+    // What is saved and how far it is, as a number of cents for the meter.
+    value: float,
+    limit: float,
+    saved-text: string,
+    detail: string,
+    meter-label: string,
+    // The name of the card as a button: "Emergency fund, Edit goal".
+    action-label: string,
+}
+
+export global GoalsState {
+    in property <bool> loaded: false;
+    in property <[GoalCard]> cards;
+    callback add-clicked();
+    callback edit-clicked(int);
+
+    // ---- the goal dialog ----
+    in-out property <bool> edit-open: false;
+    in property <bool> edit-new: false;
+    in property <string> edit-title;
+    // What the form starts with (read when the dialog opens).
+    in property <string> edit-name;
+    in property <string> edit-target;
+    in property <string> edit-date;
+    // The first entry is "I keep it up to date myself", then the accounts.
+    in property <[string]> edit-accounts;
+    in property <int> edit-account: 0;
+    in property <string> edit-saved;
+    in property <string> example-date;
+    in property <bool> edit-busy: false;
+    pure callback target-ok(string) -> bool;
+    pure callback saved-ok(string) -> bool;
+    callback edit-save(string, string, string, int, string);
+    callback edit-delete();
+    callback edit-close();
+
+    in-out property <bool> delete-open: false;
+    in property <string> delete-message;
+    callback delete-confirmed();
+    callback delete-cancelled();
+}
