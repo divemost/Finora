@@ -1,0 +1,111 @@
+{
+  "name": "assistant.setKey: keys of the wrong shape and unknown providers are refused before any request (a provider that is not in the list is assistant.unknown_provider); no audit row, no secret",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": ""
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "   "
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-short"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "not-an-anthropic-key-at-all-1234"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "short",
+        "provider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "has a space inside",
+        "provider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "abcdefgh",
+        "provider": "nonsense"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1",
+        "extra": 1
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {}
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "provider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1",
+        "provider": ""
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1",
+        "provider": "custom-"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": 123
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "custom-0123456789ab"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "custom"
+      }
+    },
+    {
+      "op": "assistant.setKey"
+    },
+    {
+      "op": "assistant.setKey",
+      "input": []
+    }
+  ]
+}

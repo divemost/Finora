@@ -1,0 +1,28 @@
+{
+  "name": "Claude Code is not found: status has no code, add and remove say so, nothing is run; Claude Desktop is never running on Linux",
+  "service": true,
+  "platform": "linux",
+  "exec": [
+    {
+      "ok": true
+    }
+  ],
+  "steps": [
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeRemove",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRunning",
+      "input": {}
+    }
+  ]
+}

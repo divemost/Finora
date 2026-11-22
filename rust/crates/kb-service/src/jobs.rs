@@ -9,6 +9,7 @@ use crate::desktop::Desktop;
 use crate::http::Http;
 use crate::ops::PdfReader;
 use crate::{AppError, AppEvent, Listeners};
+use kb_mcp::McpSetup;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::channel;
@@ -133,6 +134,7 @@ pub struct JobCtx {
     submit: Arc<dyn Fn(CoreJob) -> bool + Send + Sync>,
     backups: BackupScheduler,
     pdf: Arc<PdfReader>,
+    mcp: Option<Arc<McpSetup>>,
 }
 
 impl JobCtx {
@@ -144,12 +146,18 @@ impl JobCtx {
         submit: Arc<dyn Fn(CoreJob) -> bool + Send + Sync>,
         backups: BackupScheduler,
     ) -> Self {
-        Self { cancel, desktop, http, listeners, submit, backups, pdf: Arc::new(PdfReader::default()) }
+        Self { cancel, desktop, http, listeners, submit, backups, pdf: Arc::new(PdfReader::default()), mcp: None }
     }
 
     /// The service's PDF reader (its one read at a time and the program that reads), for `import.analyzePdf`.
     pub(crate) fn with_pdf(mut self, pdf: Arc<PdfReader>) -> Self {
         self.pdf = pdf;
+        self
+    }
+
+    /// The MCP setup of the service (Claude Desktop and Claude Code on this computer), for `mcp.*` operations.
+    pub(crate) fn with_mcp(mut self, mcp: Arc<McpSetup>) -> Self {
+        self.mcp = Some(mcp);
         self
     }
 
@@ -185,6 +193,11 @@ impl JobCtx {
 
     pub fn http(&self) -> &dyn Http {
         &*self.http
+    }
+
+    /// The MCP setup; `op.failed` for a context that has none (the automatic backups).
+    pub(crate) fn mcp(&self) -> Result<&McpSetup, AppError> {
+        self.mcp.as_deref().ok_or_else(AppError::failed)
     }
 
     pub(crate) fn pdf(&self) -> &Arc<PdfReader> {

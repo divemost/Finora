@@ -24,6 +24,7 @@ use kb_core::backup_tiers::LocalZone;
 use kb_core::{locked_refusal, Actor, Core, CoreConfig, Rng, SeededRng};
 use kb_crypto::slot::Argon2Cost;
 use kb_db::{DbKey, OpenOptions, SqliteStore, Store, SCHEMA_VERSION};
+use kb_mcp::McpSetup;
 use kb_session::account::{Attempts, AuthMode};
 use kb_session::device::{DeviceAuth, NoDevice};
 use kb_session::ops::{register_ops, OpHandler};
@@ -130,6 +131,9 @@ pub struct CoreOptions {
     /// The program that reads PDF files when started with `--pdf-reader`: this program's own executable when `None`. Only a
     /// test sets it.
     pub pdf_reader: Option<PathBuf>,
+    /// The computer as the MCP setup sees it (config files of Claude Desktop, the `claude` command, the helper program). The
+    /// real one from `native`; `new` gives one that stays inside `data_dir` and runs nothing.
+    pub mcp: Arc<McpSetup>,
 }
 
 impl CoreOptions {
@@ -139,11 +143,13 @@ impl CoreOptions {
         options.seal = kb_oseal::select_os_seal_for(&options.data_dir);
         options.migrate_electron = true;
         options.http = Arc::new(UreqHttp::new());
+        options.mcp = Arc::new(McpSetup::real(options.data_dir.clone()));
         options
     }
 
     pub fn new(data_dir: PathBuf) -> Self {
         Self {
+            mcp: Arc::new(McpSetup::isolated(data_dir.clone())),
             data_dir,
             seal: Box::new(Unsupported),
             migrate_electron: false,
@@ -175,6 +181,7 @@ pub struct CoreService {
     pdf: Arc<PdfReader>,
     desktop: Arc<dyn Desktop>,
     http: Arc<dyn Http>,
+    mcp: Arc<McpSetup>,
     worker: Mutex<Option<JoinHandle<()>>>,
     // Dropping this stops the idle timer thread (`shutdown` drops it too).
     ticker: Mutex<Option<Sender<()>>>,
@@ -232,6 +239,7 @@ impl CoreService {
             backup_zone,
             backup_timing,
             pdf_reader,
+            mcp,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
         let listeners = Arc::new(Listeners::default());
@@ -327,6 +335,7 @@ impl CoreService {
             pdf: Arc::new(PdfReader::new(pdf_reader)),
             desktop,
             http,
+            mcp,
             worker: Mutex::new(Some(worker)),
             ticker: Mutex::new(Some(stop_tx)),
             _temp: temp,
@@ -379,7 +388,20 @@ impl CoreService {
         desktop: Arc<dyn Desktop>,
         http: Arc<dyn Http>,
     ) -> Result<Self, AppError> {
+        let mcp = Arc::new(McpSetup::isolated(data_dir.clone()));
+        Self::scenario_with_mcp(data_dir, clock, desktop, http, mcp)
+    }
+
+    /// `scenario_with_clock` on the given computer for the MCP setup (the `exec` key of the harness).
+    pub fn scenario_with_mcp(
+        data_dir: PathBuf,
+        clock: Arc<ManualClock>,
+        desktop: Arc<dyn Desktop>,
+        http: Arc<dyn Http>,
+        mcp: Arc<McpSetup>,
+    ) -> Result<Self, AppError> {
         let mut options = CoreOptions::new(data_dir);
+        options.mcp = mcp;
         options.seal = Box::new(FileSeal::new([7; 32]));
         options.clock = Some(clock);
         options.cost = Some(Argon2Cost { m: 64, t: 1, p: 1 });
@@ -415,7 +437,8 @@ impl CoreService {
         let submit = move |job: CoreJob| tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Core(job)).is_ok();
         let ctx =
             JobCtx::new(cancel, self.desktop.clone(), self.http.clone(), self.listeners.clone(), Arc::new(submit), self.backups.clone())
-                .with_pdf(self.pdf.clone());
+                .with_pdf(self.pdf.clone())
+                .with_mcp(self.mcp.clone());
         let (reply, answer) = channel();
         let name = op.to_owned();
         let listeners = self.listeners.clone();
@@ -538,7 +561,9 @@ impl AppService for CoreService {
 impl CoreService {
     fn app_or_prefs(&self, op: &str, input: Value) -> Result<Value, AppError> {
         match op {
-            "app.info" => Ok(json!({
+            "app.info" => {
+                let entry = self.mcp.server_entry();
+                Ok(json!({
                 "name": "Kasboek",
                 "version": env!("CARGO_PKG_VERSION"),
                 "commit": "native",
@@ -547,7 +572,9 @@ impl CoreService {
                 // `graphicsStatus()` of src/main/graphics.ts. The native app always draws with Slint's software renderer, whatever
                 // the preference says, so it is never "hardware"; "setting" is the nearest reason of the contract.
                 "graphics": { "hardware": false, "reason": "setting" },
-            })),
+                    "mcpCommand": { "command": entry.command, "args": entry.args },
+                }))
+            }
             "app.ready" | "app.milestone" => Ok(json!({ "ok": true })),
             "app.restart" => {
                 kb_core::input::parse_input::<kb_core::input::Empty>(input)?;

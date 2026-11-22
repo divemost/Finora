@@ -15,6 +15,7 @@ import type { Scenario } from './scenario-runner'
 process.env.TZ = 'UTC'
 const state = vi.hoisted((): MockState => ({ userData: '', db: null, unlocked: true, languages: ['en'] }))
 vi.mock('electron', async () => (await import('./electron-mock')).electronMock(state))
+vi.mock('node:child_process', async (importOriginal) => (await import('./electron-mock')).childProcessMock(state, await importOriginal()))
 vi.mock('../../src/main/tray', () => ({ syncTray: vi.fn() }))
 vi.mock('../../src/main/splash', () => ({ splashStep: vi.fn() }))
 vi.mock('../../src/main/session', async () => (await import('./electron-mock')).sessionMock(state))
@@ -32,7 +33,10 @@ describe('scenarios: the app’s own dispatch against kb-core', () => {
   it('has at least 40 scenarios', () => expect(files.length).toBeGreaterThanOrEqual(40))
   for (const f of files) {
     it(f.replace(/\.json$/, ''), async () => {
-      await compare(JSON.parse(readFileSync(join(DIR, f), 'utf8')) as Scenario)
+      const scenario = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as Scenario
+      // Scenarios about Claude's files name the places of one system.
+      if (scenario.platform && scenario.platform !== process.platform) return
+      await compare(scenario)
     })
   }
 })

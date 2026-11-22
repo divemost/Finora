@@ -1,0 +1,74 @@
+{
+  "name": "An entry of another helper, another data folder or another key order is outdated; adding puts the current one in its place",
+  "service": true,
+  "platform": "linux",
+  "exec": [],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\": {\"first\": {\"command\": \"f\"}, \"kasboek\": {\"command\": \"/elsewhere/kasboek-mcp\", \"args\": [\"--data-dir\", \"/elsewhere\"]}, \"last\": {}}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"kasboek\":{\"args\":[\"--data-dir\",\"$tmp\"],\"command\":\"$tmp/resources/kasboek-mcp\"}}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"kasboek\":{\"command\":\"$tmp/resources/kasboek-mcp\",\"args\":[\"--data-dir\",\"$tmp\"],\"env\":{}}}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"kasboek\":0}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"kasboek\":\"text\"}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/home/.config/Claude/claude_desktop_config.json"
+  ]
+}

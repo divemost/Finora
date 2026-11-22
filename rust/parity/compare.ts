@@ -77,6 +77,7 @@ export function comparer(state: MockState, tmpDir: string) {
     expect(canonical(rust.prefsFile)).toEqual(canonical(ts.prefsFile))
     expect(canonical(rust.requests)).toEqual(canonical(ts.requests))
     expect(canonical(rust.files)).toEqual(canonical(ts.files))
+    expect(canonical(rust.commands)).toEqual(canonical(ts.commands))
     return { ...ts, rustMs, tsMs }
   }
 }

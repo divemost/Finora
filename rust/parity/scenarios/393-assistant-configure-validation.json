@@ -1,0 +1,226 @@
+{
+  "name": "assistant.configure: values of the wrong kind, unknown or foreign settings and unsafe addresses are op.invalid_input; a provider that is not in the list is assistant.unknown_provider; nothing is written",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatModel": "gpt-5"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatEffort": "extreme"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "csvEffort": "Max"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiReasoning": "xhigh"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiCsvReasoning": "auto"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "nope"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": ""
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": 7
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiBaseUrl": "http://example.com/v1"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiBaseUrl": ""
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiBaseUrl": "https://u:p@a.example.com"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiBaseUrl": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiChatModel": null
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiChatModel": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiCsvModel": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiPdfModel": 5
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "mcpEnabled": "yes"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "pageContextEnabled": null
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "trust"
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "yolo",
+          "rules": {},
+          "mcpAlwaysAsk": true
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "trust",
+          "rules": {
+            "everything": "allow"
+          },
+          "mcpAlwaysAsk": true
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "trust",
+          "rules": {
+            "rules": "always"
+          },
+          "mcpAlwaysAsk": true
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "trust",
+          "rules": [],
+          "mcpAlwaysAsk": true
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "trust",
+          "rules": {},
+          "mcpAlwaysAsk": true,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "assistantEnabled": false
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "hideAccountNumbers": false
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "currency": "USD"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatModel": "claude-opus-5-5",
+        "bogus": 1
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "custom-0123456789ab"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "custom"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatEffort": "low",
+        "aiProvider": "custom-0123456789ab"
+      }
+    },
+    {
+      "op": "settings.get",
+      "input": {}
+    }
+  ]
+}

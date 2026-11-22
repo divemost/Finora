@@ -12,7 +12,8 @@
 //! `"$session"` in the input of a step stands for the `sessionId` the latest result had (the id of the open import), `"$token"`
 //! for the `token` of the latest result that had one (a picked file), and `"$totp"` for the 6-digit code, at the scenario's
 //! clock, of the `secret` the latest result had (`auth.totpBegin`; Rust side only). A `token` of a result is printed as
-//! `<token>`. The step `@clock {"at": "2026-11-14T10:00:00Z"}` moves the clock of a service scenario. The random `transfer_pair` keys are
+//! `<token>`. `"$custom"` stands for the id of the latest custom AI provider a result named in `aiProvider`; that random id (`custom-` and
+//! 12 hex digits) is printed as `custom-<id>`. The step `@clock {"at": "2026-11-14T10:00:00Z"}` moves the clock of a service scenario. The random `transfer_pair` keys are
 //! numbered in order of first appearance (`<pair 1>`), so which rows share a pair is still compared.
 //!
 //! Desktop and network (plan section 11, O0), served identically by the TypeScript runner: `"service": true` runs the steps
@@ -20,13 +21,19 @@
 //! `Core`; `"dialogs": [path | null, ...]` answers the file dialogs in the order they are opened (`null` cancels);
 //! `"http": [{"url", "status"?, "body"? | "sse"? | "bodyBase64"?}, ...]` answers the requests in order (a request for another URL fails), and
 //! the requests seen are printed as `requests` (`method`, `url`, `body`); `"readFiles": [path, ...]` prints those files as
-//! `files` (null when missing). In every string of the scenario `$tmp` is the scenario's temporary folder, and in every string
+//! `files` (null when missing). `"exec": [{"ok"?, "out"?, "err"?}, ...]` answers the programs the MCP setup runs (`claude`, in order; an
+//! empty list runs nothing), the runs seen are printed as `commands` (`file`, `args`), and it puts the scenario on an invented
+//! computer: the home folder is `$tmp/home`, no `PATH`, the helper program is `$tmp/resources/kasboek-mcp`, and the app counts as
+//! installed. The harness step `@writeFile {"path", "text"}` writes (or, with a null `text`, deletes) a file, to set up Claude's
+//! files. `"platform": "linux"` is read by the TypeScript spec only (the scenario runs on that system alone). In every string of the scenario `$tmp` is the scenario's temporary folder, and in every string
 //! of a result that folder is printed as `$tmp` again. A service scenario runs `@lock` and `@unlock` as `auth.lock` and
 //! `auth.unlock`, and every step as the person (`actor` is refused); `lastAuth` is left out of the printed prefs.json.
 use crate::commands::CliError;
 use kb_core::{Actor, Core, CoreConfig, FixedClock, SeededRng};
 use kb_db::{Cell, DbKey, OpenOptions, SqliteStore, Store};
-use kb_service::{block_on, AppService, CoreService, FakeDesktop, FakeHttp, Recorded, DEMO_PASSWORD};
+use kb_service::{
+    block_on, AppService, CoreService, ExecOutput, FakeDesktop, FakeExec, FakeHttp, McpEnv, McpSetup, Recorded, DEMO_PASSWORD,
+};
 use kb_session::time::ManualClock;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -84,6 +91,26 @@ fn mask_uid(text: &str) -> String {
     out
 }
 
+/// The id of a custom AI provider is random (`custom-` and 12 hex digits): printed as `custom-<id>`.
+fn mask_custom(text: &str) -> String {
+    let is_hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("custom-") {
+        let (before, tail) = rest.split_at(at + "custom-".len());
+        let hex = tail.chars().take_while(|c| is_hex(*c)).count();
+        out.push_str(before);
+        if hex == 12 {
+            out.push_str("<id>");
+            rest = &tail[12..];
+        } else {
+            rest = tail;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn is_time_column(name: &str) -> bool {
     name == "at" || name.ends_with("_at")
 }
@@ -95,7 +122,7 @@ fn cell_json(cell: &Cell, column: &str) -> Value {
         Cell::Int(i) => json!(i),
         Cell::Real(r) => kb_core::numbers::js_number(*r),
         Cell::Text(_) if is_time_column(column) => json!("<time>"),
-        Cell::Text(t) => json!(mask_uid(t)),
+        Cell::Text(t) => json!(mask_custom(&mask_uid(t))),
         Cell::Blob(b) => json!(hex::encode(b)),
     }
 }
@@ -104,29 +131,35 @@ fn cell_json(cell: &Cell, column: &str) -> Value {
 fn mask_result(value: &mut Value) {
     match value {
         Value::Object(map) => {
-            for (key, v) in map.iter_mut() {
+            // The keys too: `aiProviders` is keyed by the (random) id of a custom provider.
+            let old = std::mem::take(map);
+            for (key, mut v) in old {
                 if (key == "createdAt" || key == "updatedAt" || key == "committedAt") && v.is_string() {
-                    *v = json!("<time>");
+                    v = json!("<time>");
                 } else if key == "sessionId" && v.is_string() {
-                    *v = json!("<session>");
+                    v = json!("<session>");
                 } else if key == "token" && v.is_string() {
-                    *v = json!("<token>");
+                    v = json!("<token>");
                 } else {
-                    mask_result(v);
+                    mask_result(&mut v);
                 }
+                map.insert(mask_custom(&key), v);
             }
         }
         Value::Array(items) => items.iter_mut().for_each(mask_result),
+        Value::String(text) => *text = mask_custom(text),
         _ => {}
     }
 }
 
 /// What a later step can name of an earlier result: the open import (`"$session"`), the file a transfer pick or backup pick
-/// handed back (`"$token"`) and the 6-digit code of the latest 2FA secret at the scenario's clock (`"$totp"`).
+/// handed back (`"$token"`), the latest custom AI provider a result named in `aiProvider` (`"$custom"`) and the 6-digit code of
+/// the latest 2FA secret at the scenario's clock (`"$totp"`).
 #[derive(Default)]
 struct Vars {
     session: Option<String>,
     token: Option<String>,
+    custom: Option<String>,
     totp_secret: Option<String>,
     now_ms: i64,
 }
@@ -137,6 +170,8 @@ impl Vars {
         let text = |key: &str| data.get(key).and_then(Value::as_str).map(str::to_owned);
         self.session = text("sessionId").or(self.session.take());
         self.token = text("token").or(self.token.take());
+        let provider = text("aiProvider").filter(|p| mask_custom(p) != *p);
+        self.custom = provider.or(self.custom.take());
         self.totp_secret = text("secret").map(|s| s.replace(' ', "")).or(self.totp_secret.take());
     }
 
@@ -145,12 +180,13 @@ impl Vars {
     }
 }
 
-/// Replaces the strings `"$session"`, `"$token"` and `"$totp"` anywhere in an input.
+/// Replaces the strings `"$session"`, `"$token"`, `"$custom"` and `"$totp"` anywhere in an input.
 fn with_vars(value: &mut Value, vars: &Vars) {
     let text = |v: &Option<String>| v.as_ref().map_or(Value::Null, |t| json!(t));
     match value {
         Value::String(s) if s == "$session" => *value = text(&vars.session),
         Value::String(s) if s == "$token" => *value = text(&vars.token),
+        Value::String(s) if s == "$custom" => *value = text(&vars.custom),
         Value::String(s) if s == "$totp" => *value = text(&vars.totp()),
         Value::Array(items) => items.iter_mut().for_each(|v| with_vars(v, vars)),
         Value::Object(map) => map.values_mut().for_each(|v| with_vars(v, vars)),
@@ -240,7 +276,7 @@ fn mask_tmp(value: &mut Value, dir: &str) {
 /// What the steps run against: a bare `Core`, or the service with the fake desktop and network of the scenario.
 enum Backend {
     Core(Box<Core<SqliteStore>>),
-    Service { service: Box<CoreService>, http: Arc<FakeHttp>, clock: Arc<ManualClock> },
+    Service { service: Box<CoreService>, http: Arc<FakeHttp>, exec: Arc<FakeExec>, clock: Arc<ManualClock> },
 }
 
 impl Backend {
@@ -261,6 +297,22 @@ impl Backend {
             Self::Core(core) => f(core.db()?),
             Self::Service { service, .. } => service.with_core(move |worker| f(worker.core().db()?))?,
         }
+    }
+}
+
+/// `@writeFile`: `{"path", "text"}` writes the file (and the folders above it), a null `text` deletes it.
+fn write_file(input: &Value) -> Result<(), kb_core::AppError> {
+    let fail = |e: std::io::Error| kb_core::AppError::new("scenario", e.to_string());
+    let path =
+        Path::new(input.get("path").and_then(Value::as_str).ok_or_else(|| kb_core::AppError::new("scenario", "@writeFile needs a path"))?);
+    match input.get("text").and_then(Value::as_str) {
+        Some(text) => {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(fail)?;
+            }
+            std::fs::write(path, text).map_err(fail)
+        }
+        None => std::fs::remove_file(path).map_err(fail),
     }
 }
 
@@ -289,11 +341,32 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
     let recorded: Vec<Recorded> =
         scenario.get("http").and_then(Value::as_array).map(|a| a.iter().filter_map(Recorded::from_json).collect()).unwrap_or_default();
     let fake_http = Arc::new(FakeHttp::new(recorded));
+    let exec_answers: Vec<ExecOutput> = scenario
+        .get("exec")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .map(|e| {
+                    let text = |key: &str| e.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+                    ExecOutput { ok: e.get("ok").and_then(Value::as_bool).unwrap_or(false), stdout: text("out"), stderr: text("err") }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let fake_exec = Arc::new(FakeExec::new(exec_answers));
     let mut backend = if scenario.get("service").and_then(Value::as_bool).unwrap_or(false) {
         let clock = Arc::new(ManualClock::new(clock_ms));
+        let env = McpEnv {
+            os: std::env::consts::OS,
+            home: dir.join("home"),
+            vars: Default::default(),
+            helper: dir.join("resources").join("kasboek-mcp"),
+            dev_build: false,
+        };
+        let mcp = Arc::new(McpSetup::new(env, fake_exec.clone(), dir.to_owned()));
         let service =
-            CoreService::scenario_with_clock(dir.to_owned(), clock.clone(), Arc::new(FakeDesktop::new(dialogs)), fake_http.clone())?;
-        Backend::Service { service: Box::new(service), http: fake_http, clock }
+            CoreService::scenario_with_mcp(dir.to_owned(), clock.clone(), Arc::new(FakeDesktop::new(dialogs)), fake_http.clone(), mcp)?;
+        Backend::Service { service: Box::new(service), http: fake_http, exec: fake_exec.clone(), clock }
     } else {
         let store = SqliteStore::open(&dir.join("kasboek.db"), &DbKey::from_hex(KEY_HEX)?, OpenOptions::default())?;
         Backend::Core(Box::new(Core::new(
@@ -340,6 +413,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
                 }
                 _ => Err(kb_core::AppError::new("scenario", "@clock needs a service scenario and an `at` like 2026-11-14T10:00:00Z")),
             },
+            "@writeFile" => write_file(&input).map(|()| Value::Null),
             "@sql" => {
                 let sql = input.get("sql").and_then(Value::as_str).unwrap_or_default().to_owned();
                 backend.with_db(move |db| Ok(db.execute_script(&sql)?)).map(|()| Value::Null)
@@ -368,6 +442,14 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
         prefs_text = prefs_text.and_then(without_last_auth);
     }
     let mut outcome = json!({ "results": results, "dump": tables, "prefsFile": prefs_text });
+    if let Backend::Service { exec, .. } = &backend {
+        let runs: Vec<Value> = exec.calls().iter().map(|c| json!({ "file": c.file.to_string_lossy(), "args": c.args })).collect();
+        if !runs.is_empty() {
+            let mut runs = Value::Array(runs);
+            mask_tmp(&mut runs, &dir_text);
+            outcome["commands"] = runs;
+        }
+    }
     if let Backend::Service { http, .. } = &backend {
         let seen: Vec<Value> = http
             .requests()
@@ -387,7 +469,9 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
             let text = std::fs::read(path).ok().map(|b| String::from_utf8_lossy(&b).into_owned());
             files.insert(key.to_owned(), json!(text));
         }
-        outcome["files"] = Value::Object(files);
+        let mut files = Value::Object(files);
+        mask_tmp(&mut files, &dir_text);
+        outcome["files"] = files;
     }
     Ok(outcome.to_string())
 }

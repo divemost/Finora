@@ -1,0 +1,50 @@
+{
+  "name": "Claude Desktop: no folder (not available), a folder without a config file (add creates it, no backup; remove has nothing to do)",
+  "service": true,
+  "platform": "linux",
+  "exec": [],
+  "steps": [
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRemove",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/other.json",
+        "text": "{}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRemove",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRunning",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/home/.config/Claude/claude_desktop_config.json"
+  ]
+}
