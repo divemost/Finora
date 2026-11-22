@@ -28,6 +28,10 @@ afterAll(() => tmp.remove())
 
 const compare = comparer(state, tmp.dir)
 
+// The time one long scenario may take (the household), for slow runners (a Windows ARM runner needed more than 300 s): KB_PARITY_SCENARIO_TIMEOUT_MS.
+const SCENARIO_TIMEOUT_MS = Number(process.env.KB_PARITY_SCENARIO_TIMEOUT_MS || 1_200_000)
+if (!Number.isInteger(SCENARIO_TIMEOUT_MS) || SCENARIO_TIMEOUT_MS < 1000) throw new Error('KB_PARITY_SCENARIO_TIMEOUT_MS must be a whole number of milliseconds, at least 1000')
+
 describe('scenarios: the app’s own dispatch against kb-core', () => {
   const files = readdirSync(DIR).filter((f) => f.endsWith('.json')).sort()
   it('has at least 40 scenarios', () => expect(files.length).toBeGreaterThanOrEqual(40))
@@ -67,5 +71,5 @@ describe('a seeded household (about 2,000 transactions)', () => {
     expect(data('transfers.pair')[0]!.data.paired).toBeGreaterThan(8)
     expect(data('networth.summary').every((r) => r.ok && r.data.accounts.length === 5)).toBe(true)
     expect(data('rules.create').filter((r) => r.ok).length).toBeGreaterThan(3)
-  }, 300_000)
+  }, SCENARIO_TIMEOUT_MS)
 })
