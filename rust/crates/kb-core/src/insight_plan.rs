@@ -142,21 +142,64 @@ pub struct Preset {
     /// The base URL may be changed (local servers on another port or computer, or a custom server).
     pub editable_url: bool,
     pub needs_key: bool,
+    /// Starting points; the full list can be loaded from the provider (`suggestedModels`).
+    pub suggested_models: &'static [&'static str],
 }
 
-/// `(id, name, company, base URL, editable URL, needs a key)` of `PROVIDERS`; the assistant name is the name for all of them.
+/// `(id, name, company, base URL, editable URL, needs a key, suggested models)` of `PROVIDERS`; the assistant name is the name
+/// for all of them.
 #[allow(clippy::type_complexity)]
-const BUILTIN: [(&str, &str, Option<&str>, &str, bool, bool); 10] = [
-    ("anthropic", "Claude", Some("Anthropic"), "https://api.anthropic.com", false, true),
-    ("mistral", "Mistral", Some("Mistral AI"), "https://api.mistral.ai/v1", false, true),
-    ("groq", "Groq", Some("Groq"), "https://api.groq.com/openai/v1", false, true),
-    ("deepseek", "DeepSeek", Some("DeepSeek"), "https://api.deepseek.com/v1", false, true),
-    ("ollama", "Ollama", None, "http://localhost:11434/v1", true, false),
-    ("lmstudio", "LM Studio", None, "http://localhost:1234/v1", true, false),
-    ("openrouter", "OpenRouter", Some("OpenRouter and the model’s provider"), "https://openrouter.ai/api/v1", false, true),
-    ("together", "Together AI", Some("Together AI"), "https://api.together.xyz/v1", false, true),
-    ("fireworks", "Fireworks AI", Some("Fireworks AI"), "https://api.fireworks.ai/inference/v1", false, true),
-    ("gemini", "Gemini", Some("Google"), "https://generativelanguage.googleapis.com/v1beta/openai", false, true),
+const BUILTIN: [(&str, &str, Option<&str>, &str, bool, bool, &[&str]); 10] = [
+    ("anthropic", "Claude", Some("Anthropic"), "https://api.anthropic.com", false, true, &[]),
+    (
+        "mistral",
+        "Mistral",
+        Some("Mistral AI"),
+        "https://api.mistral.ai/v1",
+        false,
+        true,
+        &["mistral-large-latest", "mistral-medium-latest", "mistral-small-latest"],
+    ),
+    ("groq", "Groq", Some("Groq"), "https://api.groq.com/openai/v1", false, true, &["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]),
+    ("deepseek", "DeepSeek", Some("DeepSeek"), "https://api.deepseek.com/v1", false, true, &["deepseek-chat", "deepseek-reasoner"]),
+    ("ollama", "Ollama", None, "http://localhost:11434/v1", true, false, &[]),
+    ("lmstudio", "LM Studio", None, "http://localhost:1234/v1", true, false, &[]),
+    (
+        "openrouter",
+        "OpenRouter",
+        Some("OpenRouter and the model’s provider"),
+        "https://openrouter.ai/api/v1",
+        false,
+        true,
+        &["openrouter/auto"],
+    ),
+    (
+        "together",
+        "Together AI",
+        Some("Together AI"),
+        "https://api.together.xyz/v1",
+        false,
+        true,
+        &["meta-llama/Llama-3.3-70B-Instruct-Turbo"],
+    ),
+    (
+        "fireworks",
+        "Fireworks AI",
+        Some("Fireworks AI"),
+        "https://api.fireworks.ai/inference/v1",
+        false,
+        true,
+        &["accounts/fireworks/models/llama-v3p3-70b-instruct"],
+    ),
+    (
+        "gemini",
+        "Gemini",
+        Some("Google"),
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        false,
+        true,
+        &["gemini-2.5-flash", "gemini-2.5-pro"],
+    ),
 ];
 
 /// `isCustomId`.
@@ -176,14 +219,25 @@ pub fn preset_for(id: &str, name: Option<&str>) -> Preset {
             base_url: "",
             editable_url: true,
             needs_key: false,
+            suggested_models: &[],
         };
     }
-    let (id, name, company, base_url, editable_url, needs_key) = BUILTIN.iter().find(|p| p.0 == id).copied().unwrap_or(BUILTIN[0]);
-    Preset { id: id.to_owned(), name: name.to_owned(), assistant_name: name.to_owned(), company, base_url, editable_url, needs_key }
+    let (id, name, company, base_url, editable_url, needs_key, suggested_models) =
+        BUILTIN.iter().find(|p| p.0 == id).copied().unwrap_or(BUILTIN[0]);
+    Preset {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        assistant_name: name.to_owned(),
+        company,
+        base_url,
+        editable_url,
+        needs_key,
+        suggested_models,
+    }
 }
 
 /// Loopback and private network addresses, where plain http is acceptable.
-fn is_local_host(host: &str) -> bool {
+pub fn is_local_host(host: &str) -> bool {
     let h = host.strip_prefix('[').unwrap_or(host);
     let h = h.strip_suffix(']').unwrap_or(h).to_lowercase();
     if h == "localhost" || h.ends_with(".localhost") || h.ends_with(".local") || h == "::1" {
@@ -198,7 +252,7 @@ fn is_local_host(host: &str) -> bool {
 }
 
 /// Whether calls to this address need an API key: a custom one needs a key unless it is on this computer or the local network.
-fn key_required(preset: &Preset, base_url: &str) -> bool {
+pub fn key_required(preset: &Preset, base_url: &str) -> bool {
     if !is_custom_id(&preset.id) {
         return preset.needs_key;
     }
@@ -206,7 +260,7 @@ fn key_required(preset: &Preset, base_url: &str) -> bool {
 }
 
 /// `checkBaseUrl`: https, or http only on this computer or the local network (keys must not travel in the clear).
-fn check_base_url(url: &str) -> Option<&'static str> {
+pub fn check_base_url(url: &str) -> Option<&'static str> {
     let Ok(u) = Url::parse(url) else { return Some("Enter a full address, like https://api.example.com/v1.") };
     if !u.username().is_empty() || u.password().is_some_and(|p| !p.is_empty()) {
         return Some("Put the key in the key field, not in the address.");

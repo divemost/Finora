@@ -41,8 +41,10 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 kb-crypto = { path = "crates/kb-crypto" }
 kb-db = { path = "crates/kb-db" }
+kb-assistant = { path = "crates/kb-assistant" }
 kb-core = { path = "crates/kb-core" }
 kb-import = { path = "crates/kb-import" }
+kb-mcp = { path = "crates/kb-mcp" }
 kb-pdf = { path = "crates/kb-pdf" }
 kb-service = { path = "crates/kb-service" }
 kb-session = { path = "crates/kb-session" }

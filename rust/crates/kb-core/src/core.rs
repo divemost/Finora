@@ -134,6 +134,13 @@ impl<S: Store> Core<S> {
         }
         dispatch(self, op, input, actor)
     }
+
+    /// `assistantRefusal` of src/main/assistant-guard.ts for the operations the service answers itself (they do not pass
+    /// `dispatch_checked`): `assistant.disabled` while the assistant is switched off and `op` needs it, else `None`.
+    pub fn assistant_refusal(&self, op: &str, actor: Actor, input: &Value) -> Option<AppError> {
+        (needs_assistant(op, actor, input) && !assistant_enabled(self))
+            .then(|| AppError::new("assistant.disabled", "The assistant is turned off. Turn it on in Settings → Assistant."))
+    }
 }
 
 /// The refusal for an operation that needs a login, or `None` when it may run: only the login operations work while locked.

@@ -2839,10 +2839,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kb-assistant"
+version = "0.0.0"
+dependencies = [
+ "kb-core",
+ "kb-rules",
+ "serde_json",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "kb-cli"
 version = "0.0.0"
 dependencies = [
  "hex",
+ "kb-assistant",
  "kb-core",
  "kb-crypto",
  "kb-db",
@@ -2933,6 +2945,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kb-mcp"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "kb-oseal"
 version = "0.0.0"
 dependencies = [
@@ -2983,9 +3003,11 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "flate2",
+ "kb-assistant",
  "kb-core",
  "kb-crypto",
  "kb-db",
+ "kb-mcp",
  "kb-oseal",
  "kb-pdf",
  "kb-session",

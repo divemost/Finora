@@ -1,0 +1,26 @@
+{
+  "name": "mcp.desktopAdd keeps every other key and the order (integer-like keys first, numbers as JavaScript prints them), the old file is backed up",
+  "service": true,
+  "platform": "linux",
+  "exec": [],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\n  \"theme\": \"dark\",\n  \"n\": 1.0,\n  \"big\": 1e21,\n  \"10\": \"ten\",\n  \"mcpServers\": {\n    \"other\": {\"command\": \"node\", \"args\": [\"a.js\"], \"env\": {\"KEY\": \"x\"}}\n  },\n  \"2\": [1, {\"a\": null}],\n  \"last\": \"ünï\\u0001\"\n}"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/home/.config/Claude/claude_desktop_config.json"
+  ]
+}

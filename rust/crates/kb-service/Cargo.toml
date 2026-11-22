@@ -10,9 +10,11 @@ publish.workspace = true
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 flate2.workspace = true
+kb-assistant.workspace = true
 kb-core.workspace = true
 kb-crypto.workspace = true
 kb-db.workspace = true
+kb-mcp.workspace = true
 kb-oseal = { path = "../kb-oseal" }
 kb-pdf.workspace = true
 kb-session.workspace = true

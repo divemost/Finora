@@ -1,0 +1,197 @@
+{
+  "name": "assistant.addProvider: names, addresses (https, or http only on this computer or network, no credentials) and model lengths are validated; the accepted ones are listed and the last is in use",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "  ",
+        "baseUrl": "https://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+        "baseUrl": "https://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "not a url",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "ftp://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "https://user:pw@a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "https://a.example.com/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "https://a.example.com/v1",
+        "chatModel": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "https://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A"
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "https://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": "",
+        "extra": 1
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://localhost:11434/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://192.168.1.20:8080/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://127.0.0.1/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://[::1]:5000/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://printer.local/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://172.20.0.1/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "http://172.32.0.1/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "  Trimmed  ",
+        "baseUrl": "  https://a.example.com/v1  ",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "settings.get",
+      "input": {}
+    }
+  ]
+}

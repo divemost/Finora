@@ -1,0 +1,63 @@
+{
+  "name": "All eight assistant operations are auth.locked while the app is locked, and nothing was sent",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "@lock"
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.clearKey",
+      "input": {}
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "https://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.renameProvider",
+      "input": {
+        "id": "custom-0123456789ab",
+        "name": "n"
+      }
+    },
+    {
+      "op": "assistant.removeProvider",
+      "input": {
+        "id": "custom-0123456789ab"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatModel": "claude-opus-5-5"
+      }
+    },
+    {
+      "op": "@unlock"
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

@@ -42,6 +42,6 @@ fn core_service_runs_ported_ops_and_refuses_the_rest() {
     block_on(s.invoke("auth.unlock", json!({ "password": DEMO_PASSWORD }))).unwrap();
     let accounts = block_on(s.invoke("accounts.list", json!({}))).unwrap();
     assert_eq!(accounts.as_array().unwrap().len(), 2);
-    assert_eq!(block_on(s.invoke("assistant.status", json!({}))).unwrap_err().code, "op.not_ported");
+    assert_eq!(block_on(s.invoke("assistant.send", json!({ "text": "hi" }))).unwrap_err().code, "op.not_ported");
     assert!(block_on(s.invoke("categories.list", json!({}))).unwrap().as_array().unwrap().len() >= 4);
 }

@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 hex.workspace = true
+kb-assistant.workspace = true
 kb-core.workspace = true
 kb-crypto.workspace = true
 kb-db.workspace = true

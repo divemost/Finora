@@ -1,0 +1,72 @@
+{
+  "name": "assistant.setKey: a provider that is not in use is checked at its own address and its key kept under its own name; without a provider the one in use is checked; clearKey only forgets the key of the one in use",
+  "service": true,
+  "http": [
+    {
+      "url": "https://openrouter.ai/api/v1/models",
+      "body": "{\"data\":[{\"id\":\"openrouter/auto\"}]}"
+    },
+    {
+      "url": "https://openrouter.ai/api/v1/models",
+      "body": "{\"data\":[{\"id\":\"openrouter/auto\"}]}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "body": "{\"data\":[]}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "openrouter"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "openrouter"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.clearKey",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "anthropic"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1",
+        "provider": "anthropic"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

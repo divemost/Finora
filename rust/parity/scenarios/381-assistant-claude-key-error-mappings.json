@@ -1,0 +1,111 @@
+{
+  "name": "assistant.setKey: a refused Claude key is assistant.bad_key with the text for 401, 403, 404, 400 (the body worded as the SDK words it), 422 and others; nothing is stored",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 401,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 403,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"no\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 404,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"missing\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 400,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"bad request here\"}}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 400,
+      "body": "{\"message\":\"plain message\"}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 400,
+      "body": "oops this is not json"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 400,
+      "body": ""
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 422,
+      "body": "{\"type\":\"error\"}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 418,
+      "body": "teapot"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

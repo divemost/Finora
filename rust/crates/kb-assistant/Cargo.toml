@@ -1,0 +1,16 @@
+[package]
+name = "kb-assistant"
+version = "0.0.0"
+description = "The in-app assistant's base: AI providers (Claude and the OpenAI-compatible servers), the HTTP seam they talk through, the SSE parser, the tool table with its permissions and the privacy masking of every tool result"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kb-core.workspace = true
+kb-rules = { path = "../kb-rules" }
+serde_json.workspace = true
+# `new URL(address).host` of the address shown to the person (providers/mod.rs).
+url = "2"
+zeroize.workspace = true

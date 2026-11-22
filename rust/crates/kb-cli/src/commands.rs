@@ -76,7 +76,8 @@ const HELP: &str = "commands:
   transfer-open <file> <outDb> <nowSeconds> password <password> [code] | recovery <key>
   transfer-make <specFile> <dbFile> <out>   spec: header fields, masterHex, vault, slots
   sync-make <keyhex> <out>                  stdin: {header, payload}
-  sync-open <keyhex> <file>                 stdin: expected header entries; prints the payload";
+  sync-open <keyhex> <file>                 stdin: expected header entries; prints the payload
+  assistant-compact <op>                    stdin: {data, input?}; prints {text}: the tool result the assistant gets (masked, cut)";
 
 pub fn run(args: &[String]) -> Result<String, CliError> {
     let arg = |i: usize| -> Result<&str, CliError> {
@@ -85,6 +86,10 @@ pub fn run(args: &[String]) -> Result<String, CliError> {
     match arg(0)? {
         "help" => Ok(HELP.into()),
         "scenario" => crate::scenario::run(arg(1)?),
+        "assistant-compact" => {
+            let doc: Value = serde_json::from_str(&stdin()?)?;
+            Ok(json!({ "text": kb_assistant::tools::compact_result(arg(1)?, &doc["data"], doc.get("input")) }).to_string())
+        }
         "db-create" => {
             let schema: u32 = arg(3)?.parse().map_err(|_| CliError { code: "usage".into(), message: "schema must be a number".into() })?;
             let store = open(arg(1)?, arg(2)?, false)?;

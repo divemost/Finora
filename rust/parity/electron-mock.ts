@@ -17,6 +17,17 @@ export interface MockState {
   requests?: { method: string; url: string; body: string | null }[]
   /** What `session.secrets()` hands out (invented account, master key and vault); set by the scenario runner. */
   secrets?: unknown
+  /** The answers of the programs the MCP setup runs (`exec` of a scenario), in order; undefined runs the real ones. */
+  exec?: ExecEntry[]
+  /** The programs run; the scenario runner prints them as `commands`. */
+  commands?: { file: string; args: string[] }[]
+  /** Whether the app counts as installed (`app.isPackaged`): the helper program is then in `process.resourcesPath`. */
+  packaged?: boolean
+}
+export interface ExecEntry {
+  ok?: boolean
+  out?: string
+  err?: string
 }
 export interface HttpEntry {
   url: string
@@ -40,9 +51,16 @@ async function fakeFetch(state: MockState, url: unknown, init?: { method?: strin
   return new Response(served, { status: next.status ?? 200 })
 }
 
+/** Electron's `net.fetch` on the recorded answers. The Anthropic SDK (the key check of `assistant.setKey`) calls the global fetch instead: the same answers serve it. */
+function netFetch(state: MockState) {
+  const fetch = vi.fn((url: unknown, init?: { method?: string; body?: unknown }) => fakeFetch(state, url, init))
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
 export const electronMock = (state: MockState) => ({
-  net: { fetch: vi.fn((url: unknown, init?: { method?: string; body?: unknown }) => fakeFetch(state, url, init)) },
-  app: { getPath: () => state.userData, getName: () => 'Kasboek', getVersion: () => '0.0.0', isPackaged: false, getPreferredSystemLanguages: () => state.languages },
+  net: { fetch: netFetch(state) },
+  app: { getPath: () => state.userData, getName: () => 'Kasboek', getVersion: () => '0.0.0', get isPackaged() { return state.packaged ?? false }, getPreferredSystemLanguages: () => state.languages },
   BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => undefined },
   dialog: {
     // `showOpenDialog(win, opts)` or `showOpenDialog(opts)`; the folder picker is an open dialog too.
@@ -59,6 +77,18 @@ export const electronMock = (state: MockState) => ({
   shell: { openPath: async () => '', openExternal: async () => undefined },
   powerMonitor: { on: vi.fn() },
   nativeTheme: {}
+})
+
+/** `node:child_process` whose `execFile` answers from `state.exec` when a scenario has one (what `fakeExec` of kb-cli does). */
+export const childProcessMock = (state: MockState, actual: typeof import('node:child_process')) => ({
+  ...actual,
+  execFile: (file: string, args: string[], opts: unknown, cb: (err: Error | null, stdout: string, stderr: string) => void) => {
+    if (!state.exec) return (actual.execFile as (...a: unknown[]) => unknown)(file, args, opts, cb)
+    state.commands?.push({ file, args })
+    const next = state.exec.shift()
+    setImmediate(() => cb(next?.ok ? null : new Error('failed'), next?.out ?? '', next?.err ?? ''))
+    return undefined
+  }
 })
 
 export const sessionMock = (state: MockState) => ({

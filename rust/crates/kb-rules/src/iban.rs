@@ -299,6 +299,42 @@ pub fn mask_account(iban: &str) -> String {
     grouped(&hidden)
 }
 
+/// `maskAccount` of src/shared/iban.ts: an account number as a whole value (a field that holds one, as the assistant's tool results
+/// have): `CC…1234` for an IBAN, never more than the country and the last four characters, also when it is not a valid one (a local
+/// number such as `123-4567890-12` gives `…9012`, and a value of four characters or fewer gives `…`). A value that is already masked
+/// stays. Not the same as [`mask_account`], which draws the number for the screen.
+pub fn mask_account_value(text: &str) -> String {
+    let folded = fold(text);
+    let v: Vec<u16> = folded.trim_matches(is_js_space).encode_utf16().collect();
+    let (dots, letter, digit) =
+        (0x2026u16, |u: u16| u8::try_from(u).is_ok_and(|b| b.is_ascii_alphabetic()), |u: u16| (0x30..=0x39).contains(&u));
+    // `^(?:[A-Za-z]{2})?…\d{0,4}$`: already masked.
+    let after = if v.len() >= 3 && letter(v[0]) && letter(v[1]) && v[2] == dots {
+        3
+    } else if v.first() == Some(&dots) {
+        1
+    } else {
+        v.len() + 1
+    };
+    if after <= v.len() && v.len() - after <= 4 && v[after..].iter().all(|&u| digit(u)) {
+        return String::from_utf16_lossy(&v);
+    }
+    let masked = ibans_hidden(&v);
+    if masked != v {
+        return String::from_utf16_lossy(&masked);
+    }
+    let compact: Vec<u16> = v.iter().copied().filter(|&u| !is_sep(u)).collect();
+    if compact.len() <= 4 {
+        return "\u{2026}".to_owned();
+    }
+    let cc = if compact.len() >= 9 && letter(compact[0]) && letter(compact[1]) {
+        String::from_utf16_lossy(&compact[..2])
+    } else {
+        String::new()
+    };
+    format!("{cc}\u{2026}{}", String::from_utf16_lossy(&compact[compact.len() - 4..]))
+}
+
 /// What to put on screen: the number in groups of four when `reveal` is set (the eye is held), else `mask_account`.
 pub fn shown_account(iban: &str, reveal: bool) -> String {
     if reveal {
@@ -311,6 +347,22 @@ pub fn shown_account(iban: &str, reveal: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn account_as_a_whole_value() {
+        assert_eq!(mask_account_value("NL91ABNA0417164300"), "NL\u{2026}4300");
+        assert_eq!(mask_account_value(" nl91 abna 0417 1643 00 "), "NL\u{2026}4300");
+        assert_eq!(mask_account_value("123-4567890-12"), "\u{2026}9012");
+        assert_eq!(mask_account_value("AB-1234-5678-9"), "AB\u{2026}6789");
+        assert_eq!(mask_account_value("AB123456"), "\u{2026}3456");
+        assert_eq!(mask_account_value("12 34"), "\u{2026}");
+        assert_eq!(mask_account_value(""), "\u{2026}");
+        // A value that is already masked stays.
+        for masked in ["NL\u{2026}4300", "\u{2026}9012", "\u{2026}", "BE\u{2026}"] {
+            assert_eq!(mask_account_value(masked), masked);
+        }
+        assert_eq!(mask_account_value("NL\u{2026}43001"), "\u{2026}3001");
+    }
 
     #[test]
     fn account_display() {

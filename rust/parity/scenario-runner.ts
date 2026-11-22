@@ -13,14 +13,16 @@
 // scenario is its temporary folder, and that folder in a result string is printed as `$tmp` again. `service` is for the Rust
 // side only (the app's `dispatch` has the desktop operations itself). The step `@clock {at}` moves the fake clock (Date only), a
 // `token` of a result is masked as `<token>`, and `session.secrets()` hands out an invented account (the export operations).
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// The random id of a custom AI provider (`custom-` and 12 hex digits) is printed as `custom-<id>`, and `"$custom"` in an input stands
+// for the latest one a result named in `aiProvider`.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { vi } from 'vitest'
 import type { Db, openDatabase } from '@core/database'
 import type { fxChanged } from '@core/fx'
 import type { resetImportedSettings } from '@core/settings'
-import type { HttpEntry, MockState } from './electron-mock'
+import type { ExecEntry, HttpEntry, MockState } from './electron-mock'
 
 /** An invented key that protects nothing (the same as scenario.rs). */
 export const SCENARIO_KEY = '5a5a5a5a5a5a5a5a00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff'
@@ -42,6 +44,10 @@ export interface Scenario {
   dialogs?: (string | null)[]
   http?: HttpEntry[]
   readFiles?: string[]
+  /** Answers of the programs the MCP setup runs; also puts the scenario on an invented computer (see scenario.rs). */
+  exec?: ExecEntry[]
+  /** The system (`process.platform`) the scenario is for; the spec skips it elsewhere. */
+  platform?: string
 }
 export interface Outcome {
   results: unknown[]
@@ -49,6 +55,7 @@ export interface Outcome {
   prefsFile: string | null
   requests?: { method: string; url: string; body: string | null }[]
   files?: Record<string, string | null>
+  commands?: { file: string; args: string[] }[]
 }
 
 type Dispatch = (op: string, input: unknown, actor: 'user' | 'assistant' | 'system') => Promise<unknown>
@@ -75,7 +82,9 @@ const scenarioSecrets = () => ({
 })
 
 const isTimeColumn = (name: string): boolean => name === 'at' || name.endsWith('_at')
-const maskUid = (s: string): string => s.replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/g, '<uid>')
+/** A custom AI provider's id is random (`custom-` and 12 hex digits): printed as `custom-<id>`. */
+const maskCustom = (s: string): string => s.replace(/custom-[0-9a-f]{12}(?![0-9a-f])/g, 'custom-<id>')
+const maskUid = (s: string): string => maskCustom(s.replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/g, '<uid>'))
 
 function cell(value: unknown, column: string): unknown {
   if (value === null || value === undefined) return null
@@ -86,13 +95,40 @@ function cell(value: unknown, column: string): unknown {
 }
 
 function maskResult(value: unknown): unknown {
+  if (typeof value === 'string') return maskCustom(value)
   if (Array.isArray(value)) return value.map(maskResult)
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [k, (k === 'createdAt' || k === 'updatedAt' || k === 'committedAt') && typeof v === 'string' ? '<time>' : k === 'sessionId' && typeof v === 'string' ? '<session>' : k === 'token' && typeof v === 'string' ? '<token>' : maskResult(v)])
+      Object.entries(value).map(([k, v]) => [maskCustom(k), (k === 'createdAt' || k === 'updatedAt' || k === 'committedAt') && typeof v === 'string' ? '<time>' : k === 'sessionId' && typeof v === 'string' ? '<session>' : k === 'token' && typeof v === 'string' ? '<token>' : maskResult(v)])
     )
   }
   return value
+}
+
+/** The variables and the property of the process that tell the app where its home folder and its resources are. */
+const COMPUTER_ENV = ['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME', 'PATH', 'APPDATA', 'LOCALAPPDATA'] as const
+
+/** `exec` of a scenario puts the app on an invented computer: the home folder is `dir/home`, no PATH, the helper program in
+ *  `dir/resources`, and the app counts as installed. Returns what puts the real one back. */
+function inventedComputer(dir: string, state: MockState, exec: ExecEntry[]): () => void {
+  const saved = Object.fromEntries(COMPUTER_ENV.map((k) => [k, process.env[k]]))
+  const proc = process as unknown as { resourcesPath?: string }
+  const resources = proc.resourcesPath
+  process.env.HOME = process.env.USERPROFILE = join(dir, 'home')
+  delete process.env.XDG_CONFIG_HOME
+  process.env.PATH = ''
+  state.exec = [...exec]
+  state.commands = []
+  state.packaged = true
+  proc.resourcesPath = join(dir, 'resources')
+  return () => {
+    for (const k of COMPUTER_ENV) if (saved[k] === undefined) delete process.env[k]
+    else process.env[k] = saved[k]
+    proc.resourcesPath = resources
+    state.exec = undefined
+    state.commands = undefined
+    state.packaged = false
+  }
 }
 
 /** Replaces `$tmp` in every string by `dir`, or (reverse) `dir` by `$tmp`. */
@@ -100,6 +136,14 @@ function mapStrings(value: unknown, f: (s: string) => string): unknown {
   if (typeof value === 'string') return f(value)
   if (Array.isArray(value)) return value.map((v) => mapStrings(v, f))
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mapStrings(v, f)]))
+  return value
+}
+
+/** Replaces the string "$custom" anywhere in an input by the id of the latest custom AI provider a result named (its `aiProvider`). */
+function withCustom(value: unknown, id: string | null): unknown {
+  if (value === '$custom') return id
+  if (Array.isArray(value)) return value.map((v) => withCustom(v, id))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withCustom(v, id)]))
   return value
 }
 
@@ -154,6 +198,7 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
   state.languages = scenario.languages ?? ['en']
   state.unlocked = true
   state.secrets = scenarioSecrets()
+  const restoreComputer = scenario.exec ? inventedComputer(dir, state, scenario.exec) : () => {}
   const app = await env.load()
   const { dispatch, fxChanged, resetImportedSettings } = app
   const db = app.openDatabase(join(dir, 'kasboek.db'), SCENARIO_KEY)
@@ -164,6 +209,7 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
   try {
     const results: unknown[] = []
     let session: string | null = null
+    let custom: string | null = null
     for (const step of scenario.steps) {
       let result: unknown
       switch (step.op) {
@@ -178,6 +224,17 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
         case '@clock':
           vi.setSystemTime(new Date((step.input as { at: string }).at))
           result = { ok: true, data: null }
+          break
+        case '@writeFile':
+          {
+            const { path, text } = step.input as { path: string; text: string | null }
+            if (text === null) rmSync(path)
+            else {
+              mkdirSync(dirname(path), { recursive: true })
+              writeFileSync(path, text)
+            }
+            result = { ok: true, data: null }
+          }
           break
         case '@sql':
           db.exec((step.input as { sql: string }).sql)
@@ -194,10 +251,12 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
           }
           break
         default:
-          result = await dispatch(step.op, step.input === undefined ? null : withSession(step.input, session), step.actor ?? 'user')
+          result = await dispatch(step.op, step.input === undefined ? null : withCustom(withSession(step.input, session), custom), step.actor ?? 'user')
       }
       const found = (result as { ok?: boolean; data?: { sessionId?: unknown } } | undefined)?.data?.sessionId
       if (typeof found === 'string') session = found
+      const provider = (result as { data?: { aiProvider?: unknown } } | undefined)?.data?.aiProvider
+      if (typeof provider === 'string' && /^custom-[0-9a-f]{12}$/.test(provider)) custom = provider
       results.push(unTmp(maskResult(JSON.parse(JSON.stringify(result)))))
     }
     let prefsFile: string | null = null
@@ -208,11 +267,12 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
     }
     const outcome: Outcome = { results, dump: unTmp(dump(db)) as Outcome['dump'], prefsFile }
     if (requests.length > 0) outcome.requests = unTmp(requests) as typeof requests
+    if (state.commands && state.commands.length > 0) outcome.commands = unTmp(state.commands) as NonNullable<Outcome['commands']>
     if (scenario.readFiles) {
       outcome.files = Object.fromEntries(
         scenario.readFiles.map((path, i) => {
           try {
-            return [original.readFiles![i]!, readFileSync(path, 'utf8')]
+            return [original.readFiles![i]!, unTmp(readFileSync(path, 'utf8'))]
           } catch {
             return [original.readFiles![i]!, null]
           }
@@ -222,6 +282,7 @@ export async function runScenario(original: Scenario, env: RunnerEnv): Promise<O
     return outcome
   } finally {
     vi.useRealTimers()
+    restoreComputer()
     db.close()
     rmSync(dir, { recursive: true, force: true })
   }

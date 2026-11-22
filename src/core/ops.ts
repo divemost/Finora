@@ -427,6 +427,7 @@ export async function runOp<K extends OpName>(
 
 /** Never store secrets in the audit log. */
 function redact(name: string, input: unknown): string {
-  if (/^(auth|transfer|backup|prefs|insights)\./.test(name)) return '{}'
+  // `assistant.setKey` carries the provider's API key, which lives only in the encrypted secrets table.
+  if (/^(auth|transfer|backup|prefs|insights)\./.test(name) || name === 'assistant.setKey') return '{}'
   return JSON.stringify(input)
 }
