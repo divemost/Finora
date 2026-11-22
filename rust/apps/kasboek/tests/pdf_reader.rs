@@ -11,7 +11,6 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 #[path = "../../../crates/kb-pdf/tests/support/mod.rs"]
 mod support;
@@ -53,6 +52,7 @@ fn analyze(service: &CoreService, bytes: &[u8]) -> Result<Value, AppError> {
     call(service, "import.analyzePdf", json!({ "fileName": "statement.pdf", "contentBase64": base64(bytes), "accountId": 1 }))
 }
 
+#[cfg(target_os = "linux")]
 /// A one-page PDF whose content stream is `mib` MiB of zeros, a few hundred KB deflated: each MiB is compressed on its own (full
 /// flush) and the compressed piece is repeated.
 fn bomb(mib: usize) -> Vec<u8> {
@@ -101,9 +101,15 @@ fn bomb(mib: usize) -> Vec<u8> {
 fn the_app_started_as_the_reader_touches_nothing_and_answers_in_json_lines() {
     // An empty environment but for a home that must stay empty: no preferences, no data folder, no log, no window.
     let home = tempfile::tempdir().unwrap();
-    let mut child = Command::new(EXE)
-        .arg("--pdf-reader")
-        .env_clear()
+    let mut command = Command::new(EXE);
+    command.arg("--pdf-reader").env_clear();
+    // Windows does not start a process without its system folder.
+    for name in ["SystemRoot", "WINDIR"].into_iter().filter(|_| cfg!(windows)) {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    let mut child = command
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path())
         .env("XDG_DATA_HOME", home.path())
@@ -172,6 +178,7 @@ fn a_damaged_or_hostile_file_gets_an_error_code_and_never_hangs_the_app() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_decompression_bomb_hits_the_memory_cap_of_the_app() {
+    use std::time::{Duration, Instant};
     let (service, _dir) = rig();
     // 1.25 GiB of zeros in one content stream, under 2 MB deflated; the cap is 1 GiB of live memory.
     let bomb = bomb(1280);

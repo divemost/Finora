@@ -54,7 +54,7 @@ impl Rig {
     }
 
     fn config_dir(&self) -> PathBuf {
-        self.dir.path().join("home/.config/Claude")
+        self.dir.path().join("home").join(".config").join("Claude")
     }
 
     fn config(&self) -> PathBuf {
@@ -69,7 +69,7 @@ impl Rig {
 #[test]
 fn the_status_names_what_claude_is_told_and_what_is_there() {
     let r = rig(vec![]);
-    let helper = r.dir.path().join("resources/kasboek-mcp").to_string_lossy().into_owned();
+    let helper = r.dir.path().join("resources").join("kasboek-mcp").to_string_lossy().into_owned();
     let data = r.dir.path().join("data").to_string_lossy().into_owned();
     let s = r.call("mcp.setupStatus").unwrap();
     assert_eq!(
@@ -85,7 +85,7 @@ fn the_status_names_what_claude_is_told_and_what_is_there() {
     );
     std::fs::create_dir_all(r.config_dir()).unwrap();
     std::fs::create_dir_all(r.dir.path().join("resources")).unwrap();
-    std::fs::write(r.dir.path().join("resources/kasboek-mcp"), "").unwrap();
+    std::fs::write(r.dir.path().join("resources").join("kasboek-mcp"), "").unwrap();
     let s = r.call("mcp.setupStatus").unwrap();
     assert_eq!(s["helperFound"], true);
     assert_eq!(s["desktop"], json!({ "configPath": r.config().to_string_lossy(), "state": "absent" }));
@@ -125,7 +125,7 @@ fn a_config_that_is_not_json_is_refused_and_left_as_it_is() {
 fn claude_code_is_run_with_the_arguments_of_the_typescript_app() {
     let r = rig(vec![said(true, ""), said(true, "added"), said(true, "removed")]);
     assert_eq!(r.call("mcp.codeAdd").unwrap_err().code, "mcp.no_code");
-    let exe = r.dir.path().join("home/.local/bin/claude");
+    let exe = r.dir.path().join("home").join(".local").join("bin").join("claude");
     std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
     std::fs::write(&exe, "").unwrap();
     assert_eq!(r.call("mcp.codeAdd").unwrap(), json!({ "ok": true }));

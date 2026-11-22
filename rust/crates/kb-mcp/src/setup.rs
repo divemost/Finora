@@ -352,7 +352,7 @@ mod tests {
 
     impl Computer {
         fn config(&self) -> PathBuf {
-            self.dir.path().join("home/.config/Claude/claude_desktop_config.json")
+            self.dir.path().join("home").join(".config").join("Claude").join("claude_desktop_config.json")
         }
 
         fn write_config(&self, text: &str) {
@@ -361,7 +361,7 @@ mod tests {
         }
 
         fn install_claude_code(&self) -> PathBuf {
-            let exe = self.dir.path().join("home/.local/bin/claude");
+            let exe = self.dir.path().join("home").join(".local").join("bin").join("claude");
             std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
             std::fs::write(&exe, "").unwrap();
             exe
@@ -372,7 +372,7 @@ mod tests {
     fn the_entry_names_the_helper_and_the_data_folder() {
         let c = computer("linux", vec![]);
         let entry = c.setup.server_entry();
-        assert_eq!(entry.command, c.dir.path().join("resources/kasboek-mcp").to_string_lossy());
+        assert_eq!(entry.command, c.dir.path().join("resources").join("kasboek-mcp").to_string_lossy());
         assert_eq!(entry.args, ["--data-dir".to_owned(), c.dir.path().join("data").to_string_lossy().into_owned()]);
     }
 
@@ -455,7 +455,7 @@ mod tests {
         assert_eq!(s.desktop.unwrap().state, EntryState::Outdated);
         assert!(s.code.is_none());
         std::fs::create_dir_all(c.dir.path().join("resources")).unwrap();
-        std::fs::write(c.dir.path().join("resources/kasboek-mcp"), "").unwrap();
+        std::fs::write(c.dir.path().join("resources").join("kasboek-mcp"), "").unwrap();
         c.setup.add_to_desktop("s").unwrap();
         let s = c.setup.status();
         assert!(s.helper_found);

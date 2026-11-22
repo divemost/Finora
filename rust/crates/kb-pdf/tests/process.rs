@@ -22,15 +22,15 @@ fn in_child(bytes: &[u8]) -> Result<PdfText, PdfError> {
 /// Runs the reader process by hand with the given environment; returns its stdout lines and the exit code.
 fn raw(bytes: &[u8], env: &[(&str, &str)]) -> (Vec<String>, i32, Duration) {
     let started = Instant::now();
-    let mut child = Command::new(EXE)
-        .arg("--pdf-reader")
-        .env_clear()
-        .envs(env.iter().copied())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut command = Command::new(EXE);
+    command.arg("--pdf-reader").env_clear();
+    // Windows does not start a process without its system folder.
+    for name in ["SystemRoot", "WINDIR"].into_iter().filter(|_| cfg!(windows)) {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    let mut child = command.envs(env.iter().copied()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let data = bytes.to_vec();
     let writer = std::thread::spawn(move || {
