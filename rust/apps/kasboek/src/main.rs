@@ -28,6 +28,8 @@ mod pages;
 mod prefs;
 mod setup_rules;
 mod shot;
+#[cfg(test)]
+mod testkit;
 mod titlebar;
 mod view;
 

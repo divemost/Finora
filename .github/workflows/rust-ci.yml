@@ -39,7 +39,9 @@ jobs:
   rust:
     name: ${{ matrix.os_name }}-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # macOS Intel (slow, release build about 24 minutes) and Windows need more than 60 minutes in total; every long step has a limit of
+    # its own, so that a hang fails that step instead of using up the job.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -117,15 +119,26 @@ jobs:
           fi
 
       - name: Build (release)
+        timeout-minutes: 45
         run: cargo build --workspace --release --locked --manifest-path rust/Cargo.toml
       # The dev drivers of the parity suite (feature parity; never shipped): kb-rules-cli, kb-pdf-cli, kb-session-cli.
       - name: Build the parity drivers (parity feature)
+        timeout-minutes: 30
         run: cargo build -p kb-rules -p kb-pdf -p kb-session --features parity --bins --release --locked --manifest-path rust/Cargo.toml
+      # The tests of the app crate run one after the other with their names printed, so that a hang shows which test it is. The
+      # Slint tests of the crate share one thread of their own (src/testkit.rs) and fail by name when one takes too long.
+      - name: Test the app crate, one test at a time (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        run: cargo test -p kasboek --locked --manifest-path rust/Cargo.toml -- --test-threads=1 --nocapture
       - name: Test
+        timeout-minutes: 30
         run: cargo test --workspace --locked --manifest-path rust/Cargo.toml
       - name: Test kb-pdf against the real reader process (parity feature)
+        timeout-minutes: 15
         run: cargo test -p kb-pdf --features parity --locked --manifest-path rust/Cargo.toml
       - name: Clippy (warnings are errors)
+        timeout-minutes: 30
         run: |
           cargo clippy --workspace --all-targets --locked --manifest-path rust/Cargo.toml -- -D warnings
           cargo clippy -p kb-rules -p kb-pdf -p kb-session --features parity --all-targets --locked --manifest-path rust/Cargo.toml -- -D warnings
@@ -159,6 +172,7 @@ jobs:
       # The specs find the binaries in rust/target/release; the variables say so explicitly and the step fails early when one is missing.
       # KB_TS_ROOT is not set: src/ of this branch is the TypeScript the specs compare with (see the header).
       - name: Parity suite (TypeScript core against kb-cli, kb-rules-cli, kb-pdf-cli, kb-session-cli)
+        timeout-minutes: 40
         shell: bash
         env:
           KB_PARITY_TMP: ${{ runner.temp }}

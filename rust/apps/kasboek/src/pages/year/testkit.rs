@@ -1,58 +1,14 @@
-//! What the tests of Year and Net worth share: a window and an app on a temporary core, and the queue the answers of the
-//! background calls come back through (there is no event loop in a test; the test empties the queue with `pump`).
+//! What the tests of Year and Net worth share: a window and an app on a temporary core.
 use crate::app::{Config, Ctl};
 use crate::prefs::Prefs;
-use crate::view::Res;
+use crate::testkit::hook;
 use crate::{App, DateCheck, Rules};
 use kb_service::{block_on, AppService};
-use kb_ui::shot;
 use serde_json::{json, Value};
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::ComponentHandle;
 use std::rc::Rc;
 use std::sync::Arc;
-
-pub(crate) mod hook {
-    use super::*;
-    use std::cell::{Cell, RefCell};
-    use std::sync::mpsc::{channel, Receiver, Sender};
-
-    type Job = Box<dyn FnOnce() + Send>;
-
-    // One queue per test thread: the tests of the two pages run side by side.
-    thread_local! {
-        static QUEUE: RefCell<Option<(Sender<Job>, Receiver<Job>)>> = const { RefCell::new(None) };
-        static OUTSTANDING: Cell<usize> = const { Cell::new(0) };
-    }
-
-    pub fn install() {
-        QUEUE.with(|q| *q.borrow_mut() = Some(channel()));
-    }
-
-    pub fn active() -> bool {
-        QUEUE.with(|q| q.borrow().is_some())
-    }
-
-    pub fn run(service: Arc<dyn AppService>, op: &'static str, input: Value, then: Box<dyn FnOnce(Res) + Send>) {
-        OUTSTANDING.with(|o| o.set(o.get() + 1));
-        let tx = QUEUE.with(|q| q.borrow().as_ref().map(|q| q.0.clone())).expect("installed");
-        std::thread::spawn(move || {
-            let res = block_on(service.invoke(op, input));
-            let _ = tx.send(Box::new(move || then(res)));
-        });
-    }
-
-    /// Runs the answers that arrive, until no call is outstanding (an answer may start the next call).
-    pub fn pump() {
-        while OUTSTANDING.with(Cell::get) > 0 {
-            let job = QUEUE.with(|q| q.borrow().as_ref().and_then(|q| q.1.recv_timeout(std::time::Duration::from_millis(20)).ok()));
-            if let Some(job) = job {
-                job();
-                OUTSTANDING.with(|o| o.set(o.get() - 1));
-            }
-        }
-    }
-}
 
 pub(crate) struct Harness {
     pub ui: App,
@@ -63,7 +19,7 @@ pub(crate) struct Harness {
 
 impl Harness {
     pub fn new(service: Arc<dyn AppService>, theme: &str, lang: &str) -> Self {
-        let window = shot::install();
+        let window = crate::testkit::window();
         let ui = App::new().expect("ui");
         kb_ui::wire_rules!(&ui);
         let prefs = Prefs { theme: theme.into(), language: lang.into(), ..Prefs::default() };
