@@ -130,13 +130,13 @@ jobs:
       - name: Test the app crate, one test at a time (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 15
-        run: cargo test -p kasboek --locked --manifest-path rust/Cargo.toml -- --test-threads=1 --nocapture
+        run: cargo test --no-fail-fast -p kasboek --locked --manifest-path rust/Cargo.toml -- --test-threads=1 --nocapture
       - name: Test
         timeout-minutes: 30
-        run: cargo test --workspace --locked --manifest-path rust/Cargo.toml
+        run: cargo test --no-fail-fast --workspace --locked --manifest-path rust/Cargo.toml
       - name: Test kb-pdf against the real reader process (parity feature)
         timeout-minutes: 15
-        run: cargo test -p kb-pdf --features parity --locked --manifest-path rust/Cargo.toml
+        run: cargo test --no-fail-fast -p kb-pdf --features parity --locked --manifest-path rust/Cargo.toml
       - name: Clippy (warnings are errors)
         timeout-minutes: 30
         run: |
@@ -161,13 +161,13 @@ jobs:
           security unlock-keychain -p kasboek-ci "$keychain"
           security default-keychain -d user -s "$keychain"
           security list-keychains -d user -s "$keychain"
-          cargo test -p kb-oseal --test real_os --locked --manifest-path rust/Cargo.toml -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/oseal.log"
+          cargo test --no-fail-fast -p kb-oseal --test real_os --locked --manifest-path rust/Cargo.toml -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/oseal.log"
           if grep -q "SKIPPED" "$RUNNER_TEMP/oseal.log"; then
             echo "::warning::kb-oseal macOS tests skipped: the keychain could not be used on this runner (see the log lines marked SKIPPED)"
           fi
       - name: kb-oseal real OS (Windows, DPAPI)
         if: runner.os == 'Windows'
-        run: cargo test -p kb-oseal --test real_os --locked --manifest-path rust/Cargo.toml -- --nocapture
+        run: cargo test --no-fail-fast -p kb-oseal --test real_os --locked --manifest-path rust/Cargo.toml -- --nocapture
 
       # The specs find the binaries in rust/target/release; the variables say so explicitly and the step fails early when one is missing.
       # KB_TS_ROOT is not set: src/ of this branch is the TypeScript the specs compare with (see the header).

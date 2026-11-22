@@ -359,7 +359,17 @@ mod tests {
     use std::net::TcpListener;
     use std::sync::mpsc::{channel, Receiver};
 
+    /// The length of the body a request announces, once its head is complete: (end of the head, Content-Length).
+    fn head_of(seen: &[u8]) -> Option<(usize, usize)> {
+        let end = seen.windows(4).position(|w| w == b"\r\n\r\n")? + 4;
+        let head = String::from_utf8_lossy(&seen[..end]).to_lowercase();
+        let length = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+        Some((end, length))
+    }
+
     /// A server on a free loopback port that answers each connection with the next reply and sends back the request it read.
+    /// It reads the whole request, body included, before it answers: closing a connection with unread data makes Windows reset it
+    /// and the client then reports the reset instead of the reply.
     fn serve(replies: Vec<String>) -> (u16, Receiver<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -369,7 +379,7 @@ mod tests {
                 let Ok((mut conn, _)) = listener.accept() else { return };
                 let mut seen = Vec::new();
                 let mut buf = [0u8; 1024];
-                while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+                while !head_of(&seen).is_some_and(|(end, length)| seen.len() >= end + length) {
                     match conn.read(&mut buf) {
                         Ok(0) | Err(_) => break,
                         Ok(n) => seen.extend_from_slice(&buf[..n]),
