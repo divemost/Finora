@@ -12,13 +12,15 @@ fn serve_once(reply: &'static str) -> (String, std::thread::JoinHandle<String>) 
         let mut seen = Vec::new();
         let mut buf = [0u8; 4096];
         loop {
-            let n = stream.read(&mut buf).unwrap();
+            // A reset (Windows) ends the reading like a close does.
+            let n = stream.read(&mut buf).unwrap_or(0);
             seen.extend_from_slice(&buf[..n]);
             if n == 0 || seen.windows(4).any(|w| w == b"\r\n\r\n") && (!seen.starts_with(b"POST") || seen.ends_with(b"{\"a\":1}")) {
                 break;
             }
         }
-        stream.write_all(reply.as_bytes()).unwrap();
+        // The client may have gone already (a reply above its cap).
+        let _ = stream.write_all(reply.as_bytes());
         String::from_utf8_lossy(&seen).into_owned()
     });
     (url, server)

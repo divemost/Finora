@@ -164,7 +164,7 @@ jobs:
         timeout-minutes: 30
         shell: bash
         working-directory: rust
-        run: cargo test --locked -p kasboek --features dev-start -p kb-service -p kb-session -p kb-i18n -p kb-rules -p kb-ui
+        run: cargo test --no-fail-fast --locked -p kasboek --features dev-start -p kb-service -p kb-session -p kb-i18n -p kb-rules -p kb-ui
 
       - name: Clippy
         timeout-minutes: 30
