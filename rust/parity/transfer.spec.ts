@@ -6,7 +6,7 @@
 // code and text on both sides. All secrets are invented.
 // Needs: cargo build -p kb-cli (rust/target/{release,debug}/kb-cli, or KB_CLI_BIN).
 import { writeFileSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AccountData, Vault } from '@core/account'
 import { totpAt } from '@core/totp'
@@ -264,7 +264,7 @@ describe('Rust exports, TypeScript imports', () => {
       state.db = null
       state.dialogs = []
       const picked = await ts.service.describeTransfer(file)
-      expect(picked).toMatchObject({ fileName: file.split('/').pop(), kind: 'export', mode: 'password', twoFactor: v.totp, hasPassword: true, needsNewPassword: false })
+      expect(picked).toMatchObject({ fileName: basename(file), kind: 'export', mode: 'password', twoFactor: v.totp, hasPassword: true, needsNewPassword: false })
       adopted.calls.length = 0
       const input = v.recovery
         ? { token: picked.token, recoveryKey }

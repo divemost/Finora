@@ -280,11 +280,37 @@ fn with_tmp(value: &mut Value, dir: &str) {
 /// The reverse of `with_tmp`, for the results (the folder differs between the two sides).
 fn mask_tmp(value: &mut Value, dir: &str) {
     match value {
-        Value::String(s) if s.contains(dir) => *s = s.replace(dir, "$tmp"),
+        Value::String(s) if s.contains(dir) => *s = mask_dir(s, dir),
         Value::Array(items) => items.iter_mut().for_each(|v| mask_tmp(v, dir)),
         Value::Object(map) => map.values_mut().for_each(|v| mask_tmp(v, dir)),
         _ => {}
     }
+}
+
+/// `dir` in `text` as `$tmp`. On Windows the TypeScript app joins paths with `\` and this side keeps the `/` a scenario wrote, so
+/// there the separators of the path after `$tmp` are all printed as `/` (mirrored in scenario-runner.ts `maskDir`).
+fn mask_dir(text: &str, dir: &str) -> String {
+    if !cfg!(windows) {
+        return text.replace(dir, "$tmp");
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(dir) {
+        out.push_str(&rest[..at]);
+        out.push_str("$tmp");
+        rest = &rest[at + dir.len()..];
+        while let Some(tail) = rest.strip_prefix(['\\', '/']) {
+            let end = tail.find(|c: char| c.is_whitespace() || "\\/\"'<>|:*?".contains(c)).unwrap_or(tail.len());
+            if end == 0 {
+                break;
+            }
+            out.push('/');
+            out.push_str(&tail[..end]);
+            rest = &tail[end..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// What the steps run against: a bare `Core`, or the service with the fake desktop and network of the scenario.

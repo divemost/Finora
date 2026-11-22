@@ -497,23 +497,34 @@ describe('import scenarios: the app’s own dispatch against kb-core', () => {
   }
 })
 
-describe('a seeded big file (50,000 rows)', () => {
+// The sizes of the two big files: KB_PARITY_BIG_ROWS (CSV rows) and KB_PARITY_BIG_XML (CAMT entries), for slow runners (CI sets less on macOS Intel).
+const sizeFromEnv = (name: string, fallback: number): number => {
+  const n = Number(process.env[name] || fallback)
+  if (!Number.isInteger(n) || n < 1000) throw new Error(`${name} must be a whole number of at least 1000`)
+  return n
+}
+const BIG_ROWS = sizeFromEnv('KB_PARITY_BIG_ROWS', 50_000)
+const BIG_XML = sizeFromEnv('KB_PARITY_BIG_XML', 40_000)
+const BIG_TIMEOUT = 1_800_000
+
+describe(`a seeded big file (${BIG_ROWS.toLocaleString('en-US')} rows)`, () => {
   it('imports, finds the duplicates and undoes the same, with the time of each side', async () => {
-    const file = d.bigFile(49_990, 20261114)
-    const steps = [...SETUP, analyze('big.csv', file), commit(true), analyze('big.csv', file), step('import.batches'), step('import.undo', { batchId: 1 }), analyze('big2.csv', file), step('import.raw', { from: 49_000, count: 5 })]
+    const rows = BIG_ROWS - 10
+    const file = d.bigFile(rows, 20261114)
+    const steps = [...SETUP, analyze('big.csv', file), commit(true), analyze('big.csv', file), step('import.batches'), step('import.undo', { batchId: 1 }), analyze('big2.csv', file), step('import.raw', { from: rows - 990, count: 5 })]
     const outcome = await compare({ name: 'big csv', steps }, false)
     const data = (i: number): any => (outcome.results[i] as any).data
     const first = data(SETUP.length)
-    expect(first.stats.total).toBe(49_990)
-    expect(data(SETUP.length + 1).imported).toBeGreaterThan(40_000)
-    expect(data(SETUP.length + 2).stats.duplicates).toBeGreaterThan(40_000)
-    report(`[perf] 50k-row CSV, analyze + commit + analyze + undo + analyze: TypeScript ${Math.round(outcome.tsMs)} ms (with the harness), Rust ${Math.round(outcome.rustMs)} ms (kb-cli process, with its dump)`)
-  }, 900_000)
+    expect(first.stats.total).toBe(rows)
+    expect(data(SETUP.length + 1).imported).toBeGreaterThan(BIG_ROWS * 0.8)
+    expect(data(SETUP.length + 2).stats.duplicates).toBeGreaterThan(BIG_ROWS * 0.8)
+    report(`[perf] ${BIG_ROWS}-row CSV, analyze + commit + analyze + undo + analyze: TypeScript ${Math.round(outcome.tsMs)} ms (with the harness), Rust ${Math.round(outcome.rustMs)} ms (kb-cli process, with its dump)`)
+  }, BIG_TIMEOUT)
 
   it('reads a big XML statement the same', async () => {
-    const xml = d.bigXml(40_000, 20261114)
+    const xml = d.bigXml(BIG_XML, 20261114)
     const outcome = await compare({ name: 'big xml', steps: [...SETUP, camt('big.xml', xml), commit(true), camt('big.xml', xml)] }, false)
-    expect((outcome.results[SETUP.length] as any).data.stats.total).toBe(40_000)
-    report(`[perf] 40k-entry XML, analyze + commit + analyze: TypeScript ${Math.round(outcome.tsMs)} ms, Rust ${Math.round(outcome.rustMs)} ms`)
-  }, 900_000)
+    expect((outcome.results[SETUP.length] as any).data.stats.total).toBe(BIG_XML)
+    report(`[perf] ${BIG_XML}-entry XML, analyze + commit + analyze: TypeScript ${Math.round(outcome.tsMs)} ms, Rust ${Math.round(outcome.rustMs)} ms`)
+  }, BIG_TIMEOUT)
 })
