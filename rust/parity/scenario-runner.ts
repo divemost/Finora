@@ -151,6 +151,15 @@ function mapStrings(value: unknown, f: (s: string) => string): unknown {
   return value
 }
 
+/** `dir` in a result string printed as `$tmp`. On Windows the app joins paths with `\\` and Rust keeps the `/` a scenario wrote, so the
+ *  separators of the path after `$tmp` are all printed as `/` (kb-cli does the same, scenario.rs `mask_tmp`). */
+function maskDir(s: string, dir: string): string {
+  if (!s.includes(dir)) return s
+  if (process.platform !== 'win32') return s.replaceAll(dir, '$tmp')
+  const escaped = dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return s.replace(new RegExp(`${escaped}((?:[\\\\/][^\\\\/\\s"'<>|:*?]+)*)`, 'g'), (_, tail: string) => '$tmp' + tail.replaceAll('\\', '/'))
+}
+
 /** Replaces the string "$custom" anywhere in an input by the id of the latest custom AI provider a result named (its `aiProvider`). */
 function withCustom(value: unknown, id: string | null): unknown {
   if (value === '$custom') return id
@@ -220,7 +229,7 @@ export interface RunnerEnv {
 export async function runScenario(original: Scenario, env: RunnerEnv): Promise<Outcome> {
   const dir = mkdtempSync(join(process.env.KB_PARITY_TMP ?? tmpdir(), 'kb-scn-'))
   const scenario = mapStrings(original, (s) => s.replaceAll('$tmp', dir)) as Scenario
-  const unTmp = (v: unknown): unknown => mapStrings(v, (s) => s.replaceAll(dir, '$tmp'))
+  const unTmp = (v: unknown): unknown => mapStrings(v, (s) => maskDir(s, dir))
   const { state } = env
   state.dialogs = [...(scenario.dialogs ?? [])]
   state.http = [...(scenario.http ?? [])]

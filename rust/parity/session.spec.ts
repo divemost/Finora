@@ -13,7 +13,7 @@
 // device check. The TypeScript opens the account at start; the results must be the same either way.
 import { execFileSync } from 'node:child_process'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { openVault, type AccountData } from '@core/account'
@@ -100,7 +100,7 @@ afterAll(() => tmp.remove())
 let counter = 0
 const freshDir = (): string => {
   const dir = join(tmp.dir, `run${counter++}`)
-  execFileSync('mkdir', ['-p', dir])
+  mkdirSync(dir, { recursive: true })
   return dir
 }
 

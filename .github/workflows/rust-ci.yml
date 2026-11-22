@@ -48,15 +48,19 @@ jobs:
         include:
           - { runner: windows-latest, os_name: windows, arch: x64 }
           # Free for public repositories only.
-          - { runner: windows-11-arm, os_name: windows, arch: arm64 }
+          - { runner: windows-11-arm, os_name: windows, arch: arm64, big_rows: 25000, big_xml: 20000 }
           - { runner: macos-latest, os_name: macos, arch: arm64 }
           # macos-13 was retired in December 2025; macos-15-intel is the Intel image now (offered until August 2027).
-          - { runner: macos-15-intel, os_name: macos, arch: x64 }
+          - { runner: macos-15-intel, os_name: macos, arch: x64, big_rows: 15000, big_xml: 12000 }
           - { runner: ubuntu-latest, os_name: linux, arch: x64 }
           - { runner: ubuntu-24.04-arm, os_name: linux, arch: arm64 }
     env:
       TAG: ${{ matrix.os_name }}-${{ matrix.arch }}
     steps:
+      # Windows checks out with CRLF by default; the parity fixtures and scenarios are compared byte for byte.
+      - name: No line ending conversion
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -172,10 +176,13 @@ jobs:
       # The specs find the binaries in rust/target/release; the variables say so explicitly and the step fails early when one is missing.
       # KB_TS_ROOT is not set: src/ of this branch is the TypeScript the specs compare with (see the header).
       - name: Parity suite (TypeScript core against kb-cli, kb-rules-cli, kb-pdf-cli, kb-session-cli)
-        timeout-minutes: 40
+        timeout-minutes: 60
         shell: bash
         env:
           KB_PARITY_TMP: ${{ runner.temp }}
+          # Size of the two big import files (default 50000 CSV rows and 40000 XML entries); less on the slow runners. Empty: default.
+          KB_PARITY_BIG_ROWS: ${{ matrix.big_rows }}
+          KB_PARITY_BIG_XML: ${{ matrix.big_xml }}
         run: |
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
           export KB_CLI_BIN="$PWD/rust/target/release/kb-cli$ext"
