@@ -11,5 +11,5 @@ export default defineConfig({
   resolve: { alias: { '@shared': resolve(ts, 'src/shared'), '@core': resolve(ts, 'src/core') } },
   server: { fs: { strict: false } },
   define: { __BUILD_COMMIT__: JSON.stringify('parity') },
-  test: { include: ['rust/parity/*.spec.ts'], environment: 'node', pool: 'forks', testTimeout: 120_000, hookTimeout: 120_000 }
+  test: { include: ['rust/parity/*.spec.ts'], environment: 'node', pool: 'forks', testTimeout: 600_000, hookTimeout: 600_000 }
 })

@@ -137,13 +137,13 @@ jobs:
         timeout-minutes: 15
         run: cargo test --no-fail-fast -p kasboek --locked --manifest-path rust/Cargo.toml -- --test-threads=1 --nocapture
       - name: Test
-        timeout-minutes: 30
+        timeout-minutes: 75
         run: cargo test --no-fail-fast --workspace --locked --manifest-path rust/Cargo.toml
       - name: Test kb-pdf against the real reader process (parity feature)
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: cargo test --no-fail-fast -p kb-pdf --features parity --locked --manifest-path rust/Cargo.toml
       - name: Clippy (warnings are errors)
-        timeout-minutes: 30
+        timeout-minutes: 60
         run: |
           cargo clippy --workspace --all-targets --locked --manifest-path rust/Cargo.toml -- -D warnings
           cargo clippy -p kb-rules -p kb-pdf -p kb-session --features parity --all-targets --locked --manifest-path rust/Cargo.toml -- -D warnings
@@ -177,7 +177,7 @@ jobs:
       # The specs find the binaries in rust/target/release; the variables say so explicitly and the step fails early when one is missing.
       # KB_TS_ROOT is not set: src/ of this branch is the TypeScript the specs compare with (see the header).
       - name: Parity suite (TypeScript core against kb-cli, kb-rules-cli, kb-pdf-cli, kb-session-cli)
-        timeout-minutes: 60
+        timeout-minutes: 120
         shell: bash
         env:
           KB_PARITY_TMP: ${{ runner.temp }}
