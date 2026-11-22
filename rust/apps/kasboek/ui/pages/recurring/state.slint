@@ -1,0 +1,63 @@
+// The state of the Recurring page: what Rust puts on screen and what the controls ask for. Texts that are plain words come from
+// `Tx.tr` in the components; texts with a number or a name in them are made in Rust and arrive here.
+import { MenuItemData } from "@kb-ui";
+
+// One line of a list. `kind` is "item" (a fixed cost or income), "undo" (the line with Undo where an item was just hidden) or
+// "hidden" (an item that is not counted); `key` names the item for the callbacks.
+export struct RecurringLine {
+    kind: string,
+    key: string,
+    name: string,
+    meta: string,
+    // "Changed from €12.99 to €14.99"; `change-warn` when it is worse for the person.
+    change: string,
+    change-warn: bool,
+    last: string,
+    next: string,
+    status: string,
+    // "accent" | "warning" | "negative" | "neutral" (the tone of the badge).
+    tone: string,
+    amount: string,
+    // The name of the actions button, and the text of an undo line or of the "count again" button.
+    actions: string,
+    text: string,
+    // "out" or "in": which commands the actions menu has.
+    direction: string,
+}
+
+// A card: its title and its lines.
+export struct RecurringSection {
+    title: string,
+    lines: [RecurringLine],
+}
+
+export global RecurringState {
+    in property <bool> loaded: false;
+    in property <string> per-month;
+    in property <string> due;
+    in property <bool> due-warn: false;
+    in property <string> income-per-month;
+    in property <[RecurringSection]> sections;
+    in property <bool> empty: false;
+    // The card of the payments that are not counted: its title, the hint, the lines, and whether it is open.
+    in property <string> hidden-title;
+    in property <[RecurringLine]> hidden;
+    in-out property <bool> hidden-open: false;
+    in property <[MenuItemData]> actions-out;
+    in property <[MenuItemData]> actions-in;
+    callback row-action(string, int);
+    callback undo(string);
+    callback count-again(string);
+
+    // ---- the dialog that changes the category of all payments of one item ----
+    in-out property <bool> category-open: false;
+    in property <string> category-intro;
+    in property <[string]> categories;
+    in property <int> category-index: 0;
+    in property <bool> category-changed: false;
+    in property <string> reach;
+    in property <bool> category-busy: false;
+    callback category-picked(int, bool);
+    callback category-save(int, bool);
+    callback category-close();
+}
