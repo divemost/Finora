@@ -1,5 +1,6 @@
 //! The import operations: `import.analyze`, `.analyzeXml`, `.preview`, `.current`, `.raw`, `.remap`, `.updateRows`, `.commit`,
-//! `.checkApply`, `.checkUndo`, `.discard`, `.batches`, `.undo`. PDF files and the assistant's check are not ported yet.
+//! `.checkApply`, `.checkUndo`, `.discard`, `.batches`, `.undo`. `import.analyzePdf` is a service operation (kb-service, with
+//! `import_pdf.rs` here); the assistant's check is not ported yet.
 use super::{json, run, run_quiet};
 use crate::core::{Actor, Core, Done};
 use crate::error::{AppError, AppResult};
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json as obj, Value};
 
 /// `Buffer.from(text, 'base64')`: both alphabets, characters that are none of them are skipped, and the first `=` ends the data.
-fn decode_base64(text: &str) -> Vec<u8> {
+pub(crate) fn decode_base64(text: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let (mut acc, mut bits) = (0_u32, 0_u32);
     for c in text.bytes() {

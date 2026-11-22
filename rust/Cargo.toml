@@ -43,6 +43,7 @@ kb-crypto = { path = "crates/kb-crypto" }
 kb-db = { path = "crates/kb-db" }
 kb-core = { path = "crates/kb-core" }
 kb-import = { path = "crates/kb-import" }
+kb-pdf = { path = "crates/kb-pdf" }
 kb-service = { path = "crates/kb-service" }
 kb-session = { path = "crates/kb-session" }
 

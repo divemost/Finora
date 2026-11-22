@@ -10,6 +10,7 @@ build = "build.rs"
 
 [dependencies]
 kb-i18n = { path = "../../crates/kb-i18n" }
+kb-pdf.workspace = true
 kb-rules = { path = "../../crates/kb-rules" }
 kb-service.workspace = true
 kb-session.workspace = true
@@ -43,6 +44,8 @@ slint-build = "1.19"
 dev-start = ["dep:zeroize"]
 
 [dev-dependencies]
+flate2.workspace = true
+kb-crypto.workspace = true
 kb-db.workspace = true
 tempfile.workspace = true
 

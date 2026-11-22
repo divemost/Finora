@@ -228,6 +228,9 @@ impl Ctl {
                     pages::on_data_changed(self, ui);
                 }
             }
+            AppEvent::Other(v) if v["type"] == "import.pdfProgress" => {
+                pages::import::on_pdf_progress(v["page"].as_u64().unwrap_or(0), v["pages"].as_u64().unwrap_or(0))
+            }
             AppEvent::Locked { .. } => {
                 self.forget_session_screens(ui);
                 self.start();

@@ -79,7 +79,13 @@ pub(crate) struct Preview {
     pub stats: Stats,
     pub notes: Vec<String>,
     pub xml_notes: Vec<Value>,
-    /// (sum of the rows, difference to the closing balance) of an XML statement.
+    /// The remarks of reading a PDF statement (`PdfNote` codes).
+    pub pdf_notes: Vec<Value>,
+    /// False for a PDF statement in which no table of transactions was found: there is nothing to map or import.
+    pub table_found: bool,
+    /// Rows of a PDF statement whose running balance does not follow from the one before.
+    pub running_mismatches: usize,
+    /// (sum of the rows, difference to the closing balance) of an XML or PDF statement.
     pub reconciliation: Option<(f64, Option<f64>)>,
 }
 
@@ -144,9 +150,14 @@ impl Preview {
             },
             notes: v["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str().map(str::to_owned)).collect(),
             xml_notes: v["xml"]["notes"].as_array().cloned().unwrap_or_default(),
-            reconciliation: v["xml"]["reconciliation"].is_object().then(|| {
-                (v["xml"]["reconciliation"]["sumCents"].as_f64().unwrap_or(0.0), v["xml"]["reconciliation"]["differenceCents"].as_f64())
-            }),
+            pdf_notes: v["pdf"]["notes"].as_array().cloned().unwrap_or_default(),
+            table_found: v["pdf"]["tableFound"] != false,
+            running_mismatches: v["pdf"]["reconciliation"]["runningMismatches"].as_u64().unwrap_or(0) as usize,
+            reconciliation: ["xml", "pdf"]
+                .iter()
+                .map(|k| &v[*k]["reconciliation"])
+                .find(|r| r.is_object())
+                .map(|r| (r["sumCents"].as_f64().unwrap_or(0.0), r["differenceCents"].as_f64())),
         })
     }
 
@@ -290,20 +301,49 @@ impl Style {
         )
     }
 
-    /// The reconciliation of an XML statement: (text, is a warning).
+    /// The reconciliation of an XML or PDF statement: (text, is a warning). When the rows go the other way round than the balances
+    /// imply, a PDF statement says it may be a credit card statement (`reconciliationBanner` of src/shared/pdf-import.ts).
     pub fn banner(&self, p: &Preview) -> Option<(String, bool)> {
-        let (_, diff) = p.reconciliation?;
-        let diff = diff?.round() as i64;
-        Some(if diff == 0 {
+        let (sum, diff) = p.reconciliation?;
+        let diff = diff?;
+        let shown = diff.round() as i64;
+        Some(if diff == 0.0 {
             (self.cat.t("import.pdf.balanceOk"), false)
         } else {
-            (self.cat.tv("import.pdf.balanceMismatch", &[("amount", &self.fmt.money(diff, &p.currency))]), true)
+            let mut text = self.cat.tv("import.pdf.balanceMismatch", &[("amount", &self.fmt.money(shown, &p.currency))]);
+            let implied = diff + sum;
+            if p.kind == "pdf" && sum != 0.0 && implied != 0.0 && sum.signum() != implied.signum() {
+                text = format!("{text} {}", self.cat.t("import.pdf.flipHint"));
+            }
+            (text, true)
         })
     }
 
-    /// The notes of the file: the reader's own and the words of the XML codes.
+    /// The notes of the file: the reader's own, the words of the PDF and XML codes.
     pub fn notes(&self, p: &Preview) -> Vec<String> {
         let mut notes = p.notes.clone();
+        if !p.table_found {
+            notes.push(self.cat.t("import.pdf.noTable"));
+            notes.push(self.cat.t("import.pdf.askBank"));
+        }
+        if p.running_mismatches > 0 {
+            notes.push(self.cat.tn("import.pdf.runningMismatch", Some(p.running_mismatches as i64), &[]));
+        }
+        for n in &p.pdf_notes {
+            let count = n["count"].as_i64();
+            match n["code"].as_str() {
+                Some("other_account") => {
+                    notes.push(self.cat.tv("import.pdf.note.other_account", &[("iban", n["iban"].as_str().unwrap_or_default())]))
+                }
+                Some("dates_without_year") => notes.push(self.cat.t("import.pdf.note.dates_without_year")),
+                Some("pages_without_text") => notes.push(self.cat.tn("import.pdf.note.pages_without_text", count, &[])),
+                Some("no_table") => notes.push(self.cat.tv(
+                    "import.pdf.note.no_table",
+                    &[("pages", &n["pages"].as_i64().unwrap_or(0).to_string()), ("lines", &n["lines"].as_i64().unwrap_or(0).to_string())],
+                )),
+                _ => {}
+            }
+        }
         for n in &p.xml_notes {
             let count = n["count"].as_i64();
             match n["code"].as_str() {

@@ -18,6 +18,8 @@ vi.mock('electron', async () => (await import('./electron-mock')).electronMock(s
 vi.mock('../../src/main/tray', () => ({ syncTray: vi.fn() }))
 vi.mock('../../src/main/splash', () => ({ splashStep: vi.fn() }))
 vi.mock('../../src/main/session', async () => (await import('./electron-mock')).sessionMock(state))
+// The PDF reader process of the app is not there in a test: pdf.js reads in this process (scenarios 340-359).
+vi.mock('../../src/main/pdf/read', async () => (await import('./electron-mock')).pdfReadMock())
 
 const DIR = resolve(import.meta.dirname, 'scenarios')
 const tmp = tempDir('kb-scn-files-')

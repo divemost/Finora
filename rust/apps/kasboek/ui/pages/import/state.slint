@@ -21,11 +21,15 @@ export global ImportState {
     in property <bool> has-accounts: true;
     in property <[string]> accounts;
     in-out property <int> account-index: 0;
-    // The disabled PDF and assistant controls say why (the existing not-available text).
+    // The disabled assistant controls say why (the existing not-available text).
     in property <string> ai-hint;
-    in property <string> pdf-hint;
     in property <string> any-bank;
     callback choose-clicked();
+    callback choose-pdf-clicked();
+    // A PDF statement is being read: "Reading the PDF… page 2 of 3" and Cancel.
+    in property <bool> reading: false;
+    in property <string> reading-text;
+    callback pdf-cancel-clicked();
     callback add-account-clicked();
     // The result of the last import.
     in property <bool> done-visible: false;

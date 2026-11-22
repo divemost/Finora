@@ -73,7 +73,13 @@ struct Harness {
 
 impl Harness {
     fn new(theme: &str, lang: &str) -> Self {
-        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+        Self::with_reader(theme, lang, None)
+    }
+
+    /// With the program that reads PDF files (the app's own binary, next to the test binaries: `cargo test` builds it for the tests
+    /// of `tests/`); the service starts the test binary itself otherwise, which is no reader.
+    fn with_reader(theme: &str, lang: &str, reader: Option<PathBuf>) -> Self {
+        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary_with_reader(true, reader).expect("service"));
         let window = shot::install();
         let ui = App::new().expect("ui");
         kb_ui::wire_rules!(&ui);
@@ -296,7 +302,8 @@ fn an_xml_statement_is_read_and_its_balance_agrees() {
 
 #[test]
 fn a_file_that_cannot_be_imported_says_why_and_a_cancelled_dialog_says_nothing() {
-    let h = Harness::new("light", "en");
+    // The PDF goes to a reader that does not exist: `import.pdf_reader_unavailable`, and the page is back at the start.
+    let h = Harness::with_reader("light", "en", Some(PathBuf::from("/nonexistent/kb-reader")));
     h.open();
     let state = h.state();
     // Cancelled: the queue of the fake desktop is empty.
@@ -310,6 +317,94 @@ fn a_file_that_cannot_be_imported_says_why_and_a_cancelled_dialog_says_nothing()
     h.choose("empty.csv", b"");
     assert_eq!(state.get_view(), "start");
     assert!(h.call("import.current", json!({})).is_null());
+}
+
+/// The app's own binary, which `cargo test` builds for the tests of `tests/`.
+fn app_binary() -> PathBuf {
+    let exe = std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().join(format!("kasboek{}", std::env::consts::EXE_SUFFIX));
+    assert!(exe.exists(), "{} is not built: run `cargo test -p kasboek`", exe.display());
+    exe
+}
+
+/// The three-page statement of the reader's tests (invented): four rows, balances 1,000.00 and 2,912.00, account BE68 5390 0754 7034.
+fn statement_pdf() -> Vec<u8> {
+    use kb_pdf_support::*;
+    make_pdf(&statement_pages(), &Opts::default())
+}
+
+#[path = "../../../../../crates/kb-pdf/tests/support/mod.rs"]
+mod kb_pdf_support;
+
+#[test]
+fn a_pdf_statement_is_chosen_read_and_reviewed_like_a_csv_file() {
+    let h = Harness::with_reader("light", "en", Some(app_binary()));
+    h.open();
+    let state = h.state();
+    assert!(!state.get_reading());
+    h.offer("statement.pdf", &statement_pdf());
+    state.invoke_choose_pdf_clicked();
+    hook::pump(true);
+    // The review is the CSV one: the rows, the PDF badge, the balances that add up, and the commit.
+    assert_eq!(state.get_view(), "review");
+    assert!(!state.get_busy() && !state.get_reading());
+    assert_eq!(h.rows(), 4);
+    assert!(state.get_subtitle().contains("PDF"), "{}", state.get_subtitle());
+    assert_eq!(state.get_banner(), "The amounts add up to the closing balance on the statement.");
+    assert!(!state.get_banner_warn());
+    assert!(state.get_can_commit());
+    state.invoke_commit_clicked();
+    hook::pump(true);
+    assert_eq!(h.transactions()["total"], 4);
+    assert_eq!(state.get_view(), "start");
+}
+
+#[test]
+fn a_pdf_chosen_with_the_file_button_is_read_as_a_pdf_too() {
+    let h = Harness::with_reader("light", "en", Some(app_binary()));
+    h.open();
+    h.choose("statement.pdf", &statement_pdf());
+    assert_eq!(h.state().get_view(), "review");
+    assert_eq!(h.rows(), 4);
+}
+
+#[test]
+fn a_pdf_without_a_table_says_so_and_does_not_ask_for_columns() {
+    use kb_pdf_support::*;
+    let h = Harness::with_reader("light", "en", Some(app_binary()));
+    h.open();
+    let page =
+        PageSpec { texts: vec![t(40.0, 700.0, "Dear customer, this letter has no table of transactions in it.")], ..PageSpec::default() };
+    h.choose("letter.pdf", &make_pdf(&[page], &Opts::default()));
+    let state = h.state();
+    assert_eq!(state.get_view(), "review");
+    assert_eq!(state.get_map_instance().row_count(), 0, "no columns to choose in a PDF without a table");
+    assert!(!state.get_can_commit());
+    let notes: Vec<String> = state.get_notes().iter().map(|n| n.to_string()).collect();
+    assert!(notes.iter().any(|n| n.starts_with("Kasboek couldn’t find the transactions table")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.starts_with("No table was found. Pages read: 1")), "{notes:?}");
+}
+
+#[test]
+fn the_page_shows_the_progress_of_the_read_and_cancel_is_the_persons_own_choice() {
+    let h = Harness::new("light", "en");
+    h.open();
+    let state = h.state();
+    // Progress before a read has started is not shown.
+    with_page(|p| p.pdf_progress(1, 3));
+    assert!(!state.get_reading());
+    with_page(|p| p.reading_started());
+    assert!(state.get_reading());
+    assert_eq!(state.get_reading_text(), "Reading the PDF…");
+    with_page(|p| p.pdf_progress(2, 3));
+    assert_eq!(state.get_reading_text(), "Reading the PDF… page 2 of 3");
+    // Cancel asks the service, which has no read to stop: nothing is wrong.
+    state.invoke_pdf_cancel_clicked();
+    hook::pump(true);
+    // A cancelled read ends quietly at the start; the text and the busy state are gone.
+    state.set_busy(true);
+    with_page(|p| p.opened(Opened::Analysed(Err(kb_service::AppError::new("import.pdf_cancelled", "Reading the PDF was cancelled.")))));
+    assert!(!state.get_reading() && !state.get_busy());
+    assert_eq!(state.get_view(), "start");
 }
 
 #[test]

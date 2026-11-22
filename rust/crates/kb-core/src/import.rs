@@ -3,8 +3,9 @@
 //! categories first. The reading itself (encodings, columns, dates, amounts, CAMT) is in `kb-import`; this module holds the open
 //! session, reaches the transactions already in Kasboek, and writes the batch.
 //!
-//! Not ported yet: PDF statements and the assistant's check (they need `kb-pdf` and `kb-assistant`), so a session never holds
-//! a check, notes or PDF data, and `checkApply` and `checkUndo` answer what the TypeScript core answers without one.
+//! PDF statements open a session from their grid through `import_pdf.rs`. Not ported yet: the assistant's check (it needs
+//! `kb-assistant`), so a session never holds a check or notes, and `checkApply` and `checkUndo` answer what the TypeScript core
+//! answers without one.
 use crate::balance::{balance_on, set_bank_balance, BankBalanceResult};
 use crate::core::Core;
 use crate::error::{AppError, AppResult};
@@ -21,7 +22,8 @@ use kb_import::csv::read::{decode, detect_delimiter, parse_csv};
 use kb_import::fingerprint::fingerprint;
 use kb_import::group::group_key;
 use kb_import::rows::{build_rows, file_balance, Built, Existing, ImportRow, Learned, Ledger, RowOverride, RowStatus, RuleView};
-use kb_import::statement::{reconcile, Amounts, Reconciliation};
+use kb_import::statement::{reconcile, running_mismatches, Amounts, Balances, Reconciliation};
+use kb_pdf::PdfSessionData;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -36,9 +38,10 @@ pub struct ImportState {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     Csv,
     Xml,
+    Pdf,
 }
 
 impl Kind {
@@ -46,6 +49,7 @@ impl Kind {
         match self {
             Self::Csv => "csv",
             Self::Xml => "xml",
+            Self::Pdf => "pdf",
         }
     }
 }
@@ -56,6 +60,7 @@ struct Session {
     account_id: i64,
     kind: Kind,
     xml: Option<XmlSessionData>,
+    pdf: Option<PdfSessionData>,
     encoding: &'static str,
     rows: Vec<Vec<String>>,
     mapping: Option<Mapping>,
@@ -241,10 +246,11 @@ fn parse_mapping(value: Value) -> Option<Mapping> {
 }
 
 /// The mapping detected from the header names, unless one saved from an earlier import with the same header row exists.
-fn detect_mapping<S: Store>(store: &S, rows: &[Vec<String>], delimiter: char) -> AppResult<(Option<Mapping>, &'static str)> {
+fn detect_mapping<S: Store>(store: &S, rows: &[Vec<String>], kind: Kind, delimiter: char) -> AppResult<(Option<Mapping>, &'static str)> {
     let mut mapping = auto_map(rows, delimiter)?;
     let mut source = if mapping.is_some() { "detected" } else { "none" };
-    let signature_kind = delimiter.to_string();
+    // A PDF's layouts are kept apart from CSV ones.
+    let signature_kind = signature_kind(kind, delimiter);
     for row in rows.iter().take(15) {
         if let Some(saved) = store.csv_profile_get(&header_signature(row, &signature_kind))? {
             // `JSON.parse` throws on damaged text; a mapping that fails the schema is left unused.
@@ -259,21 +265,31 @@ fn detect_mapping<S: Store>(store: &S, rows: &[Vec<String>], delimiter: char) ->
     Ok((mapping, source))
 }
 
+/// What a saved layout is keyed by besides the header: the delimiter of a CSV file, `pdf` for a PDF statement.
+fn signature_kind(kind: Kind, delimiter: char) -> String {
+    if kind == Kind::Pdf {
+        "pdf".to_owned()
+    } else {
+        delimiter.to_string()
+    }
+}
+
 /* ---------- Opening ---------- */
 
-struct Opening {
-    file_name: String,
-    account_id: i64,
-    encoding: &'static str,
-    rows: Vec<Vec<String>>,
-    kind: Kind,
-    delimiter: char,
-    xml: Option<XmlSessionData>,
-    mapping: Option<Mapping>,
+pub(crate) struct Opening {
+    pub(crate) file_name: String,
+    pub(crate) account_id: i64,
+    pub(crate) encoding: &'static str,
+    pub(crate) rows: Vec<Vec<String>>,
+    pub(crate) kind: Kind,
+    pub(crate) delimiter: char,
+    pub(crate) xml: Option<XmlSessionData>,
+    pub(crate) pdf: Option<PdfSessionData>,
+    pub(crate) mapping: Option<Mapping>,
 }
 
 /// Opens the session for rows of text, however they were read: one open session per account.
-fn open_session<S: Store>(core: &Core<S>, input: Opening) -> AppResult<ImportPreview> {
+pub(crate) fn open_session<S: Store>(core: &Core<S>, input: Opening) -> AppResult<ImportPreview> {
     let store = core.db()?;
     if input.rows.len() > MAX_ROWS {
         return Err(AppError::new("import.too_many", "This file has more than 50,000 rows."));
@@ -281,7 +297,7 @@ fn open_session<S: Store>(core: &Core<S>, input: Opening) -> AppResult<ImportPre
     // An XML statement has fixed fields: its columns are known, not detected.
     let (mapping, source) = match input.mapping {
         Some(m) => (Some(m), "detected"),
-        None => detect_mapping(store, &input.rows, input.delimiter)?,
+        None => detect_mapping(store, &input.rows, input.kind, input.delimiter)?,
     };
     let header_row = mapping.as_ref().map_or(0, |m| m.header_row);
     let mut session = Session {
@@ -290,6 +306,7 @@ fn open_session<S: Store>(core: &Core<S>, input: Opening) -> AppResult<ImportPre
         account_id: input.account_id,
         kind: input.kind,
         xml: input.xml,
+        pdf: input.pdf,
         encoding: input.encoding,
         layout: detect_layout(input.rows.get(header_row).map_or(&[][..], Vec::as_slice)),
         rows: input.rows,
@@ -322,7 +339,17 @@ pub fn analyze<S: Store>(core: &Core<S>, file_name: &str, account_id: i64, bytes
     }
     open_session(
         core,
-        Opening { file_name: file_name.to_owned(), account_id, encoding, rows, kind: Kind::Csv, delimiter, xml: None, mapping: None },
+        Opening {
+            file_name: file_name.to_owned(),
+            account_id,
+            encoding,
+            rows,
+            kind: Kind::Csv,
+            delimiter,
+            xml: None,
+            pdf: None,
+            mapping: None,
+        },
     )
 }
 
@@ -344,6 +371,7 @@ pub fn analyze_xml<S: Store>(core: &Core<S>, file_name: &str, account_id: i64, b
             kind: Kind::Xml,
             delimiter: ',',
             xml: Some(xml),
+            pdf: None,
             mapping: Some(xml_mapping()),
         },
     )
@@ -423,7 +451,20 @@ fn build<S: Store>(store: &S, s: &mut Session) -> AppResult<Vec<Built>> {
         )
         .map(|r| r.category_id)
     };
-    build_rows(&StoreLedger(store), s.account_id, clean, &s.overrides, learned, &rule)
+    let mut built = build_rows(&StoreLedger(store), s.account_id, clean, &s.overrides, learned, &rule)?;
+    if let Some(pdf) = &s.pdf {
+        // A running balance in the statement that doesn't follow from the row before points at a row read wrong.
+        let checked: Vec<&mut Built> =
+            built.iter_mut().filter(|b| b.row.status != RowStatus::Skipped && b.clean.amount_cents.is_some()).collect();
+        let amounts: Vec<Amounts> =
+            checked.iter().map(|b| Amounts { amount_cents: b.clean.amount_cents, balance_cents: b.raw.balance_cents }).collect();
+        for (b, wrong) in checked.into_iter().zip(running_mismatches(&amounts, pdf.balances.opening)) {
+            if wrong {
+                b.row.issues.push("balance_mismatch");
+            }
+        }
+    }
+    Ok(built)
 }
 
 /* ---------- The preview ---------- */
@@ -494,13 +535,13 @@ impl ImportPreview {
 }
 
 /// The statement's printed balances against the rows (rows the person skipped are left out).
-fn reconciliation(xml: &XmlSessionData, built: &[Built]) -> Reconciliation {
+fn reconciliation(balances: Balances, built: &[Built]) -> Reconciliation {
     let rows: Vec<Amounts> = built
         .iter()
         .filter(|b| b.row.status != RowStatus::Skipped)
         .map(|b| Amounts { amount_cents: b.clean.amount_cents, balance_cents: b.raw.balance_cents })
         .collect();
-    reconcile(&rows, xml.balances)
+    reconcile(&rows, balances)
 }
 
 /// `Array.prototype.sort()` of dates, where a missing date sorts as the text "null".
@@ -539,7 +580,17 @@ fn preview_session<S: Store>(store: &S, s: &mut Session) -> AppResult<ImportPrev
     let built = build(store, s)?;
     let header_row = s.mapping.as_ref().map_or(0, |m| m.header_row);
     let account = store.account_get(s.account_id)?.ok_or_else(AppError::failed)?;
-    let xml = s.xml.as_ref().map(|x| XmlPart { reconciliation: reconciliation(x, &built), notes: x.notes.clone() });
+    let xml = s.xml.as_ref().map(|x| XmlPart { reconciliation: reconciliation(x.balances, &built), notes: x.notes.clone() });
+    let table_found = s.rows.len() >= 2;
+    let pdf = s.pdf.as_ref().map(|p| {
+        serde_json::json!({
+            "pages": p.pages,
+            "readBy": p.read_by,
+            "tableFound": table_found,
+            "reconciliation": table_found.then(|| reconciliation(p.balances, &built)),
+            "notes": p.notes,
+        })
+    });
     let rows: Vec<ImportRow> = built.into_iter().map(|b| b.row).collect();
     let stats = stats_of(&rows);
     Ok(ImportPreview {
@@ -560,7 +611,7 @@ fn preview_session<S: Store>(store: &S, s: &mut Session) -> AppResult<ImportPrev
         edited: s.overrides.len(),
         check: None,
         file_kind: s.kind.as_str(),
-        pdf: None,
+        pdf,
         xml,
         hidden_rows: s.hidden_rows(),
     })
@@ -697,12 +748,17 @@ pub struct CommitResult {
     ask_balance: bool,
 }
 
-/// The bank's balance at the end of the file: from a balance column, else the closing balance of an XML statement, dated at the
-/// end of its period (only a real closing balance on the date the file gives for it; no fallbacks).
-fn bank_closing(s: &Session, built: &[Built]) -> Option<(String, i64)> {
+/// The bank's balance at the end of the file: from a balance column, else the closing balance printed on a PDF statement (dated at
+/// the end of its period, else the last booking date) or of an XML statement, dated at the end of its period (only a real closing
+/// balance on the date the file gives for it; no fallbacks).
+fn bank_closing(s: &Session, built: &[Built], last_date: Option<&str>) -> Option<(String, i64)> {
     let rows: Vec<(Option<&str>, Option<i64>)> = built.iter().map(|b| (b.raw.booking_date.as_deref(), b.raw.balance_cents)).collect();
     if let Some(found) = file_balance(&rows) {
         return Some(found);
+    }
+    if let Some(pdf) = &s.pdf {
+        let date = pdf.period.to.as_deref().or(last_date)?;
+        return pdf.balances.closing.map(|closing| (date.to_owned(), closing));
     }
     let xml = s.xml.as_ref()?;
     match (xml.closing_is_final, xml.balances.closing, &xml.period.to) {
@@ -791,7 +847,12 @@ pub fn commit<S: Store>(core: &Core<S>, id: &str, save_profile: bool) -> AppResu
         // An XML statement has fixed columns: there is no layout to remember.
         if save_profile && kind != Kind::Xml {
             let json = serde_json::to_string(&mapping).map_err(|_| AppError::failed())?;
-            db.csv_profile_save(layout.unwrap_or(&file_name), layout, &header_signature(&header, &mapping.delimiter.to_string()), &json)?;
+            db.csv_profile_save(
+                layout.unwrap_or(&file_name),
+                layout,
+                &header_signature(&header, &signature_kind(kind, mapping.delimiter)),
+                &json,
+            )?;
         }
         Ok(batch_id)
     })?;
@@ -821,9 +882,13 @@ pub fn commit<S: Store>(core: &Core<S>, id: &str, save_profile: bool) -> AppResu
     // (and compared with what Kasboek expected).
     let mut bank_balance = None;
     let mut balance_note = None;
-    let from_file = session.as_ref().and_then(|s| bank_closing(s, &built));
+    let from_file = session.as_ref().and_then(|s| bank_closing(s, &built, last_date.as_deref()));
     if let (Some((date, cents)), true) = (from_file, account.kind != "investment") {
-        let note = if kind == Kind::Xml { "From the XML" } else { "From the CSV" };
+        let note = match kind {
+            Kind::Pdf => "From the PDF",
+            Kind::Xml => "From the XML",
+            Kind::Csv => "From the CSV",
+        };
         match set_bank_balance(store, account_id, &date, cents, Some(note), &core.today()) {
             Ok(result) => bank_balance = Some(result),
             Err(e) => balance_note = Some(e.message),
