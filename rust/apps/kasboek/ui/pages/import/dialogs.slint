@@ -1,0 +1,184 @@
+// The dialogs of the Import page: the row (date, amount, category), the columns of the file and the question before an undo.
+import { Theme, Icons, Label, Button, Field, Select, AmountInput, DateInput, FormDialog, ConfirmDialog, Checkbox, Switch, Scrollbar } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { ImportState as S } from "state.slint";
+
+export component RowDialog inherits FormDialog {
+    property <string> date: S.row-date;
+    property <string> amount: S.row-amount;
+    property <int> category: S.row-category;
+    open: true;
+    title: S.row-title;
+    dialog-width: min(480px, self.width - 48px);
+    primary-text: Tx.tr("settings.save");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: S.row-busy;
+    primary-enabled: root.date != "" && S.amount-ok(root.amount);
+    dirty: root.date != S.row-date || root.amount != S.row-amount || root.category != S.row-category;
+    opened => {
+        first.focus();
+    }
+    submitted => {
+        S.row-save(root.date, root.amount, root.category);
+    }
+    close-requested => {
+        S.row-close();
+    }
+    Field {
+        label: Tx.tr("transactions.date");
+        first := DateInput {
+            value <=> root.date;
+            label: Tx.tr("transactions.date");
+            example: S.example-date;
+        }
+    }
+    Field {
+        label: Tx.tr("transactions.amount");
+        hint: Tx.tr("transactions.amountHint");
+        AmountInput {
+            label: Tx.tr("transactions.amount");
+            text <=> root.amount;
+            placeholder: "-12,50";
+        }
+    }
+    Field {
+        label: Tx.tr("transactions.category");
+        Select {
+            label: Tx.tr("transactions.category");
+            model: S.row-categories;
+            current-index <=> root.category;
+        }
+    }
+}
+
+export component MappingDialog inherits FormDialog {
+    property <length> list-h: min(S.map-fields.length * 62px + S.map-headers.length * 28px + 200px, 380px);
+    open: true;
+    title: Tx.tr("import.columns");
+    dialog-width: min(560px, self.width - 48px);
+    primary-text: Tx.tr("import.apply");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: S.map-busy;
+    primary-enabled: S.map-valid;
+    enter-submits: false;
+    submitted => {
+        S.map-apply();
+    }
+    close-requested => {
+        S.map-close();
+    }
+    Label {
+        text: Tx.tr("import.columnsHint");
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+    Rectangle {
+        height: root.list-h;
+        fl := Flickable {
+            width: parent.width - 10px;
+            height: parent.height;
+            content-height: col.preferred-height;
+            col := VerticalLayout {
+                spacing: 12px;
+                for name[i] in S.map-fields: Field {
+                    label: name;
+                    Select {
+                        label: name;
+                        model: S.map-choices;
+                        current-index: S.map-values[i];
+                        selected(c) => {
+                            S.map-field(i, c);
+                        }
+                    }
+                }
+                Label {
+                    text: Tx.tr("import.field.description");
+                    font-size: Theme.fs-ui;
+                    font-weight: 500;
+                    lh: Theme.lh-ui;
+                    accessible-role: text;
+                }
+                for h[i] in S.map-headers: Checkbox {
+                    text: h;
+                    label: h;
+                    checked: S.map-desc[i];
+                    toggled(on) => {
+                        S.map-desc-toggled(i, on);
+                    }
+                }
+                Field {
+                    label: Tx.tr("import.dateOrder");
+                    Select {
+                        label: Tx.tr("import.dateOrder");
+                        model: ["31/12/2026", "2026-12-31", "12/31/2026"];
+                        current-index: S.map-date-order;
+                        selected(c) => {
+                            S.map-date-order-picked(c);
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("import.decimal");
+                    Select {
+                        label: Tx.tr("import.decimal");
+                        model: ["1.234,56", "1,234.56"];
+                        current-index: S.map-decimal;
+                        selected(c) => {
+                            S.map-decimal-picked(c);
+                        }
+                    }
+                }
+                Switch {
+                    checked: S.map-invert;
+                    label: Tx.tr("import.invert");
+                    toggled(on) => {
+                        S.map-invert-toggled(on);
+                    }
+                }
+                Label {
+                    text: Tx.tr("import.invert");
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+        Scrollbar {
+            x: parent.width - self.width;
+            height: parent.height;
+            content-height: fl.content-height;
+            visible-height: fl.height;
+            content-y <=> fl.content-y;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button {
+            variant: "ghost";
+            small: true;
+            text: Tx.tr("import.reset");
+            clicked => {
+                S.map-reset();
+            }
+        }
+    }
+}
+
+export component UndoDialog inherits ConfirmDialog {
+    open: true;
+    title: Tx.tr("import.undo");
+    message: S.undo-message;
+    confirm-text: Tx.tr("import.undo");
+    cancel-text: Tx.tr("settings.cancel");
+    destructive: true;
+    confirmed => {
+        S.undo-confirmed();
+    }
+    close-requested => {
+        S.undo-cancelled();
+    }
+}
