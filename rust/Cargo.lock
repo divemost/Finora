@@ -2844,6 +2844,7 @@ version = "0.0.0"
 dependencies = [
  "kb-core",
  "kb-rules",
+ "regex",
  "serde_json",
  "url",
  "zeroize",
@@ -3007,10 +3008,12 @@ dependencies = [
  "kb-core",
  "kb-crypto",
  "kb-db",
+ "kb-i18n",
  "kb-mcp",
  "kb-oseal",
  "kb-pdf",
  "kb-session",
+ "kb-update",
  "qrcode",
  "rusqlite",
  "rustls",
@@ -3051,6 +3054,16 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+]
+
+[[package]]
+name = "kb-update"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
 ]
 
 [[package]]

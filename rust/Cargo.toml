@@ -48,6 +48,7 @@ kb-mcp = { path = "crates/kb-mcp" }
 kb-pdf = { path = "crates/kb-pdf" }
 kb-service = { path = "crates/kb-service" }
 kb-session = { path = "crates/kb-session" }
+kb-update = { path = "crates/kb-update" }
 
 # rusqlite links sqlite3mc instead of plain SQLite: the vendored engine sits in a package that is named like the crate
 # it replaces (see crates/kb-sqlite3mc-sys/VENDOR.md).

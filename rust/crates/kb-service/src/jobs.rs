@@ -7,8 +7,9 @@ use crate::backup_scheduler::BackupScheduler;
 use crate::core_service::Worker;
 use crate::desktop::Desktop;
 use crate::http::Http;
-use crate::ops::PdfReader;
+use crate::ops::{PdfReader, UpdateState};
 use crate::{AppError, AppEvent, Listeners};
+use kb_assistant::chat::Chat;
 use kb_mcp::McpSetup;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -135,6 +136,11 @@ pub struct JobCtx {
     backups: BackupScheduler,
     pdf: Arc<PdfReader>,
     mcp: Option<Arc<McpSetup>>,
+    update: Option<Arc<UpdateState>>,
+    /// The assistant's conversation, one per service (`assistant.*`).
+    chat: Arc<Chat>,
+    /// The running jobs, for work that outlives the call that started it ([`JobCtx::spawn_background`]).
+    jobs: Option<Arc<Jobs>>,
 }
 
 impl JobCtx {
@@ -146,7 +152,19 @@ impl JobCtx {
         submit: Arc<dyn Fn(CoreJob) -> bool + Send + Sync>,
         backups: BackupScheduler,
     ) -> Self {
-        Self { cancel, desktop, http, listeners, submit, backups, pdf: Arc::new(PdfReader::default()), mcp: None }
+        Self {
+            cancel,
+            desktop,
+            http,
+            listeners,
+            submit,
+            backups,
+            pdf: Arc::new(PdfReader::default()),
+            mcp: None,
+            update: None,
+            chat: Arc::new(Chat::new()),
+            jobs: None,
+        }
     }
 
     /// The service's PDF reader (its one read at a time and the program that reads), for `import.analyzePdf`.
@@ -159,6 +177,56 @@ impl JobCtx {
     pub(crate) fn with_mcp(mut self, mcp: Arc<McpSetup>) -> Self {
         self.mcp = Some(mcp);
         self
+    }
+
+    /// The state of the updater (what the last check found, the download), for `update.*` operations.
+    pub(crate) fn with_update(mut self, update: Arc<UpdateState>) -> Self {
+        self.update = Some(update);
+        self
+    }
+
+    /// The conversation of the in-app assistant.
+    pub(crate) fn with_chat(mut self, chat: Arc<Chat>) -> Self {
+        self.chat = chat;
+        self
+    }
+
+    /// The registry of running jobs, so that [`JobCtx::spawn_background`] can register the work it starts.
+    pub(crate) fn with_jobs(mut self, jobs: Arc<Jobs>) -> Self {
+        self.jobs = Some(jobs);
+        self
+    }
+
+    pub(crate) fn chat(&self) -> &Arc<Chat> {
+        &self.chat
+    }
+
+    /// Starts work that goes on after this call has answered (the assistant's turn): on a thread of its own, as a job of its own
+    /// that the lock cancels. `work` gets that job's context. `op.failed` when there is no registry or no thread.
+    pub(crate) fn spawn_background(&self, name: &str, work: impl FnOnce(&JobCtx) + Send + 'static) -> Result<(), AppError> {
+        let jobs = self.jobs.as_ref().ok_or_else(AppError::failed)?;
+        let (guard, cancel) = jobs.start();
+        let ctx = JobCtx {
+            cancel,
+            desktop: self.desktop.clone(),
+            http: self.http.clone(),
+            listeners: self.listeners.clone(),
+            submit: self.submit.clone(),
+            backups: self.backups.clone(),
+            pdf: self.pdf.clone(),
+            mcp: self.mcp.clone(),
+            update: self.update.clone(),
+            chat: self.chat.clone(),
+            jobs: self.jobs.clone(),
+        };
+        std::thread::Builder::new()
+            .name(format!("kb-job {name}"))
+            .spawn(move || {
+                let _guard = guard;
+                work(&ctx);
+            })
+            .map(|_| ())
+            .map_err(|_| AppError::failed())
     }
 
     /// Runs `f` on the database worker (which owns the session and the core) and waits for its answer. Keep `f` short: the
@@ -198,6 +266,11 @@ impl JobCtx {
     /// The MCP setup; `op.failed` for a context that has none (the automatic backups).
     pub(crate) fn mcp(&self) -> Result<&McpSetup, AppError> {
         self.mcp.as_deref().ok_or_else(AppError::failed)
+    }
+
+    /// The updater's state; `op.failed` for a context that has none (the automatic backups).
+    pub(crate) fn update(&self) -> Result<&UpdateState, AppError> {
+        self.update.as_deref().ok_or_else(AppError::failed)
     }
 
     pub(crate) fn pdf(&self) -> &Arc<PdfReader> {

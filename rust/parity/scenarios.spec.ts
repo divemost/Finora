@@ -36,6 +36,8 @@ describe('scenarios: the app’s own dispatch against kb-core', () => {
       const scenario = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as Scenario
       // Scenarios about Claude's files name the places of one system.
       if (scenario.platform && scenario.platform !== process.platform) return
+      // The same for the processor: a scenario that names a release file for one (the updater's) runs on it only.
+      if (scenario.arch && scenario.arch !== process.arch) return
       await compare(scenario)
     })
   }

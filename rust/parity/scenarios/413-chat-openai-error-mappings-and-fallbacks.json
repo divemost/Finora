@@ -1,0 +1,155 @@
+{
+  "name": "OpenAI-compatible: reasoning fields the model refuses are left out (and remembered), a too-high output limit is lowered, and the errors of the provider are told in words",
+  "service": true,
+  "http": [
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 400,
+      "body": "{\"error\":{\"message\":\"Unsupported parameter: reasoning_effort\"}}"
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Fine without it.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 400,
+      "body": "{\"error\":{\"message\":\"max_tokens is too large: 32000. The maximum number of tokens is 8192\"}}"
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 400,
+      "body": "{\"error\":{\"message\":\"something else is wrong\"}}"
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 401,
+      "body": "{\"error\":\"bad key\"}"
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 404,
+      "body": "{\"message\":\"model not found\"}"
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"error\":{\"message\":\"boom\"}}"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Refused\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"content_filter\"}]}",
+        "[DONE]"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "ollama",
+        "aiChatModel": "llama3.1"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiReasoning": "high"
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "one"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "two"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "three"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "four"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "five"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "six"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

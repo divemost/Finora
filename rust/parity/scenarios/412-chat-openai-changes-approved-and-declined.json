@@ -1,0 +1,125 @@
+{
+  "name": "OpenAI-compatible (Mistral, with a key): a change waits for the person and is approved, then another is declined; the tool messages carry the tool name",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.mistral.ai/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Setting it.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"abc123xyz\",\"type\":\"function\",\"function\":{\"name\":\"budgets_set\",\"arguments\":\"{\\\"categoryId\\\":3,\\\"month\\\":\\\"2026-11\\\",\\\"amountCents\\\":25000}\"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "https://api.mistral.ai/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Done.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "https://api.mistral.ai/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"def456uvw\",\"type\":\"function\",\"function\":{\"name\":\"budgets_set\",\"arguments\":\"{\\\"categoryId\\\":3,\\\"month\\\":\\\"2026-12\\\",\"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"amountCents\\\":null}\"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "https://api.mistral.ai/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"As you wish.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+        "[DONE]"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "@sql",
+      "input": {
+        "sql": "INSERT INTO secrets (key, value) VALUES ('aiKey.mistral', 'mk-5d1f9a3c7e20b84a6d13')"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "mistral",
+        "aiChatModel": "mistral-large-latest"
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "set groceries"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.confirm",
+      "input": {
+        "id": "$confirm",
+        "approve": true
+      },
+      "quiet": true
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "remove december"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.confirm",
+      "input": {
+        "id": "$confirm",
+        "approve": false
+      },
+      "quiet": true
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "budgets.list",
+      "input": {
+        "month": "2026-11"
+      }
+    }
+  ]
+}

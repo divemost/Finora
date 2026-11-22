@@ -9,5 +9,5 @@ pub use config::{
     claude_desktop_config_paths, code_entry_state, desktop_entry_state, is_claude_desktop_process, with_kasboek, without_kasboek,
     EntryState, McpError, ServerEntry,
 };
-pub use exec::{Exec, ExecCall, ExecOutput, FakeExec, NoExec, SystemExec};
+pub use exec::{Exec, ExecCall, ExecOutput, FakeExec, NoExec, Spawned, SystemExec};
 pub use setup::{helper_path, Changed, CodeStatus, DesktopStatus, McpEnv, McpSetup, SetupStatus};

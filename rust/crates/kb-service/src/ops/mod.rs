@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 mod ai_jobs;
 mod assistant;
 mod assistant_chat;
+mod assistant_describe;
 mod backup;
 mod ecb;
 mod export;
@@ -22,6 +23,7 @@ pub use backup::OsZone;
 pub(crate) use backup::{run_auto_backup_if_due, run_auto_backup_sync};
 pub(crate) use pdf::PdfReader;
 pub(crate) use transfer::clear_picked;
+pub(crate) use update::UpdateState;
 
 /// Every service operation of the app.
 pub fn table() -> ServiceTable {

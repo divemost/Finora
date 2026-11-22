@@ -57,6 +57,11 @@
       "deleteValueMessage": "Der Wert von {{name}} am {{date}} ({{amount}}) wird entfernt. Das kann nicht rückgängig gemacht werden.",
       "deleteBalanceTitle": "Diesen Kontostand löschen?",
       "deleteBalanceMessage": "Der Bankkontostand von {{name}} am {{date}} ({{amount}}) wird entfernt. Das kann nicht rückgängig gemacht werden."
+    },
+    "about": {
+      "notices": "Hinweise zu Drittanbietern",
+      "noticesHint": "Die Lizenzen der Bibliotheken, die Kasboek enthält.",
+      "noticesFailed": "Die Hinweise konnten nicht geöffnet werden."
     }
   }
 }

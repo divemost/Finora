@@ -11,11 +11,17 @@
 //! * [`tools`] and [`permissions`]: the tool table made from the contract, what each tool may do without asking, and the
 //!   masking every tool result goes through before the model sees it.
 //! * [`status`] is the `AssistantStatus` the panel shows.
+//! * [`chat`] is the conversation (batch A2): [`loop`] is its tool loop, [`page_context`] the page the person has open as text for
+//!   the model, [`precheck`] the check of a tool call's input, and `providers::{claude_chat, openai_chat}` the two chat calls.
 //!
 //! Privacy rules kept here: an API key is a [`Secret`] (zeroed when dropped, never printed), it only goes to the address of its own
 //! provider, and nothing that reaches an error message or a result contains it.
+pub mod chat;
 pub mod http;
+pub mod r#loop;
+pub mod page_context;
 pub mod permissions;
+pub mod precheck;
 pub mod providers;
 pub mod secret;
 pub mod sse;

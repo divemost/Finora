@@ -1,0 +1,44 @@
+{
+  "name": "No chat without what the provider needs: no key, no model, a custom server that needs a key",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "hello"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "ollama"
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "hello"
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "My server",
+        "baseUrl": "https://llm.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "hello"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

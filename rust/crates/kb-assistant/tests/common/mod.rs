@@ -42,8 +42,20 @@ impl HttpClient for Script {
         }
     }
 
-    fn stream(&self, _req: Request, _cancelled: &dyn Fn() -> bool, _line: &mut dyn FnMut(&str)) -> Result<u16, Failure> {
-        unreachable!("A1 does not stream")
+    fn stream(&self, req: Request, cancelled: &dyn Fn() -> bool, line: &mut dyn FnMut(&str)) -> Result<u16, Failure> {
+        self.seen.lock().unwrap().push(req);
+        match self.answers.lock().unwrap().pop_front().expect("an answer is left") {
+            Answer::Reply(status, _, body) => {
+                for text in body.lines() {
+                    if cancelled() {
+                        return Err(Failure::Cancelled);
+                    }
+                    line(text);
+                }
+                Ok(status)
+            }
+            Answer::Fail(f) => Err(f),
+        }
     }
 
     fn pause(&self, ms: u64, _cancelled: &dyn Fn() -> bool) -> bool {

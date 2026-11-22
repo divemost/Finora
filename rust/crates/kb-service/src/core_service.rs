@@ -17,9 +17,10 @@ use crate::backup_scheduler::{os_zone, BackupScheduler, BackupTiming, Env};
 use crate::desktop::{Desktop, NoDesktop};
 use crate::http::{Http, NoHttp, UreqHttp};
 use crate::jobs::{CoreJob, JobCtx, Jobs, ServiceHandler, ServiceTable};
-use crate::ops::PdfReader;
+use crate::ops::{PdfReader, UpdateState};
 use crate::prefs_store::PrefsStore;
 use crate::{AppError, AppEvent, AppService, Listener, Listeners, LoadStep, OpFuture, DEMO_PASSWORD};
+use kb_assistant::chat::Chat;
 use kb_core::backup_tiers::LocalZone;
 use kb_core::{locked_refusal, Actor, Core, CoreConfig, Rng, SeededRng};
 use kb_crypto::slot::Argon2Cost;
@@ -177,8 +178,10 @@ pub struct CoreService {
     last_activity: Arc<Mutex<Instant>>,
     services: ServiceTable,
     jobs: Arc<Jobs>,
+    chat: Arc<Chat>,
     backups: BackupScheduler,
     pdf: Arc<PdfReader>,
+    update: Arc<UpdateState>,
     desktop: Arc<dyn Desktop>,
     http: Arc<dyn Http>,
     mcp: Arc<McpSetup>,
@@ -255,6 +258,7 @@ impl CoreService {
         let (stop_tx, stop_rx) = channel::<()>();
         let activity = Arc::new(Mutex::new(Instant::now()));
         let jobs = Arc::new(Jobs::default());
+        let chat = Arc::new(Chat::new());
         let backups = {
             let tx = Mutex::new(tx.clone());
             let submit = move |job: CoreJob| tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Core(job)).is_ok();
@@ -270,7 +274,8 @@ impl CoreService {
         };
         let worker = {
             let (listeners, prefs, data_dir) = (listeners.clone(), prefs.clone(), data_dir.clone());
-            let (activity, os_events, jobs, backups) = (activity.clone(), os_events.clone(), jobs.clone(), backups.clone());
+            let (activity, os_events, jobs, backups, chat) =
+                (activity.clone(), os_events.clone(), jobs.clone(), backups.clone(), chat.clone());
             let clock = session_clock.clone();
             std::thread::Builder::new()
                 .name("kb-service".into())
@@ -298,8 +303,22 @@ impl CoreService {
                         .filter(|o| o.in_contract)
                         .map(|o| (o.name, (o.mutates, o.handler)))
                         .collect();
-                    Worker { session, core, auth, listeners, jobs, backups, prefs, activity, os_events, clock, attempts, migration_error }
-                        .run(rx);
+                    Worker {
+                        session,
+                        core,
+                        auth,
+                        listeners,
+                        jobs,
+                        chat,
+                        backups,
+                        prefs,
+                        activity,
+                        os_events,
+                        clock,
+                        attempts,
+                        migration_error,
+                    }
+                    .run(rx);
                 })
                 .map_err(|_| AppError::failed())?
         };
@@ -327,10 +346,12 @@ impl CoreService {
             tx: Mutex::new(tx),
             listeners,
             prefs,
+            update: Arc::new(UpdateState::new(data_dir.clone(), env!("CARGO_PKG_VERSION"))),
             data_dir,
             last_activity: activity,
             services: service_ops,
             jobs,
+            chat,
             backups,
             pdf: Arc::new(PdfReader::new(pdf_reader)),
             desktop,
@@ -438,6 +459,9 @@ impl CoreService {
         let ctx =
             JobCtx::new(cancel, self.desktop.clone(), self.http.clone(), self.listeners.clone(), Arc::new(submit), self.backups.clone())
                 .with_pdf(self.pdf.clone())
+                .with_update(self.update.clone())
+                .with_chat(self.chat.clone())
+                .with_jobs(self.jobs.clone())
                 .with_mcp(self.mcp.clone());
         let (reply, answer) = channel();
         let name = op.to_owned();
@@ -602,6 +626,8 @@ pub struct Worker {
     listeners: Arc<Listeners>,
     /// The running service jobs; the lock cancels them.
     jobs: Arc<Jobs>,
+    /// The assistant's conversation: cleared when the app locks.
+    chat: Arc<Chat>,
     /// The automatic backups: told about changes, unlocks and locks.
     backups: BackupScheduler,
     prefs: Arc<PrefsStore>,
@@ -683,16 +709,21 @@ impl Worker {
         let _ = self.sync_core();
     }
 
-    fn op(&mut self, actor: Actor, op: &str, input: Value) -> Result<Value, AppError> {
+    pub(crate) fn op(&mut self, actor: Actor, op: &str, input: Value) -> Result<Value, AppError> {
         if let Some(refusal) = locked_refusal(op, self.session.is_unlocked()) {
             return Err(refusal);
         }
         let important = BackupScheduler::is_important(op, &input);
+        let assistant_off = op == "settings.update" && input.get("assistantEnabled") == Some(&Value::Bool(false));
         let result = match self.auth.get(op).copied() {
             Some(_) if actor != Actor::User => Err(AppError::new("op.denied", "This operation is not available to the assistant.")),
             Some((mutates, handler)) => self.auth_op(op, mutates, handler, input),
             None => self.core.dispatch_checked(op, input, actor),
         };
+        // Switching the assistant off stops what it is doing at once and clears the conversation (`stopAssistant` of ipc.ts).
+        if assistant_off && result.is_ok() {
+            self.chat.reset();
+        }
         // `ipc.ts`: pages refresh after an operation that changed something.
         let mutates = kb_core::table::OPS.iter().any(|(n, m, _)| *n == op && *m);
         if result.is_ok() && mutates && !op.starts_with("auth.") {
@@ -795,6 +826,8 @@ impl Worker {
             self.close_core();
             // `cancelRunningJobs`: nothing keeps running against a locked app, and the backup timer stops.
             self.jobs.cancel_all();
+            // The conversation is held in memory only and ends with the login.
+            self.chat.reset();
             self.backups.stop();
             crate::ops::clear_picked(&self.session.paths().data_dir);
             return Ok(());

@@ -1,7 +1,7 @@
 //! The OpenAI-compatible Chat Completions format (Mistral, Groq, DeepSeek, Ollama, LM Studio, OpenRouter, Together, Fireworks,
 //! Gemini and others), as far as batch A1 needs it: the request with its retries (`request`), the list of models (`listModels`,
-//! `chatModels`) and the plain-language errors (`explainProviderError`, `providerFailure`). The chat call itself
-//! (`chat`, `json`, `toOpenAi`) comes with the chat loop (batch A2) and builds on [`request`].
+//! `chatModels`) and the plain-language errors (`explainProviderError`, `providerFailure`). The chat call itself (`chat`,
+//! `toOpenAi`) is in `openai_chat` (batch A2) and builds on [`request_with`].
 //!
 //! The key goes in one header, `Authorization: Bearer`, and only to the address of the provider it belongs to: an address that
 //! is not https and not on this computer or network gets no key at all (the settings refuse such an address, this is the last
@@ -35,7 +35,7 @@ pub enum ProviderFailure {
     Status(ProviderError),
     /// The answer could not be read (not JSON, or not the shape of one).
     Unreadable,
-    /// A streamed tool call whose arguments were not valid JSON (batch A2).
+    /// A streamed tool call whose arguments were not valid JSON.
     ToolArguments,
     /// The job was cancelled.
     Cancelled,
@@ -108,6 +108,23 @@ pub fn request(
     cancelled: &dyn Fn() -> bool,
     timeout: Duration,
 ) -> Result<Response, ProviderFailure> {
+    request_with(client, p, path, method, body, cancelled, timeout, &mut |req| client.send(req), &|| false)
+}
+
+/// [`request`] with the sending left to `send` (the chat call reads a stream there and hands back the status and, for a failed
+/// answer, its text). `committed` says that part of the answer has arrived: a break after that is not asked again.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn request_with(
+    client: &dyn HttpClient,
+    p: &ActiveProvider,
+    path: &str,
+    method: &'static str,
+    body: Option<Vec<u8>>,
+    cancelled: &dyn Fn() -> bool,
+    timeout: Duration,
+    send: &mut dyn FnMut(Request) -> Result<Response, Failure>,
+    committed: &dyn Fn() -> bool,
+) -> Result<Response, ProviderFailure> {
     let address = url(p, path);
     // The key only travels to an address that is https or on this computer or network.
     let with_key = check_base_url(p.base_url()).is_none();
@@ -115,7 +132,7 @@ pub fn request(
     let timed_out = || ProviderFailure::status(0, format!("no answer within {} seconds", (timeout.as_millis() as f64 / 1000.0).round()));
     for attempt in 0.. {
         let left = timeout.checked_sub(started.elapsed()).filter(|d| !d.is_zero()).ok_or_else(timed_out)?;
-        let sent = client.send(Request {
+        let sent = send(Request {
             method,
             url: address.clone(),
             headers: headers(p, with_key),
@@ -127,6 +144,7 @@ pub fn request(
             Ok(res) => Some(res),
             Err(Failure::Cancelled) => return Err(ProviderFailure::Cancelled),
             Err(Failure::Timeout) => return Err(timed_out()),
+            Err(_) if committed() => return Err(ProviderFailure::Unreadable),
             Err(other) if attempt >= RETRIES => {
                 let why = match other {
                     Failure::Network(m) => m,
@@ -156,8 +174,7 @@ pub fn request(
     unreachable!("the loop ends by returning")
 }
 
-/// Models (by address and name) that refused the reasoning fields: sent without them from then on (the chat call, batch A2,
-/// fills it).
+/// Models (by address and name) that refused the reasoning fields: sent without them from then on (the chat call fills it).
 static NO_REASONING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
 
 fn reasoning_key(base_url: &str, model: &str) -> String {

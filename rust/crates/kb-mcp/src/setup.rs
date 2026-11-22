@@ -127,6 +127,16 @@ impl McpSetup {
         Self::new(McpEnv::isolated(&data_dir), Arc::new(NoExec), data_dir)
     }
 
+    /// This computer (`os`, the helper program, whether this is a development build).
+    pub fn env(&self) -> &McpEnv {
+        &self.env
+    }
+
+    /// How programs are run on this computer.
+    pub fn exec(&self) -> &dyn Exec {
+        &*self.exec
+    }
+
     /// What Claude is told to start: the helper and `--data-dir`.
     pub fn server_entry(&self) -> ServerEntry {
         ServerEntry { command: lossy(&self.env.helper), args: vec!["--data-dir".into(), lossy(&self.data_dir)] }

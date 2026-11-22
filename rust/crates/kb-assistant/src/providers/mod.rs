@@ -11,7 +11,9 @@ pub use kb_core::insight_plan::{check_base_url, is_custom_id, is_local_host, key
 use serde_json::{Map, Value};
 
 pub mod claude;
+pub mod claude_chat;
 pub mod openai;
+pub mod openai_chat;
 
 /// The model that reads PDF statements for Claude unless another is chosen (`CLAUDE_PDF_MODEL`).
 pub const CLAUDE_PDF_MODEL: &str = "claude-haiku-5-5";
