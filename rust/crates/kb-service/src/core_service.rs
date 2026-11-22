@@ -17,6 +17,7 @@ use crate::backup_scheduler::{os_zone, BackupScheduler, BackupTiming, Env};
 use crate::desktop::{Desktop, NoDesktop};
 use crate::http::{Http, NoHttp, UreqHttp};
 use crate::jobs::{CoreJob, JobCtx, Jobs, ServiceHandler, ServiceTable};
+use crate::ops::PdfReader;
 use crate::prefs_store::PrefsStore;
 use crate::{AppError, AppEvent, AppService, Listener, Listeners, LoadStep, OpFuture, DEMO_PASSWORD};
 use kb_core::backup_tiers::LocalZone;
@@ -126,6 +127,9 @@ pub struct CoreOptions {
     pub backup_zone: Arc<dyn LocalZone>,
     /// The waits of the automatic backups (a test shortens them).
     pub backup_timing: BackupTiming,
+    /// The program that reads PDF files when started with `--pdf-reader`: this program's own executable when `None`. Only a
+    /// test sets it.
+    pub pdf_reader: Option<PathBuf>,
 }
 
 impl CoreOptions {
@@ -154,6 +158,7 @@ impl CoreOptions {
             service_ops: crate::ops::table(),
             backup_zone: os_zone(),
             backup_timing: BackupTiming::default(),
+            pdf_reader: None,
         }
     }
 }
@@ -167,6 +172,7 @@ pub struct CoreService {
     services: ServiceTable,
     jobs: Arc<Jobs>,
     backups: BackupScheduler,
+    pdf: Arc<PdfReader>,
     desktop: Arc<dyn Desktop>,
     http: Arc<dyn Http>,
     worker: Mutex<Option<JoinHandle<()>>>,
@@ -225,6 +231,7 @@ impl CoreService {
             service_ops,
             backup_zone,
             backup_timing,
+            pdf_reader,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
         let listeners = Arc::new(Listeners::default());
@@ -317,6 +324,7 @@ impl CoreService {
             services: service_ops,
             jobs,
             backups,
+            pdf: Arc::new(PdfReader::new(pdf_reader)),
             desktop,
             http,
             worker: Mutex::new(Some(worker)),
@@ -329,8 +337,14 @@ impl CoreService {
     /// key derivation) and two accounts of the invented household; unlocked when `unlocked`. For the screenshots, the
     /// `--service core --state ...` flags and tests of the screens.
     pub fn temporary(unlocked: bool) -> Result<Self, AppError> {
+        Self::temporary_with_reader(unlocked, None)
+    }
+
+    /// `temporary` with the program that reads PDF files (`CoreOptions::pdf_reader`), for tests of the screens.
+    pub fn temporary_with_reader(unlocked: bool, pdf_reader: Option<PathBuf>) -> Result<Self, AppError> {
         let dir = tempfile::tempdir().map_err(|_| AppError::failed())?;
         let mut options = CoreOptions::new(dir.path().to_path_buf());
+        options.pdf_reader = pdf_reader;
         options.seal = Box::new(FileSeal::new([7; 32]));
         options.clock = Some(Arc::new(ManualClock::new(NOW_MS)));
         options.cost = Some(Argon2Cost { m: 64, t: 1, p: 1 });
@@ -400,7 +414,8 @@ impl CoreService {
         let tx = Mutex::new(self.tx.lock().unwrap_or_else(|e| e.into_inner()).clone());
         let submit = move |job: CoreJob| tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Core(job)).is_ok();
         let ctx =
-            JobCtx::new(cancel, self.desktop.clone(), self.http.clone(), self.listeners.clone(), Arc::new(submit), self.backups.clone());
+            JobCtx::new(cancel, self.desktop.clone(), self.http.clone(), self.listeners.clone(), Arc::new(submit), self.backups.clone())
+                .with_pdf(self.pdf.clone());
         let (reply, answer) = channel();
         let name = op.to_owned();
         let listeners = self.listeners.clone();

@@ -21,6 +21,7 @@ pub mod finance;
 pub mod goals;
 mod grouping;
 pub mod import;
+pub mod import_pdf;
 pub mod input;
 pub mod insight_plan;
 pub mod insights;

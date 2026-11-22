@@ -20,6 +20,7 @@ mod update;
 
 pub use backup::OsZone;
 pub(crate) use backup::{run_auto_backup_if_due, run_auto_backup_sync};
+pub(crate) use pdf::PdfReader;
 pub(crate) use transfer::clear_picked;
 
 /// Every service operation of the app.

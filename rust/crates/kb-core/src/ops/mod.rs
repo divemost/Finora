@@ -15,7 +15,7 @@ mod categories;
 mod export;
 mod fx;
 mod goals;
-mod import;
+pub(crate) mod import;
 mod insights;
 mod memory;
 mod prefs;

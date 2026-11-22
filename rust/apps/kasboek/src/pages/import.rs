@@ -9,8 +9,12 @@
 //! Intentional differences from `Import.tsx`:
 //! - No drop of files onto the page: Slint 1.19 (core and winit backend) delivers no file-drop events, so the drop zone is a card
 //!   with a "Choose a file" button.
-//! - PDF statements (`import.analyzePdf`, batch B4) and the assistant's check and consent (`import.assist*`, batch B8) are not ported:
-//!   their buttons are shown disabled with the "not available in this version yet" text, in the places those batches plug in.
+//! - A PDF statement has its own button ("Choose a PDF statement…"): the file is read like the others (20 MB limit) and sent to
+//!   `import.analyzePdf`, which reads it in the reader process; the page shows "Reading the PDF… page n of m" from the
+//!   `import.pdfProgress` events with a Cancel button (`import.pdfCancel`), then the same review as a CSV file. A PDF chosen with the
+//!   other button is read the same way (the kind comes from the first bytes). "Flip signs" is the toggle of the columns dialog.
+//! - The assistant's check and consent (`import.assist*`, batch B8) are not ported: their buttons are shown disabled with the "not
+//!   available in this version yet" text, in the places that batch plugs in.
 //! - Rows cannot be tinted (a table cell is text): a problem row starts its status with "⚠", the status column holds the issues, and
 //!   the line under the table spells out the focused row (all issues, the transaction a duplicate matches, the account number).
 //! - The include box of a row is the table's selection box (Space or a click on the box flips it); the header box includes the rows
@@ -116,7 +120,9 @@ pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
 
 fn wire_callbacks(ui: &App) {
     let t = ui.global::<ImportState>();
-    t.on_choose_clicked(|| with_page(|p| p.choose()));
+    t.on_choose_clicked(|| with_page(|p| p.choose(false)));
+    t.on_choose_pdf_clicked(|| with_page(|p| p.choose(true)));
+    t.on_pdf_cancel_clicked(|| with_page(|p| p.cancel_pdf()));
     t.on_add_account_clicked(|| with_page(|p| p.go("settings")));
     t.on_done_view(|| with_page(|p| p.go("transactions")));
     t.on_done_undo(|| {
@@ -182,7 +188,6 @@ pub fn show(ctl: &Ctl, ui: &App) {
     let c = |k: &str| ctl.cat.t(k);
     state.set_table_label(s(c("import.reviewTitle")));
     state.set_any_bank(s(c("import.anyBankLocal")));
-    state.set_pdf_hint(s(ctl.cat.tv("native.opNotPorted", &[("op", "import.analyzePdf")])));
     state.set_ai_hint(s(ctl.cat.tv("native.opNotPorted", &[("op", "import.assist")])));
     state.set_check_label(s(c("import.checkWithClaude")));
     let today = ctl.cfg.today;
@@ -192,6 +197,11 @@ pub fn show(ctl: &Ctl, ui: &App) {
         actions.into_iter().map(|text| MenuItemData { text: text.into(), danger: false, disabled: false, divider: false }).collect();
     state.set_row_actions(ModelRc::new(VecModel::from(items)));
     with_page(|p| p.refresh());
+}
+
+/// `import.pdfProgress` of the reader.
+pub fn on_pdf_progress(page: u64, pages: u64) {
+    with_page(|p| p.pdf_progress(page, pages));
 }
 
 pub fn on_data_changed(_ctl: &Rc<Ctl>, ui: &App) {
@@ -248,15 +258,23 @@ pub(crate) fn file_kind(head: &[u8]) -> &'static str {
 /// What choosing a file came to.
 pub(crate) enum Opened {
     Cancelled,
-    Pdf,
     TooBig(u64),
     Unreadable,
     Analysed(Res),
 }
 
-/// The dialog, the file and `import.analyze` / `import.analyzeXml`: runs on a worker thread (the dialog and the reading wait).
-pub(crate) fn open_and_analyze(service: &dyn AppService, desktop: &dyn Desktop, title: &str, label: &str, account: i64) -> Opened {
-    let Some(path) = desktop.open_file(title, &[(label, &["csv", "txt", "xml"])]) else { return Opened::Cancelled };
+/// The dialog (PDF files only when `pdf`), the file and `import.analyze` / `import.analyzeXml` / `import.analyzePdf`: runs on a
+/// worker thread (the dialog and the reading wait). `reading` is called just before a PDF is sent to be read.
+pub(crate) fn open_and_analyze(
+    service: &dyn AppService,
+    desktop: &dyn Desktop,
+    (title, label): (&str, &str),
+    account: i64,
+    pdf: bool,
+    reading: &dyn Fn(),
+) -> Opened {
+    let filters: [(&str, &[&str]); 1] = if pdf { [("PDF", &["pdf"])] } else { [(label, &["csv", "txt", "xml"])] };
+    let Some(path) = desktop.open_file(title, &filters) else { return Opened::Cancelled };
     let Ok(file) = std::fs::File::open(&path) else { return Opened::Unreadable };
     let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     // A file is read once, up to the limit plus a byte: a larger one is refused without reading it all.
@@ -266,9 +284,6 @@ pub(crate) fn open_and_analyze(service: &dyn AppService, desktop: &dyn Desktop, 
         return Opened::Unreadable;
     }
     let kind = file_kind(&head);
-    if kind == "pdf" {
-        return Opened::Pdf;
-    }
     let limit = if kind == "csv" { CSV_LIMIT } else { OTHER_LIMIT };
     let mut bytes = head;
     if file.take(limit + 1).read_to_end(&mut bytes).is_err() {
@@ -278,7 +293,14 @@ pub(crate) fn open_and_analyze(service: &dyn AppService, desktop: &dyn Desktop, 
         return Opened::TooBig(limit / 1024 / 1024);
     }
     let input = json!({ "fileName": name, "contentBase64": base64(&bytes), "accountId": account });
-    let op = if kind == "xml" { "import.analyzeXml" } else { "import.analyze" };
+    let op = match kind {
+        "pdf" => {
+            reading();
+            "import.analyzePdf"
+        }
+        "xml" => "import.analyzeXml",
+        _ => "import.analyze",
+    };
     Opened::Analysed(kb_service::block_on(service.invoke(op, input)))
 }
 
@@ -403,7 +425,7 @@ impl Page {
             let st = self.st.borrow();
             matches!((&st.preview, &preview), (Some(a), Some(b)) if a.session_id == b.session_id)
         };
-        let ask_columns = preview.as_ref().is_some_and(|p| p.mapping.is_none() && (fresh || !same));
+        let ask_columns = preview.as_ref().is_some_and(|p| p.mapping.is_none() && p.table_found && (fresh || !same));
         {
             let mut st = self.st.borrow_mut();
             if !same {
@@ -460,8 +482,8 @@ impl Page {
         }
     }
 
-    /// Choose a file: the dialog and the analysis run on a worker thread.
-    fn choose(self: &Rc<Self>) {
+    /// Choose a file (a PDF statement with `pdf`): the dialog and the analysis run on a worker thread.
+    fn choose(self: &Rc<Self>, pdf: bool) {
         let (Some(ui), Some(ctl)) = (self.ui.upgrade(), self.ctl()) else { return };
         let state = ui.global::<ImportState>();
         let account = self.st.borrow().accounts.get(state.get_account_index().max(0) as usize).map(|a| a.0);
@@ -472,24 +494,57 @@ impl Page {
         let (service, desktop) = (ctl.service.clone(), self.desktop.borrow().clone());
         #[cfg(test)]
         if tests::hook::active() {
-            let opened = open_and_analyze(&*service, &*desktop, &title, &label, account);
+            let opened = open_and_analyze(&*service, &*desktop, (&title, &label), account, pdf, &|| self.reading_started());
             return self.opened(opened);
         }
         let weak = self.ui.clone();
         std::thread::spawn(move || {
-            let opened = open_and_analyze(&*service, &*desktop, &title, &label, account);
+            let started = weak.clone();
+            let reading = move || {
+                let _ = started.upgrade_in_event_loop(|_| with_page(|p| p.reading_started()));
+            };
+            let opened = open_and_analyze(&*service, &*desktop, (&title, &label), account, pdf, &reading);
             let _ = weak.upgrade_in_event_loop(move |_| with_page(|p| p.opened(opened)));
+        });
+    }
+
+    /// A PDF is being read: before its first page is reported there is only "Reading the PDF…".
+    fn reading_started(&self) {
+        let (Some(ui), Some(cat)) = (self.ui.upgrade(), self.cat()) else { return };
+        let state = ui.global::<ImportState>();
+        state.set_reading_text(s(cat.t("import.pdf.reading")));
+        state.set_reading(true);
+    }
+
+    /// `import.pdfProgress`: the page the reader is on (only while a PDF is being read).
+    pub(crate) fn pdf_progress(&self, page: u64, pages: u64) {
+        let (Some(ui), Some(cat)) = (self.ui.upgrade(), self.cat()) else { return };
+        let state = ui.global::<ImportState>();
+        if state.get_reading() {
+            state.set_reading_text(s(cat.tv("import.pdf.readingPage", &[("page", &page.to_string()), ("pages", &pages.to_string())])));
+        }
+    }
+
+    /// Cancel while reading: the read ends with `import.pdf_cancelled`, which `opened` takes as the person's own choice.
+    fn cancel_pdf(&self) {
+        self.op("import.pdfCancel", json!({}), |p, res| {
+            if let Err(e) = res {
+                p.toast_error(&e);
+            }
         });
     }
 
     pub(crate) fn opened(self: &Rc<Self>, opened: Opened) {
         let (Some(ui), Some(ctl)) = (self.ui.upgrade(), self.ctl()) else { return };
-        ui.global::<ImportState>().set_busy(false);
+        let state = ui.global::<ImportState>();
+        state.set_busy(false);
+        state.set_reading(false);
         match opened {
             Opened::Cancelled => {}
-            Opened::Pdf => ctl.toast("error", ctl.cat.tv("native.opNotPorted", &[("op", "import.analyzePdf")])),
             Opened::TooBig(mb) => ctl.toast("error", ctl.cat.tv("native.import.tooBig", &[("mb", &mb.to_string())])),
             Opened::Unreadable => ctl.toast("error", ctl.cat.t("native.import.unreadable")),
+            // Cancelling is the person's own choice: back to the start without a message.
+            Opened::Analysed(Err(e)) if e.code == "import.pdf_cancelled" => {}
             Opened::Analysed(Err(e)) => self.toast_error(&e),
             Opened::Analysed(Ok(v)) => match Preview::from_json(&v) {
                 Some(p) => {

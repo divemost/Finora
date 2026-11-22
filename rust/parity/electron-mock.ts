@@ -70,3 +70,19 @@ export const sessionMock = (state: MockState) => ({
   status: vi.fn(async () => ({ state: state.unlocked ? 'unlocked' : 'locked' })),
   secrets: () => state.secrets
 })
+
+/** `src/main/pdf/read.ts` without the utility process: pdf.js reads in this process, and a failure is told as reader-process.ts tells
+ *  it (the four codes of the protocol, any other error as `import.pdf_broken`). */
+export const pdfReadMock = () => ({
+  readPdf: async (bytes: Uint8Array, opts: { signal?: AbortSignal } = {}) => {
+    const { AppError } = await import('@core/errors')
+    const { extractText } = await import('@core/pdf/extract')
+    if (opts.signal?.aborted) throw new AppError('import.pdf_cancelled', 'Reading the PDF was cancelled.')
+    try {
+      return await extractText(bytes)
+    } catch (err) {
+      const known = err instanceof AppError && ['import.pdf_password', 'import.pdf_broken', 'import.pdf_too_large', 'import.pdf_scanned'].includes(err.code)
+      throw new AppError(known ? err.code : 'import.pdf_broken', known ? err.message : 'This PDF could not be read. The file may be damaged or not a PDF.')
+    }
+  }
+})

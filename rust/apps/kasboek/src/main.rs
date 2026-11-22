@@ -3,6 +3,7 @@
 //!   kasboek [--service core|fixture|core-temp] [--state locked|setup|unlocked] [--mode password|device] [--device windows-hello|touch-id]
 //!           [--theme light|dark|system] [--lang en|nl|...] [--scale N] [--today YYYY-MM-DD] [--data-dir DIR] [--log FILE]
 //!           [--slow-steps MS] [--exit-after-ms N] [--exit-after-first-frame] [--renderer software|femtovg|skia]
+//!   kasboek --pdf-reader   (the PDF reader process the app starts itself: PDF bytes on stdin, JSON lines on stdout)
 //!   kasboek shot <screen> <light|dark> <out.png> [--scale 2] [--width 1440] [--height 900] [--tab N] [--keys K,K] [--numbers] [--inset 148]
 //!           screens: lock-password, lock-device, lock-error, lock-busy, setup, setup-password, setup-recovery, loading, overview
 //!
@@ -131,7 +132,17 @@ pub fn today_from(args: &[String]) -> (i32, u32, u32) {
         .unwrap_or_else(format::today_utc)
 }
 
+/// Only the PDF reader process (`--pdf-reader`) turns the memory cap on; the interface process pays one atomic load per allocation.
+#[global_allocator]
+static ALLOC: kb_pdf::cap::CappedAlloc = kb_pdf::cap::CappedAlloc;
+
 fn main() {
+    // The PDF reader process, before anything else: no window, no service, no log, no preferences and no data folder. It reads the
+    // PDF from stdin, answers on stdout and ends (src/main/pdf/reader-process.ts).
+    if std::env::args_os().nth(1).is_some_and(|a| a == kb_pdf::process::READER_ARG) {
+        kb_pdf::run_reader_process();
+        return;
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("shot") {
         std::process::exit(shot::run(&args));

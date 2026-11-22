@@ -7,6 +7,7 @@ use crate::backup_scheduler::BackupScheduler;
 use crate::core_service::Worker;
 use crate::desktop::Desktop;
 use crate::http::Http;
+use crate::ops::PdfReader;
 use crate::{AppError, AppEvent, Listeners};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -131,6 +132,7 @@ pub struct JobCtx {
     /// Queues work on the database worker; `false` when the worker has ended.
     submit: Arc<dyn Fn(CoreJob) -> bool + Send + Sync>,
     backups: BackupScheduler,
+    pdf: Arc<PdfReader>,
 }
 
 impl JobCtx {
@@ -142,7 +144,13 @@ impl JobCtx {
         submit: Arc<dyn Fn(CoreJob) -> bool + Send + Sync>,
         backups: BackupScheduler,
     ) -> Self {
-        Self { cancel, desktop, http, listeners, submit, backups }
+        Self { cancel, desktop, http, listeners, submit, backups, pdf: Arc::new(PdfReader::default()) }
+    }
+
+    /// The service's PDF reader (its one read at a time and the program that reads), for `import.analyzePdf`.
+    pub(crate) fn with_pdf(mut self, pdf: Arc<PdfReader>) -> Self {
+        self.pdf = pdf;
+        self
     }
 
     /// Runs `f` on the database worker (which owns the session and the core) and waits for its answer. Keep `f` short: the
@@ -177,6 +185,10 @@ impl JobCtx {
 
     pub fn http(&self) -> &dyn Http {
         &*self.http
+    }
+
+    pub(crate) fn pdf(&self) -> &Arc<PdfReader> {
+        &self.pdf
     }
 
     /// The automatic backups (the scheduler of `backup_scheduler.rs`).

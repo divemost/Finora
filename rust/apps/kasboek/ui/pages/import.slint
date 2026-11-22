@@ -1,6 +1,6 @@
 // The Import page (Import.tsx, import-parts/): choose a file, review the rows, commit; earlier imports with Undo. The dialogs are in
-// import/dialogs.slint and the global in import/state.slint (exported from here, where app.slint imports it). The PDF reader and the
-// assistant's check are not ported: their controls are here, disabled, where those batches plug in.
+// import/dialogs.slint and the global in import/state.slint (exported from here, where app.slint imports it). The assistant's check is
+// not ported: its controls are here, disabled, where that batch plugs in.
 import { Theme, Icons, Label, Button, Card, CardHeader, PageHeader, Badge, Select, Segmented, Switch, DataTable, Scrollbar } from "@kb-ui";
 import { Tx } from "../tx.slint";
 import { ShellState } from "../state.slint";
@@ -164,16 +164,28 @@ component StartView inherits Rectangle {
                                 ImportState.choose-clicked();
                             }
                         }
-                        // The PDF reader is batch B4.
                         Button {
                             text: Tx.tr("native.import.choosePdf");
-                            description: ImportState.pdf-hint;
-                            enabled: false;
+                            enabled: !ImportState.busy && ImportState.account-index >= 0;
+                            clicked => {
+                                ImportState.choose-pdf-clicked();
+                            }
                         }
                     }
-                    Hint {
-                        text: ImportState.pdf-hint;
-                        horizontal-alignment: center;
+                    if ImportState.reading: HorizontalLayout {
+                        alignment: center;
+                        spacing: 12px;
+                        Label {
+                            text: ImportState.reading-text;
+                            accessible-role: text;
+                            vertical-alignment: center;
+                        }
+                        Button {
+                            text: Tx.tr("settings.cancel");
+                            clicked => {
+                                ImportState.pdf-cancel-clicked();
+                            }
+                        }
                     }
                 }
             }
