@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 #[path = "../../kb-pdf/tests/support/mod.rs"]
@@ -104,6 +105,7 @@ fn slow_reader(dir: &Path) -> PathBuf {
     path
 }
 
+#[cfg(unix)]
 fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(15);
     while !done() {

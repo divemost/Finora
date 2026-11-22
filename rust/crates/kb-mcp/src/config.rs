@@ -303,7 +303,7 @@ mod tests {
         // Linux: only when the folder exists.
         assert!(claude_desktop_config_paths("linux", none, home).is_empty());
         std::fs::create_dir_all(home.join(".config").join("Claude")).unwrap();
-        assert_eq!(claude_desktop_config_paths("linux", none, home), [home.join(".config/Claude").join(CONFIG)]);
+        assert_eq!(claude_desktop_config_paths("linux", none, home), [home.join(".config").join("Claude").join(CONFIG)]);
         assert_eq!(
             claude_desktop_config_paths("macos", none, home),
             [home.join("Library").join("Application Support").join("Claude").join(CONFIG)]

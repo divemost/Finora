@@ -125,7 +125,8 @@ impl Default for ChildOptions<'_> {
 }
 
 /// Reads `bytes` in `exe --pdf-reader` (the app's own executable). The environment of the child is empty and its
-/// error output is dropped, as in read.ts. The child is killed in every case.
+/// error output is dropped, as in read.ts. The child is killed in every case. The one exception is `SystemRoot` on Windows, which
+/// the system libraries need to load in a process; it is the Windows folder, not a secret.
 pub fn read_pdf_in_child(exe: &Path, bytes: &[u8], mut opts: ChildOptions<'_>) -> Result<PdfText, PdfError> {
     let crashed = || {
         PdfError::new(
@@ -135,14 +136,14 @@ pub fn read_pdf_in_child(exe: &Path, bytes: &[u8], mut opts: ChildOptions<'_>) -
     };
     let unavailable =
         || PdfError::new("import.pdf_reader_unavailable", "The PDF reader could not be started. This is not a problem with the file.");
-    let mut child = Command::new(exe)
-        .arg(READER_ARG)
-        .env_clear()
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| unavailable())?;
+    let mut command = Command::new(exe);
+    command.arg(READER_ARG).env_clear();
+    if cfg!(windows) {
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            command.env("SystemRoot", root);
+        }
+    }
+    let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| unavailable())?;
     let result = std::thread::scope(|scope| {
         let mut stdin = child.stdin.take().expect("piped");
         let stdout = child.stdout.take().expect("piped");
