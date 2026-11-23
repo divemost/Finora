@@ -78,8 +78,8 @@ fn actor(name: Option<&str>) -> Result<Actor, CliError> {
     }
 }
 
-/// Replaces every run of exactly 32 lower-case hex digits by `<uid>`.
-fn mask_uid(text: &str) -> String {
+/// Replaces every run of exactly `len` lower-case hex digits by `label`.
+fn mask_run(text: &str, len: usize, label: &str) -> String {
     let is_hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
     let mut out = String::with_capacity(text.len());
     let mut run = String::new();
@@ -88,12 +88,22 @@ fn mask_uid(text: &str) -> String {
             run.push(c);
             continue;
         }
-        out.push_str(if run.len() == 32 { "<uid>" } else { &run });
+        out.push_str(if run.len() == len { label } else { &run });
         run.clear();
         out.push(c);
     }
     out.pop();
     out
+}
+
+/// Replaces every run of exactly 32 lower-case hex digits by `<uid>`.
+fn mask_uid(text: &str) -> String {
+    mask_run(text, 32, "<uid>")
+}
+
+/// The sync tables and the secrets hold the random id of this computer (16 hex digits) and the sync key (64): masked there.
+fn mask_sync(text: &str) -> String {
+    mask_run(&mask_run(text, 16, "<device>"), 64, "<key>")
 }
 
 /// The id of a custom AI provider is random (`custom-` and 12 hex digits): printed as `custom-<id>`.
@@ -156,7 +166,9 @@ fn mask_result(value: &mut Value) {
             }
         }
         Value::Array(items) => items.iter_mut().for_each(mask_result),
-        Value::String(text) => *text = mask_custom(text),
+        Value::String(text) => {
+            *text = if text.len() == 16 && mask_run(text, 16, "").is_empty() { "<device>".to_owned() } else { mask_custom(text) };
+        }
         _ => {}
     }
 }
@@ -238,6 +250,10 @@ fn dump(store: &SqliteStore) -> Result<Value, CliError> {
                                 });
                                 json!(format!("<pair {}>", at + 1))
                             }
+                            Cell::Text(_) if t.name == "secrets" || t.name.starts_with("sync_") => match cell_json(cell, column) {
+                                Value::String(text) => json!(mask_sync(&text)),
+                                other => other,
+                            },
                             _ => cell_json(cell, column),
                         })
                         .collect(),

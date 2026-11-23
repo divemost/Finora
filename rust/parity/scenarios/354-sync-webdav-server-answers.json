@@ -1,0 +1,65 @@
+{
+  "name": "WebDAV answers: a refused login is told as such, a server error is not mistaken for an empty place, a place without sync data and a place without a snapshot",
+  "service": true,
+  "http": [
+    {
+      "url": "http://127.0.0.1:8099/dav/Kasboek%20sync/group.json",
+      "status": 401
+    },
+    {
+      "url": "http://127.0.0.1:8099/dav/Kasboek%20sync/group.json",
+      "status": 500
+    },
+    {
+      "url": "http://127.0.0.1:8099/dav/Kasboek%20sync/group.json",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:8099/dav/Kasboek%20sync/group.json",
+      "status": 200,
+      "body": "{\"format\": 1, \"groupId\": \"0123456789abcdef0123456789abcdef\"}"
+    },
+    {
+      "url": "http://127.0.0.1:8099/dav/Kasboek%20sync/",
+      "status": 207,
+      "body": "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>/dav/Kasboek%20sync/</d:href></d:response><d:response><d:href>/dav/Kasboek%20sync/group.json</d:href></d:response></d:multistatus>"
+    }
+  ],
+  "steps": [
+    {
+      "op": "sync.start",
+      "input": {
+        "url": "http://127.0.0.1:8099/dav/",
+        "user": "me",
+        "password": "Invented-Pass-1"
+      }
+    },
+    {
+      "op": "sync.start",
+      "input": {
+        "url": "http://127.0.0.1:8099/dav/",
+        "user": "me",
+        "password": "Invented-Pass-1"
+      }
+    },
+    {
+      "op": "sync.pickJoin",
+      "input": {
+        "url": "http://127.0.0.1:8099/dav/",
+        "user": "me",
+        "password": "Invented-Pass-1"
+      }
+    },
+    {
+      "op": "sync.pickJoin",
+      "input": {
+        "url": "http://127.0.0.1:8099/dav/",
+        "user": "me",
+        "password": "Invented-Pass-1"
+      }
+    },
+    {
+      "op": "sync.status"
+    }
+  ]
+}

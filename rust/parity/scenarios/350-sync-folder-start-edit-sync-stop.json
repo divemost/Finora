@@ -1,0 +1,135 @@
+{
+  "name": "sync over a folder: off at first, a cancelled dialog changes nothing, start, a second start is refused, local edits (create, update, delete, whole and fractional numbers) are flushed and synced, stop clears everything",
+  "service": true,
+  "dialogs": [
+    null,
+    "$tmp/shared",
+    "$tmp/shared"
+  ],
+  "steps": [
+    {
+      "op": "sync.status"
+    },
+    {
+      "op": "sync.start",
+      "input": {}
+    },
+    {
+      "op": "sync.start",
+      "input": {}
+    },
+    {
+      "op": "sync.status"
+    },
+    {
+      "op": "sync.start",
+      "input": {}
+    },
+    {
+      "op": "accounts.create",
+      "input": {
+        "name": "Main",
+        "bank": "Invented Bank",
+        "openingBalanceCents": 120000
+      }
+    },
+    {
+      "op": "categories.create",
+      "input": {
+        "name": "Pets",
+        "kind": "expense"
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-01",
+        "amountCents": -12000,
+        "description": "Shop",
+        "categoryId": 3
+      }
+    },
+    {
+      "op": "transactions.create",
+      "input": {
+        "accountId": 1,
+        "bookingDate": "2026-10-02",
+        "amountCents": 3000000000,
+        "description": "Big"
+      }
+    },
+    {
+      "op": "budgets.set",
+      "input": {
+        "categoryId": 3,
+        "month": "2026-10",
+        "amountCents": 40000
+      }
+    },
+    {
+      "op": "fx.setRate",
+      "input": {
+        "currency": "USD",
+        "date": "2026-10-01",
+        "perEur": 1.25
+      }
+    },
+    {
+      "op": "fx.setRate",
+      "input": {
+        "currency": "GBP",
+        "date": "2026-10-01",
+        "perEur": 2
+      }
+    },
+    {
+      "op": "sync.now"
+    },
+    {
+      "op": "@clock",
+      "input": {
+        "at": "2026-11-14T10:05:00Z"
+      }
+    },
+    {
+      "op": "transactions.update",
+      "input": {
+        "id": 1,
+        "description": "Shop (edited)"
+      }
+    },
+    {
+      "op": "budgets.set",
+      "input": {
+        "categoryId": 3,
+        "month": "2026-10",
+        "amountCents": 25000
+      }
+    },
+    {
+      "op": "transactions.delete",
+      "input": {
+        "id": 2
+      }
+    },
+    {
+      "op": "sync.now"
+    },
+    {
+      "op": "sync.status"
+    },
+    {
+      "op": "sync.dismissConflicts"
+    },
+    {
+      "op": "sync.stop"
+    },
+    {
+      "op": "sync.status"
+    },
+    {
+      "op": "sync.now"
+    }
+  ]
+}

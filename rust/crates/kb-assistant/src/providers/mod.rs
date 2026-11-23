@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 
 pub mod claude;
 pub mod claude_chat;
+pub mod json_call;
 pub mod openai;
 pub mod openai_chat;
 

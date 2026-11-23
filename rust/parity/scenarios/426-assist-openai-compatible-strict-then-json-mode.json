@@ -1,0 +1,81 @@
+{
+ "name": "import.assist with Ollama: the strict schema is refused, plain JSON mode with the schema in the prompt gets the answer; a code fence is ignored",
+ "service": true,
+ "http": [
+  {
+   "url": "http://localhost:11434/v1/chat/completions",
+   "status": 400,
+   "body": "{\"error\": {\"message\": \"response_format json_schema is not supported\"}}"
+  },
+  {
+   "url": "http://localhost:11434/v1/chat/completions",
+   "status": 200,
+   "sse": [
+    "{\"id\":\"c1\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"Thinking about it. \"},\"finish_reason\":null}]}",
+    "{\"id\":\"c1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"```json\\n{\\\"mapping\\\": \"},\"finish_reason\":null}]}",
+    "{\"id\":\"c1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"null, \\\"fixes\\\": [], \\\"groups\\\": [{\\\"group\\\": 0, \\\"categoryId\\\": 3, \\\"name\\\": \\\"Delhaize\\\", \\\"description\\\": null}], \\\"rules\\\": [], \\\"notes\\\": [\\\"Done.\\\"]}\\n```\"},\"finish_reason\":null}]}",
+    "{\"id\":\"c1\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+    "[DONE]"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "op": "assistant.configure",
+   "input": {
+    "aiProvider": "ollama"
+   }
+  },
+  {
+   "op": "assistant.configure",
+   "input": {
+    "aiChatModel": "llama3.1"
+   }
+  },
+  {
+   "op": "assistant.configure",
+   "input": {
+    "aiCsvReasoning": "low"
+   }
+  },
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "import.analyze",
+   "input": {
+    "fileName": "bank.csv",
+    "contentBase64": "RGF0ZTtEZXNjcmlwdGlvbjtDb3VudGVycGFydHk7QW1vdW50CjAzLzExLzIwMjY7Q2FyZCBwYXltZW50IERFTEhBSVpFIExFVVZFTiAwMi8xMSA0ODcxIDA5WFggMTIzNDtEZWxoYWl6ZTstNDUsMTAKMDUvMTEvMjAyNjtDYXJkIHBheW1lbnQgREVMSEFJWkUgTEVVVkVOIDA0LzExO0RlbGhhaXplOy0xMiwwMAowNy8xMS8yMDI2O1NhbGFyeSBOb3ZlbWJlcjtJbnZlbnRlZCBFbXBsb3llcjsyMDAwLDAwCjA4LzExLzIwMjY7TmV0ZmxpeCBzdWJzY3JpcHRpb247TmV0ZmxpeDstMTUsOTkKMDkvMTEvMjAyNjtUT1RBTCBvZiB0aGUgbW9udGg7OzE5MjYsOTEKMTAvMTEvMjAyNjtUcmFuc2ZlciB0byBzYXZpbmdzIEJFNzEwOTYxMjM0NTY3NjkgbWFpbCBqYW5AZXhhbXBsZS5vcmc7T3duIHNhdmluZ3M7LTEwMCwwMAo=",
+    "accountId": 1
+   }
+  },
+  {
+   "op": "import.assistPreview",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session",
+    "consent": true
+   }
+  },
+  {
+   "op": "import.assistStatus",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "settings.get"
+  }
+ ]
+}

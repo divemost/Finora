@@ -141,6 +141,12 @@ fn median(xs: &[f64]) -> f64 {
     }
 }
 
+/// The interface language of the preferences file (`getPrefs().language`).
+pub fn interface_language<S: Store>(core: &Core<S>) -> AppResult<String> {
+    let prefs = core.prefs.borrow_mut().get()?;
+    Ok(prefs.get("language").and_then(Value::as_str).unwrap_or("en").to_owned())
+}
+
 /// The keys of the tips the person hid or called not useful.
 pub fn dismissed_keys<S: Store>(store: &S) -> AppResult<HashSet<String>> {
     Ok(store.insights_dismissed_keys()?.into_iter().collect())
@@ -503,6 +509,29 @@ pub fn hash_facts(facts: &[Value]) -> AppResult<String> {
     js_stringify(&Value::Array(stable), &mut text);
     let digest = Sha256::digest(text.as_bytes());
     Ok(hex::encode(digest)[..32].to_owned())
+}
+
+/// The tips the assistant wrote for a month, with who wrote them and the facts they were written from (`saveInsights`): keeps
+/// them for the month, replacing the ones before.
+pub fn save_insights<S: Store>(
+    store: &S,
+    month: &str,
+    (provider, model, language): (&str, &str, &str),
+    facts: &[InsightFact],
+    suggestions: &[Value],
+    created_at: &str,
+) -> AppResult<()> {
+    let facts_json: Vec<Value> = facts.iter().map(InsightFact::to_json).collect();
+    let row = kb_db::queries::insights::InsightsRow {
+        created_at: created_at.to_owned(),
+        provider: provider.to_owned(),
+        model: model.to_owned(),
+        language: language.to_owned(),
+        facts_hash: hash_facts(&facts_json)?,
+        facts_json: Value::Array(facts_json).to_string(),
+        suggestions_json: Value::Array(suggestions.to_vec()).to_string(),
+    };
+    Ok(store.insights_save(month, &row)?)
 }
 
 /// What the person did with a tip. Hidden and "not useful" tips are left out from then on.

@@ -1,9 +1,11 @@
 //! The import operations: `import.analyze`, `.analyzeXml`, `.preview`, `.current`, `.raw`, `.remap`, `.updateRows`, `.commit`,
 //! `.checkApply`, `.checkUndo`, `.discard`, `.batches`, `.undo`. `import.analyzePdf` is a service operation (kb-service, with
-//! `import_pdf.rs` here); the assistant's check is not ported yet.
+//! `import_pdf.rs` here); the assistant's check (`import.assist*`) is a service operation too, and `.checkApply` and `.checkUndo`
+//! work on what it left in the session.
 use super::{json, run, run_quiet};
 use crate::core::{Actor, Core, Done};
 use crate::error::{AppError, AppResult};
+use crate::import::check::UndoPart;
 use crate::import::{
     analyze, analyze_xml, apply_check, commit, discard, latest_session, list_batches, preview, raw_window, remap, undo_batch, undo_check,
     update_rows, MappingIn, RowChange,
@@ -226,7 +228,10 @@ struct CheckApplyIn {
 }
 
 pub fn check_apply<S: Store>(core: &Core<S>, raw: Value) -> AppResult<Done> {
-    run(raw, |i: CheckApplyIn| apply_check(core, &i.session_id.0))
+    run(raw, |i: CheckApplyIn| {
+        let ints = |v: &LenVec<Int, 0, 1000>| v.0.iter().map(|n| n.0).collect::<Vec<i64>>();
+        apply_check(core, &i.session_id.0, &ints(&i.rules), &ints(&i.existing))
+    })
 }
 
 #[derive(Deserialize)]
@@ -242,13 +247,19 @@ enum Part {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct CheckUndoIn {
     session_id: Uuid,
-    /// Checked (it must be one of the four) but not used: there is no assistant check to undo in parts yet.
-    #[serde(rename = "part")]
-    _part: Part,
+    part: Part,
 }
 
 pub fn check_undo<S: Store>(core: &Core<S>, raw: Value) -> AppResult<Done> {
-    run_quiet(raw, |i: CheckUndoIn| json(&undo_check(core, &i.session_id.0)?))
+    run_quiet(raw, |i: CheckUndoIn| {
+        let part = match i.part {
+            Part::Categories => UndoPart::Categories,
+            Part::Names => UndoPart::Names,
+            Part::Fixes => UndoPart::Fixes,
+            Part::All => UndoPart::All,
+        };
+        json(&undo_check(core, &i.session_id.0, part)?)
+    })
 }
 
 pub fn discard_op<S: Store>(core: &Core<S>, raw: Value) -> AppResult<Done> {

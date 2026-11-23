@@ -1,17 +1,38 @@
 //! The parts of src/core/insight-plan.ts that the local insights need (batch B2): the text that would be sent to the
 //! assistant (`factsPayload`, the one source for the dialog where the person agrees and for the request), the system prompt,
 //! and, for the preview, the provider that is in use (`activeProvider`, `requireConfigured`, `shownAddress` of
-//! src/main/assistant/provider.ts with the presets of src/shared/ai-providers.ts). Reading and checking the assistant's
-//! answer (`parseSuggestions`, `verifySuggestions`) comes with the batch that runs it.
+//! src/main/assistant/provider.ts with the presets of src/shared/ai-providers.ts), and (batch B8) reading and checking the
+//! assistant's answer (`parseSuggestions`, `verifySuggestions`) and what the person agrees to (`consentAddress`).
+use crate::assist_plan::parse_json_answer;
 use crate::dates::js_round;
 use crate::error::{AppError, AppResult};
 use crate::insights::{InsightFact, InsightValue};
-use crate::jsstr::{collapse_spaces, js_trim};
+use crate::jsstr::{collapse_spaces, js_trim, zod_len};
 use kb_db::Store;
 use kb_rules::mask::mask_private;
-use serde_json::{Map, Value};
-use std::collections::HashMap;
+use regex::Regex;
+use serde_json::{json, Map, Value};
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 use url::Url;
+
+/// Raise this whenever the list of data that is sent changes (see `facts_payload`): everyone is asked again before the next
+/// request.
+pub const INSIGHTS_CONSENT_VERSION: i64 = 1;
+
+/// An address as compared for the agreement: the same server written a little differently (case, a trailing slash) is the same.
+pub fn consent_address(base_url: &str) -> String {
+    match Url::parse(js_trim(base_url)) {
+        Ok(u) => {
+            // `${protocol}//${host}${pathname without trailing slashes}${search}`, lower-cased.
+            let host = u.host_str().map_or_else(String::new, |h| u.port().map_or_else(|| h.to_owned(), |p| format!("{h}:{p}")));
+            let path = u.path().trim_end_matches('/');
+            let search = u.query().filter(|q| !q.is_empty()).map_or_else(String::new, |q| format!("?{q}"));
+            format!("{}://{host}{path}{search}", u.scheme()).to_lowercase()
+        }
+        Err(_) => js_trim(base_url).trim_end_matches('/').to_lowercase(),
+    }
+}
 
 /// The most tips kept, and the most the assistant may write (one more is allowed, in case one is rejected).
 pub const MAX_TIPS: usize = 5;
@@ -368,4 +389,134 @@ pub fn shown_address(p: &ActiveProvider) -> String {
         Some((host, None)) => host,
         None => p.base_url.clone(),
     }
+}
+
+/* ----- reading and checking the answer ----- */
+
+/// A tip the model wrote, as read from its answer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tip {
+    pub facts: Vec<String>,
+    pub severity: String,
+    pub title: String,
+    pub body: String,
+}
+
+fn read_tip(v: &Value) -> Option<Tip> {
+    let o = v.as_object()?;
+    let facts: Vec<String> = o.get("facts")?.as_array()?.iter().map(|f| f.as_str().map(str::to_owned)).collect::<Option<_>>()?;
+    if !(1..=3).contains(&facts.len()) {
+        return None;
+    }
+    let severity = o.get("severity")?.as_str().filter(|s| ["info", "tip", "warning"].contains(s))?.to_owned();
+    let title = o.get("title")?.as_str().filter(|t| zod_len(t) <= 100)?.to_owned();
+    let body = o.get("body")?.as_str().filter(|t| zod_len(t) <= 400)?.to_owned();
+    Some(Tip { facts, severity, title, body })
+}
+
+/// Whether the value is an answer as the schema `SuggestionsPlan` reads it, with nothing forgiven.
+pub fn is_strict_suggestions(v: &Value) -> bool {
+    v.get("suggestions").and_then(Value::as_array).is_some_and(|l| l.len() <= MAX_TIPS + 1 && l.iter().all(|t| read_tip(t).is_some()))
+}
+
+/// Reads the model's answer, forgivingly: a code fence around it is ignored and a single bad tip is dropped instead of throwing
+/// the whole answer away.
+pub fn parse_suggestions(text: &str, name: &str) -> AppResult<Vec<Tip>> {
+    let raw = parse_json_answer(text, name)?;
+    let list = raw.get("suggestions").and_then(Value::as_array);
+    if let Some(all) = list.filter(|l| l.len() <= MAX_TIPS + 1) {
+        if let Some(tips) = all.iter().map(read_tip).collect::<Option<Vec<_>>>() {
+            return Ok(tips);
+        }
+    }
+    let Some(list) = list else {
+        return Err(AppError::new("assistant.bad_plan", format!("{name}’s answer couldn’t be read. Try again, or try another model.")));
+    };
+    Ok(list.iter().filter_map(read_tip).take(MAX_TIPS + 1).collect())
+}
+
+/// The kinds of tip that are warnings (`severityOf` of src/shared/insights.ts).
+fn is_warning(kind: &str) -> bool {
+    ["over_budget", "balance_low", "charged_twice", "late"].contains(&kind)
+}
+
+static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{(f[0-9]+)\.([A-Za-z_]+)\}").expect("placeholder regex"));
+static MARKDOWN_LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[[^\]]*\]\([^)]*\)").expect("link regex"));
+static DIGIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\p{Nd}").expect("digit regex"));
+
+/// Whether a text of the assistant is safe to show: only placeholders for numbers, no link.
+fn text_ok(text: &str, own: &[&InsightFact]) -> bool {
+    let lower = text.to_lowercase();
+    if js_trim(text).is_empty() || lower.contains("http") || lower.contains("www.") || MARKDOWN_LINK.is_match(text) {
+        return false;
+    }
+    for m in PLACEHOLDER.captures_iter(text) {
+        let Some(fact) = own.iter().find(|f| f.id == m[1]) else { return false };
+        if !sent_fields(fact).contains(&&m[2]) {
+            return false;
+        }
+    }
+    // What is left once the placeholders are out must hold no digit and no stray braces.
+    let rest = PLACEHOLDER.replace_all(text, "");
+    !DIGIT.is_match(&rest) && !rest.contains(['{', '}'])
+}
+
+/// A tip that passed the checks.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Suggestion {
+    pub kind: &'static str,
+    pub severity: String,
+    pub fact_keys: Vec<String>,
+    pub title: String,
+    pub body: String,
+}
+
+impl Suggestion {
+    /// As stored (`InsightSuggestion`).
+    pub fn to_json(&self) -> Value {
+        json!({ "kind": self.kind, "severity": self.severity, "factKeys": self.fact_keys, "title": self.title, "body": self.body })
+    }
+}
+
+/// The tips the assistant wrote that pass the checks, at most `MAX_TIPS`, each with the keys of its facts (ids change from one
+/// run to the next, keys don't), and how many were thrown away. When the assistant wrote tips and none passes, the answer can't
+/// be used and this fails.
+pub fn verify_suggestions(
+    tips: &[Tip],
+    facts: &[InsightFact],
+    dismissed: &HashSet<String>,
+    name: &str,
+) -> AppResult<(Vec<Suggestion>, usize)> {
+    let mut kept: Vec<Suggestion> = Vec::new();
+    for s in tips {
+        let mut ids: Vec<&String> = Vec::new();
+        for id in &s.facts {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let own: Vec<Option<&InsightFact>> = ids.iter().map(|id| facts.iter().find(|f| &f.id == *id)).collect();
+        if own.iter().any(|f| f.is_none_or(|f| dismissed.contains(&f.key))) {
+            continue;
+        }
+        let used: Vec<&InsightFact> = own.into_iter().flatten().collect();
+        if !text_ok(&s.title, &used) || !text_ok(&s.body, &used) {
+            continue;
+        }
+        let severity =
+            if s.severity == "warning" && !used.iter().any(|f| is_warning(f.kind)) { "tip".to_owned() } else { s.severity.clone() };
+        kept.push(Suggestion {
+            kind: used[0].kind,
+            severity,
+            fact_keys: used.iter().map(|f| f.key.clone()).collect(),
+            title: js_trim(&s.title).to_owned(),
+            body: js_trim(&s.body).to_owned(),
+        });
+    }
+    let rejected = tips.len() - kept.len();
+    if !tips.is_empty() && kept.is_empty() {
+        return Err(AppError::new("insights.unchecked", format!("{name}’s tips couldn’t be checked. Try again or choose another model.")));
+    }
+    kept.truncate(MAX_TIPS);
+    Ok((kept, rejected))
 }

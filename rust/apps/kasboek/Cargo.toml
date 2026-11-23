@@ -9,6 +9,7 @@ publish.workspace = true
 build = "build.rs"
 
 [dependencies]
+kb-assistant.workspace = true
 kb-i18n = { path = "../../crates/kb-i18n" }
 kb-pdf.workspace = true
 kb-rules = { path = "../../crates/kb-rules" }

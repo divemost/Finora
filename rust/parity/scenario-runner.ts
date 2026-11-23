@@ -82,7 +82,7 @@ const SALT = '/9up7mRzONK2x7K9Maf6fw=='
 const SEALED = { iv: 'XpgRGgrCuZ1IOegA', ct: '6VtuWfWMl4q5R0qh0A89qjuUIhZdjTCeV5C3z4b8pJ+XDZ3z75Xc2SJFDpJPIZvl' }
 const PASSWORD_SLOT = { kdf: { name: 'argon2id', m: 64, t: 1, p: 1, salt: SALT }, sealed: SEALED }
 const RECOVERY_SLOT = { kdf: { name: 'hkdf', salt: SALT }, sealed: SEALED }
-const scenarioSecrets = () => ({
+export const scenarioSecrets = () => ({
   account: { version: 2, mode: 'password', createdAt: '2026-11-14T10:00:00.000Z', twoFactor: false, slots: { recovery: RECOVERY_SLOT, password: PASSWORD_SLOT }, vault: { iv: '', ct: '' }, attempts: { failed: 0, lastFailedAt: null } },
   master: Buffer.alloc(32, 1),
   vault: { dbKey: SCENARIO_KEY }
@@ -91,6 +91,8 @@ const scenarioSecrets = () => ({
 const isTimeColumn = (name: string): boolean => name === 'at' || name.endsWith('_at')
 /** A custom AI provider's id is random (`custom-` and 12 hex digits): printed as `custom-<id>`. */
 const maskCustom = (s: string): string => s.replace(/custom-[0-9a-f]{12}(?![0-9a-f])/g, 'custom-<id>')
+/** The sync tables and the secrets hold this computer's random id (16 hex digits) and the sync key (64): masked there (the same as scenario.rs `mask_sync`). */
+const maskSync = (s: string): string => s.replace(/(?<![0-9a-f])[0-9a-f]{16}(?![0-9a-f])/g, '<device>').replace(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g, '<key>')
 const maskUid = (s: string): string => maskCustom(s.replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/g, '<uid>'))
 
 function cell(value: unknown, column: string): unknown {
@@ -102,7 +104,7 @@ function cell(value: unknown, column: string): unknown {
 }
 
 function maskResult(value: unknown): unknown {
-  if (typeof value === 'string') return maskCustom(value)
+  if (typeof value === 'string') return /^[0-9a-f]{16}$/.test(value) ? '<device>' : maskCustom(value)
   if (Array.isArray(value)) return value.map(maskResult)
   if (value && typeof value === 'object') {
     return Object.fromEntries(
@@ -222,7 +224,8 @@ export function dump(db: Db): Outcome['dump'] {
             if (!pairs.has(v)) pairs.set(v, `<pair ${pairs.size + 1}>`)
             return pairs.get(v)
           }
-          return cell(v, columns[i]!)
+          const masked = cell(v, columns[i]!)
+          return typeof masked === 'string' && (name === 'secrets' || name.startsWith('sync_')) ? maskSync(masked) : masked
         })
       )
     }

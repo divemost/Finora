@@ -1,0 +1,33 @@
+{
+  "name": "a folder that already holds sync data: start refuses it, joining finds no snapshot, the \"Kasboek sync\" folder itself is accepted as the place",
+  "service": true,
+  "dialogs": [
+    "$tmp/shared",
+    "$tmp/shared",
+    "$tmp/shared/Kasboek sync"
+  ],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/shared/Kasboek sync/group.json",
+        "text": "{\"format\": 1, \"groupId\": \"0123456789abcdef0123456789abcdef\"}"
+      }
+    },
+    {
+      "op": "sync.start",
+      "input": {}
+    },
+    {
+      "op": "sync.pickJoin",
+      "input": {}
+    },
+    {
+      "op": "sync.pickJoin",
+      "input": {}
+    },
+    {
+      "op": "sync.status"
+    }
+  ]
+}

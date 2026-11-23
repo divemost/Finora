@@ -1,0 +1,58 @@
+{
+  "name": "pickJoin and attach refusals: a cancelled dialog, a folder without sync data, a join token that is not known, bad input, attach on data that does not sync",
+  "service": true,
+  "dialogs": [
+    null,
+    "$tmp/nothing-here",
+    null,
+    "$tmp/nothing-here"
+  ],
+  "steps": [
+    {
+      "op": "sync.pickJoin",
+      "input": {}
+    },
+    {
+      "op": "sync.pickJoin",
+      "input": {}
+    },
+    {
+      "op": "sync.cancelJoin",
+      "input": {
+        "token": "unknown-token"
+      }
+    },
+    {
+      "op": "sync.cancelJoin",
+      "input": {}
+    },
+    {
+      "op": "sync.cancelJoin",
+      "input": {
+        "token": "x",
+        "more": 1
+      }
+    },
+    {
+      "op": "sync.pickJoin",
+      "input": {
+        "extra": 1
+      }
+    },
+    {
+      "op": "sync.attach",
+      "input": {}
+    },
+    {
+      "op": "sync.attach",
+      "input": {}
+    },
+    {
+      "op": "sync.attach",
+      "input": {}
+    },
+    {
+      "op": "sync.status"
+    }
+  ]
+}

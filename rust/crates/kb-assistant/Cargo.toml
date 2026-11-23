@@ -9,8 +9,11 @@ publish.workspace = true
 
 [dependencies]
 kb-core.workspace = true
+kb-import.workspace = true
+kb-pdf.workspace = true
 kb-rules = { path = "../kb-rules" }
 regex.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 # `new URL(address).host` of the address shown to the person (providers/mod.rs).
 url = "2"

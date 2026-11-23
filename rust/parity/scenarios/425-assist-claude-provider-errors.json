@@ -1,0 +1,71 @@
+{
+ "name": "import.assist: a refused key and a rejected request become errors with the provider details, and the screen is told how the job ended",
+ "service": true,
+ "http": [
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "status": 401,
+   "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"invalid x-api-key\"}}"
+  },
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "status": 400,
+   "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"max_tokens too high\"}}"
+  },
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "status": 404,
+   "body": "{\"type\": \"error\", \"error\": {\"type\": \"invalid_request_error\", \"message\": \"model: claude-opus-5-5\"}}"
+  }
+ ],
+ "steps": [
+  {
+   "op": "@sql",
+   "input": {
+    "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+   }
+  },
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "import.analyze",
+   "input": {
+    "fileName": "bank.csv",
+    "contentBase64": "RGF0ZTtEZXNjcmlwdGlvbjtDb3VudGVycGFydHk7QW1vdW50CjAzLzExLzIwMjY7Q2FyZCBwYXltZW50IERFTEhBSVpFIExFVVZFTiAwMi8xMSA0ODcxIDA5WFggMTIzNDtEZWxoYWl6ZTstNDUsMTAKMDUvMTEvMjAyNjtDYXJkIHBheW1lbnQgREVMSEFJWkUgTEVVVkVOIDA0LzExO0RlbGhhaXplOy0xMiwwMAowNy8xMS8yMDI2O1NhbGFyeSBOb3ZlbWJlcjtJbnZlbnRlZCBFbXBsb3llcjsyMDAwLDAwCjA4LzExLzIwMjY7TmV0ZmxpeCBzdWJzY3JpcHRpb247TmV0ZmxpeDstMTUsOTkKMDkvMTEvMjAyNjtUT1RBTCBvZiB0aGUgbW9udGg7OzE5MjYsOTEKMTAvMTEvMjAyNjtUcmFuc2ZlciB0byBzYXZpbmdzIEJFNzEwOTYxMjM0NTY3NjkgbWFpbCBqYW5AZXhhbXBsZS5vcmc7T3duIHNhdmluZ3M7LTEwMCwwMAo=",
+    "accountId": 1
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session",
+    "consent": true
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.assistStatus",
+   "input": {
+    "sessionId": "$session"
+   }
+  }
+ ]
+}

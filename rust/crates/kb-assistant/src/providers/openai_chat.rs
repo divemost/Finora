@@ -245,16 +245,16 @@ struct Call {
 
 /// What a streamed answer has said so far.
 #[derive(Default)]
-struct Streamed {
-    text: String,
-    finish: Option<String>,
+pub(super) struct Streamed {
+    pub(super) text: String,
+    pub(super) finish: Option<String>,
     calls: Vec<Option<Call>>,
-    done: bool,
-    failure: Option<ProviderFailure>,
+    pub(super) done: bool,
+    pub(super) failure: Option<ProviderFailure>,
 }
 
 impl Streamed {
-    fn chunk(&mut self, p: &ActiveProvider, chunk: &Value, on_text: &mut dyn FnMut(&str), on_thinking: &mut dyn FnMut(&str)) {
+    pub(super) fn chunk(&mut self, p: &ActiveProvider, chunk: &Value, on_text: &mut dyn FnMut(&str), on_thinking: &mut dyn FnMut(&str)) {
         if let Some(error) = chunk.get("error").filter(|e| truthy(Some(e))) {
             let message = error.get("message").and_then(Value::as_str).unwrap_or("stream error");
             let message = p.key.as_ref().map_or_else(|| message.to_owned(), |k| k.scrub(message));
@@ -319,7 +319,7 @@ fn call_id(index: usize, now_ms: i64) -> String {
 }
 
 /// One post of the chat body, with the retries of `request`; the stream is read as it comes.
-fn post(
+pub(super) fn post(
     client: &dyn HttpClient,
     p: &ActiveProvider,
     body: &Value,
@@ -382,17 +382,16 @@ fn post(
 }
 
 /// `withFallbacks`: posts with two more tries for a refused request: a too-high output limit is lowered to a common one, and
-/// reasoning fields a model does not take are left out (and remembered for that model).
-fn with_fallbacks(
-    client: &dyn HttpClient,
+/// reasoning fields a model does not take are left out (and remembered for that model). `post` makes one request of the body
+/// it is given (the chat call reads a stream there, the one-shot JSON call a whole answer).
+pub(super) fn fallbacks<T>(
     p: &ActiveProvider,
+    model: &str,
     base: &Map<String, Value>,
     reasoning: &Map<String, Value>,
     cancelled: &dyn Fn() -> bool,
-    on_text: &mut dyn FnMut(&str),
-    on_thinking: &mut dyn FnMut(&str),
-) -> Result<Streamed, ProviderFailure> {
-    let model = p.resolved.chat_model.as_str();
+    mut post: impl FnMut(&Value) -> Result<T, ProviderFailure>,
+) -> Result<T, ProviderFailure> {
     let skip = super::openai::reasoning_ignored(p, model);
     let mut extra = if !reasoning.is_empty() && !skip { reasoning.clone() } else { Map::new() };
     let mut max_tokens = base.get("max_tokens").and_then(Value::as_u64).unwrap_or(0);
@@ -403,7 +402,7 @@ fn with_fallbacks(
             body.insert(k.clone(), v.clone());
         }
         body.insert("max_tokens".into(), json!(max_tokens));
-        match post(client, p, &Value::Object(body), cancelled, on_text, on_thinking) {
+        match post(&Value::Object(body)) {
             Ok(done) => {
                 // Remembered only when leaving the fields out is what made the request work.
                 if dropped {
@@ -492,7 +491,8 @@ pub fn chat(
     base.insert("tools".into(), Value::Array(tools));
     base.insert("stream".into(), Value::Bool(true));
     base.insert("max_tokens".into(), json!(req.max_tokens));
-    let streamed = with_fallbacks(client, p, &base, &req.reasoning, cancelled, on_text, on_thinking)?;
+    let model = p.resolved.chat_model.as_str();
+    let streamed = fallbacks(p, model, &base, &req.reasoning, cancelled, |body| post(client, p, body, cancelled, on_text, on_thinking))?;
 
     let mut content: Vec<Value> = Vec::new();
     if !streamed.text.is_empty() {

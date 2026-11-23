@@ -1,0 +1,23 @@
+[package]
+name = "kb-sync"
+version = "0.0.0"
+description = "Sync between computers: the engine (hybrid clocks, change files, conflicts), the folder and WebDAV stores and the sync cycle (src/core/sync*.ts, src/main/sync/service.ts)"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+gethostname = "1"
+kb-crypto.workspace = true
+kb-db.workspace = true
+percent-encoding = "2"
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url = "2"
+zeroize.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+tempfile.workspace = true

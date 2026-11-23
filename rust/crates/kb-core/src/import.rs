@@ -3,9 +3,9 @@
 //! categories first. The reading itself (encodings, columns, dates, amounts, CAMT) is in `kb-import`; this module holds the open
 //! session, reaches the transactions already in Kasboek, and writes the batch.
 //!
-//! PDF statements open a session from their grid through `import_pdf.rs`. Not ported yet: the assistant's check (it needs
-//! `kb-assistant`), so a session never holds a check or notes, and `checkApply` and `checkUndo` answer what the TypeScript core
-//! answers without one.
+//! PDF statements open a session from their grid through `import_pdf.rs`. The assistant's check (batch B8) lives in the child
+//! module `check`: what a check changed (so each part can be undone), the notes of the session, and the check's own reading of
+//! the rows; the model calls are `kb-assistant`'s.
 use crate::balance::{balance_on, set_bank_balance, BankBalanceResult};
 use crate::core::Core;
 use crate::error::{AppError, AppResult};
@@ -27,6 +27,10 @@ use kb_pdf::PdfSessionData;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
+
+pub mod check;
+use check::CheckState;
+pub use check::{apply_check, undo_check};
 
 const MAX_BYTES: usize = 10 * 1024 * 1024;
 const MAX_ROWS: usize = 50_000;
@@ -72,6 +76,10 @@ struct Session {
     overrides: HashMap<usize, RowOverride>,
     /// Readable names learned from earlier imports, by the bank's own text (read once per import).
     learned: Option<HashMap<String, Learned>>,
+    /// What the assistant said about the import (shown with the preview).
+    notes: Vec<String>,
+    /// The last check: what it changed and what it proposes.
+    check: Option<CheckState>,
 }
 
 impl Session {
@@ -315,6 +323,8 @@ pub(crate) fn open_session<S: Store>(core: &Core<S>, input: Opening) -> AppResul
         header_floor: header_row,
         overrides: HashMap::new(),
         learned: None,
+        notes: Vec::new(),
+        check: None,
     };
     let mut state = core.import.borrow_mut();
     state.sessions.retain(|s| s.account_id != input.account_id);
@@ -469,47 +479,47 @@ fn build<S: Store>(store: &S, s: &mut Session) -> AppResult<Vec<Built>> {
 
 /* ---------- The preview ---------- */
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-struct Stats {
-    total: usize,
-    ready: usize,
-    duplicates: usize,
-    possible_duplicates: usize,
-    problems: usize,
-    skipped: usize,
-    in_cents: f64,
-    out_cents: f64,
-    from: Option<String>,
-    to: Option<String>,
-    file_from: Option<String>,
-    file_to: Option<String>,
+pub struct Stats {
+    pub total: usize,
+    pub ready: usize,
+    pub duplicates: usize,
+    pub possible_duplicates: usize,
+    pub problems: usize,
+    pub skipped: usize,
+    pub in_cents: f64,
+    pub out_cents: f64,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub file_from: Option<String>,
+    pub file_to: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 struct XmlPart {
     reconciliation: Reconciliation,
     notes: Vec<XmlNote>,
 }
 
 /// `ImportPreview` of src/shared/types.ts.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportPreview {
-    session_id: String,
-    file_name: String,
-    account_id: i64,
+    pub session_id: String,
+    pub file_name: String,
+    pub account_id: i64,
     account_name: String,
     currency: String,
-    layout: Option<&'static str>,
+    pub layout: Option<&'static str>,
     encoding: &'static str,
-    mapping_source: &'static str,
+    pub mapping_source: &'static str,
     headers: Vec<String>,
     sample: Vec<Vec<String>>,
-    mapping: Option<Mapping>,
-    rows: Vec<ImportRow>,
-    stats: Stats,
-    notes: Vec<String>,
+    pub mapping: Option<Mapping>,
+    pub rows: Vec<ImportRow>,
+    pub stats: Stats,
+    pub notes: Vec<String>,
     edited: usize,
     check: Option<Value>,
     file_kind: &'static str,
@@ -607,14 +617,20 @@ fn preview_session<S: Store>(store: &S, s: &mut Session) -> AppResult<ImportPrev
         mapping: s.mapping.clone(),
         rows,
         stats,
-        notes: Vec::new(),
-        edited: s.overrides.len(),
-        check: None,
+        notes: s.notes.clone(),
+        edited: edited_rows(s),
+        check: s.check.as_ref().map(CheckState::summary_json),
         file_kind: s.kind.as_str(),
         pdf,
         xml,
         hidden_rows: s.hidden_rows(),
     })
+}
+
+/// Rows with a change that did not come from the last check.
+fn edited_rows(s: &Session) -> usize {
+    let by_check = s.check.as_ref().map(CheckState::changed_rows).unwrap_or_default();
+    s.overrides.keys().filter(|i| !by_check.contains(i)).count()
 }
 
 pub fn preview<S: Store>(core: &Core<S>, id: &str) -> AppResult<ImportPreview> {
@@ -677,8 +693,8 @@ pub fn update_rows<S: Store>(core: &Core<S>, id: &str, changes: Vec<RowChange>) 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RawRow {
-    index: usize,
-    cells: Vec<String>,
+    pub index: usize,
+    pub cells: Vec<String>,
 }
 
 /// Raw rows for the assistant: header plus a window of data rows. An index counts from the row after `header_row`. Rows at or
@@ -687,11 +703,11 @@ pub struct RawRow {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RawWindow {
-    header_row: usize,
-    header: Vec<String>,
-    rows: Vec<RawRow>,
-    total_rows: usize,
-    preamble_lines: usize,
+    pub header_row: usize,
+    pub header: Vec<String>,
+    pub rows: Vec<RawRow>,
+    pub total_rows: usize,
+    pub preamble_lines: usize,
 }
 
 pub fn raw_window<S: Store>(core: &Core<S>, id: &str, from: usize, count: usize) -> AppResult<RawWindow> {
@@ -714,17 +730,6 @@ pub fn raw_window<S: Store>(core: &Core<S>, id: &str, from: usize, count: usize)
         total_rows: data.len(),
         preamble_lines: hr,
     })
-}
-
-/// `import.checkApply`: the check of the assistant is not ported, so no open import has one to apply.
-pub fn apply_check<S: Store>(core: &Core<S>, id: &str) -> AppResult<Value> {
-    core.import.borrow_mut().find(id)?;
-    Err(AppError::new("import.no_check", "There is nothing to apply: check the file first."))
-}
-
-/// `import.checkUndo`: without a check there is nothing to undo.
-pub fn undo_check<S: Store>(core: &Core<S>, id: &str) -> AppResult<ImportPreview> {
-    preview(core, id)
 }
 
 pub fn discard<S: Store>(core: &Core<S>, id: &str) {
