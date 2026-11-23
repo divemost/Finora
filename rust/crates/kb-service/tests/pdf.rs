@@ -1,7 +1,7 @@
 //! `import.analyzePdf` and `import.pdfCancel` through the service with the real reader process (the dev driver `kb-pdf-cli`, which
 //! is `--pdf-reader` of the app without the window): the statement, its progress events, the session it opens and commits, the
 //! refusals before the read, the error codes of a bad file, one read at a time, Cancel, the lock, and a reader that cannot start.
-//! Everything here is invented; no PDF text is printed. The app's own binary is tested in apps/kasboek/tests/pdf_reader.rs.
+//! Everything here is invented; no PDF text is printed. The app's own binary is tested in apps/finora/tests/pdf_reader.rs.
 use kb_crypto::slot::Argon2Cost;
 use kb_service::{block_on, AppError, AppEvent, AppService, CoreOptions, CoreService};
 use kb_session::seal::FileSeal;

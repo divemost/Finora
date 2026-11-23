@@ -6,7 +6,7 @@ use std::process::Command;
 fn the_development_flags_exit_2_with_a_message() {
     for flag in ["--fake-device", "--demo-setup"] {
         let dir = tempfile::tempdir().unwrap();
-        let out = Command::new(env!("CARGO_BIN_EXE_kasboek"))
+        let out = Command::new(env!("CARGO_BIN_EXE_finora"))
             .args(["--data-dir"])
             .arg(dir.path().join("data"))
             .arg("--log")

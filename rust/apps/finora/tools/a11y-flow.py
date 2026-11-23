@@ -23,7 +23,7 @@ def app():
     d = pyatspi.Registry.getDesktop(0)
     for i in range(d.childCount):
         a = d.getChildAtIndex(i)
-        if a and "kasboek" in (a.name or ""): return a
+        if a and "finora" in (a.name or ""): return a
 
 def wait(pred, what, t=30):
     end = time.time() + t

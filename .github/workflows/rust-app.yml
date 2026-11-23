@@ -1,10 +1,10 @@
 name: Rust app
 
-# Builds, tests and publishes the native app (rust/apps/kasboek, docs/rust-port-plan.md section 10, M4) on the six targets:
+# Builds, tests and publishes the native app (rust/apps/finora, docs/rust-port-plan.md section 10, M4) on the six targets:
 #   Windows x64 + ARM64, macOS Apple Silicon + Intel, Linux x64 + ARM64.
-# Per machine: release build of `kasboek`, cargo test of the app and the crates it uses, a start-up test (the window opens, the
+# Per machine: release build of `finora`, cargo test of the app and the crates it uses, a start-up test (the window opens, the
 # milestones of startup.log are written, the process exits), a start-up test of the real service path (an account is created in
-# a temporary folder, the unlocked Overview appears and its first-frame time is logged), and the binary as artifact `kasboek-app-<os>-<arch>` with the
+# a temporary folder, the unlocked Overview appears and its first-frame time is logged), and the binary as artifact `finora-app-<os>-<arch>` with the
 # test script and THIRD-PARTY-NOTICES (the licences of all dependencies, made once by the `notices` job with cargo-about). The Windows and macOS runs are the first real builds of the Windows Hello, Touch ID and title bar code.
 on:
   push:
@@ -133,7 +133,7 @@ jobs:
         timeout-minutes: 45
         shell: bash
         working-directory: rust
-        run: cargo build --release --locked -p kasboek --features dev-start
+        run: cargo build --release --locked -p finora --features dev-start
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -147,12 +147,12 @@ jobs:
         run: |
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
           mkdir -p stage
-          cp "rust/target/release/kasboek$ext" stage/
-          cp rust/apps/kasboek/tools/startup-test.sh rust/apps/kasboek/tools/startup-test-core.sh stage/
+          cp "rust/target/release/finora$ext" stage/
+          cp rust/apps/finora/tools/startup-test.sh rust/apps/finora/tools/startup-test-core.sh stage/
           cp notices/THIRD-PARTY-NOTICES.txt stage/
           cat > stage/README.txt <<EOF
           Kasboek native app, build of commit $GITHUB_SHA on $TAG.
-          kasboek$ext is the release binary. startup-test.sh <binary> [--state unlocked] starts it for a moment and checks the
+          finora$ext is the release binary. startup-test.sh <binary> [--state unlocked] starts it for a moment and checks the
           milestones of startup.log (Linux: needs xvfb-run and libfontconfig1; Windows: run it from Git Bash).
           startup-test-core.sh <binary> does the same on the real service: it creates an account in a temporary folder, unlocks it
           again and checks the logged time of the first unlocked frame.
@@ -164,30 +164,30 @@ jobs:
         timeout-minutes: 30
         shell: bash
         working-directory: rust
-        run: cargo test --no-fail-fast --locked -p kasboek --features dev-start -p kb-service -p kb-session -p kb-i18n -p kb-rules -p kb-ui
+        run: cargo test --no-fail-fast --locked -p finora --features dev-start -p kb-service -p kb-session -p kb-i18n -p kb-rules -p kb-ui
 
       - name: Clippy
         timeout-minutes: 30
         shell: bash
         working-directory: rust
         run: |
-          cargo clippy --locked -p kasboek -p kb-service -p kb-i18n -p kb-rules --all-targets -- -D warnings
-          cargo clippy --locked -p kasboek --features dev-start --all-targets -- -D warnings
+          cargo clippy --locked -p finora -p kb-service -p kb-i18n -p kb-rules --all-targets -- -D warnings
+          cargo clippy --locked -p finora --features dev-start --all-targets -- -D warnings
 
       - name: Start-up tests (fixtures, then the real service)
         timeout-minutes: 25
         shell: bash
         run: |
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
-          rust/apps/kasboek/tools/startup-test.sh "rust/target/release/kasboek$ext"
-          rust/apps/kasboek/tools/startup-test.sh "rust/target/release/kasboek$ext" --state unlocked
-          rust/apps/kasboek/tools/startup-test-core.sh "rust/target/release/kasboek$ext"
+          rust/apps/finora/tools/startup-test.sh "rust/target/release/finora$ext"
+          rust/apps/finora/tools/startup-test.sh "rust/target/release/finora$ext" --state unlocked
+          rust/apps/finora/tools/startup-test-core.sh "rust/target/release/finora$ext"
 
       - name: Upload app
         if: always() && hashFiles('stage/**') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kasboek-app-${{ env.TAG }}
+          name: finora-app-${{ env.TAG }}
           path: stage
           retention-days: 30
           if-no-files-found: error

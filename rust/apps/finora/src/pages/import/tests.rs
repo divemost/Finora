@@ -279,8 +279,8 @@ fn a_file_that_cannot_be_imported_says_why_and_a_cancelled_dialog_says_nothing()
 
 /// The app's own binary, which `cargo test` builds for the tests of `tests/`.
 fn app_binary() -> PathBuf {
-    let exe = std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().join(format!("kasboek{}", std::env::consts::EXE_SUFFIX));
-    assert!(exe.exists(), "{} is not built: run `cargo test -p kasboek`", exe.display());
+    let exe = std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().join(format!("finora{}", std::env::consts::EXE_SUFFIX));
+    assert!(exe.exists(), "{} is not built: run `cargo test -p finora`", exe.display());
     exe
 }
 

@@ -16,7 +16,7 @@ use std::sync::Arc;
 mod support;
 use support::*;
 
-const EXE: &str = env!("CARGO_BIN_EXE_kasboek");
+const EXE: &str = env!("CARGO_BIN_EXE_finora");
 
 fn rig() -> (CoreService, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
