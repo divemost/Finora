@@ -551,7 +551,7 @@ impl Drop for CoreService {
 }
 
 impl CoreService {
-    /// `invoke` for an asker that is not the person: the assistant (in-app or MCP) or Kasboek itself. Only the operations of
+    /// `invoke` for an asker that is not the person: the assistant (in-app or MCP) or Finora itself. Only the operations of
     /// `kb-core` run for them, and for the assistant only those the table offers it (`assistant: true`); the operations of
     /// the app, the login and the desktop (dialogs, files, network) are the person's alone.
     pub fn invoke_as(&self, actor: Actor, op: &str, input: Value) -> OpFuture<'_> {
@@ -609,7 +609,7 @@ impl CoreService {
             "app.info" => {
                 let entry = self.mcp.server_entry();
                 Ok(json!({
-                "name": "Kasboek",
+                "name": "Finora",
                 "version": env!("CARGO_PKG_VERSION"),
                 "commit": "native",
                 "platform": std::env::consts::OS,
@@ -945,7 +945,7 @@ fn migration_message(error: &kb_oseal::OsealError) -> String {
         OsealError::Changed => "the account file changed while it was being opened",
         OsealError::Failed | OsealError::Io(_) => "the account file could not be opened with the key of the operating system",
     };
-    format!("Kasboek could not take over the data of the Electron app: {why}. Nothing was changed; the Electron file is kept as it was.")
+    format!("Finora could not take over the data of the Electron app: {why}. Nothing was changed; the Electron file is kept as it was.")
 }
 
 /// The QR code of `auth.totpBegin` as an SVG document, from the `otpauth://` URI.

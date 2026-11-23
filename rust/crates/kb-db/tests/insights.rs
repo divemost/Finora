@@ -5,7 +5,7 @@ use kb_db::{DbKey, OpenOptions, SqliteStore, Store};
 fn store() -> (tempfile::TempDir, SqliteStore) {
     let dir = tempfile::tempdir().unwrap();
     let key = DbKey::from_hex("a1a1a1a1a1a1a1a100ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff").unwrap();
-    let store = SqliteStore::open(&dir.path().join("kasboek.db"), &key, OpenOptions::default()).unwrap();
+    let store = SqliteStore::open(&dir.path().join("finora.db"), &key, OpenOptions::default()).unwrap();
     (dir, store)
 }
 

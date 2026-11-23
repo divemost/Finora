@@ -1,5 +1,5 @@
 //! Service operations: backup.* (src/main/transfer/service.ts, ipc.ts), and the automatic backup the scheduler runs. The
-//! backups are exports of kind `backup` in a folder the person chose, named `kasboek-backup-<local time>.kasboek`; old ones
+//! backups are exports of kind `backup` in a folder the person chose, named `finora-backup-<local time>.kasboek`; old ones
 //! are thinned out by tier (`kb_core::backup_tiers`). Only files with such a name are ever listed, read or deleted.
 use super::transfer::{describe, encode_current, json_string, write_atomic, write_transfer};
 use crate::jobs::{JobCtx, ServiceTable};
@@ -66,7 +66,7 @@ fn enabled(s: &Map<String, Value>) -> bool {
 }
 
 fn backup_file_name(now_ms: i64, zone: &dyn LocalZone) -> String {
-    format!("kasboek-backup-{}.{TRANSFER_EXTENSION}", stamp(now_ms, zone))
+    format!("finora-backup-{}.{TRANSFER_EXTENSION}", stamp(now_ms, zone))
 }
 
 fn no_input(input: Value) -> Result<(), AppError> {
@@ -110,7 +110,7 @@ fn sweep_partials(folder: &Path) {
     let Ok(entries) = std::fs::read_dir(folder) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !(name.starts_with("kasboek-backup-") && name.ends_with(".partial")) {
+        if !(name.starts_with("finora-backup-") && name.ends_with(".partial")) {
             continue;
         }
         let old = std::fs::symlink_metadata(entry.path())
@@ -126,7 +126,7 @@ fn sweep_partials(folder: &Path) {
 
 const PARTIAL_AGE: std::time::Duration = std::time::Duration::from_secs(3600);
 
-/// Thins out the backups by tier. Only touches files Kasboek named.
+/// Thins out the backups by tier. Only touches files Finora named.
 fn prune(folder: &Path, zone: &dyn LocalZone, now_ms: i64) -> Result<(), AppError> {
     sweep_partials(folder);
     let entries: Vec<BackupEntry> = list_backups(folder, zone)?.into_iter().map(|f| BackupEntry { name: f.name, time: f.time }).collect();

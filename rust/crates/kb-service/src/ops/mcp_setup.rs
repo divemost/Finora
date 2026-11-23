@@ -1,6 +1,6 @@
 //! Service operations: mcp.setupStatus, mcp.desktopRunning, mcp.desktopAdd/desktopRemove, mcp.codeAdd/codeRemove (src/main/ipc.ts,
 //! src/main/mcp/setup.ts; the work is in `kb-mcp`). One-click setup of Claude Desktop and Claude Code on a button press. They
-//! change files and run programs outside Kasboek, so they are the person's alone (`assistant: false`, and a service operation
+//! change files and run programs outside Finora, so they are the person's alone (`assistant: false`, and a service operation
 //! is never run for another asker). Nothing secret goes anywhere: Claude is told the helper's path and the data folder.
 use crate::jobs::{JobCtx, ServiceTable};
 use crate::AppError;

@@ -1,5 +1,5 @@
-//! `kb-cli service-repl <dataDir>`: one long-lived service on its own data folder, driven line by line (the mixed-fleet sync test
-//! of `rust/parity/sync.spec.ts` needs a Rust computer that lives between the steps of a TypeScript one). It reads one JSON command per
+//! `kb-cli service-repl <dataDir>`: one long-lived service on its own data folder, driven line by line (a test that needs a
+//! computer that lives between the steps of another one). It reads one JSON command per
 //! line from stdin and prints one JSON answer per line: `{"op", "input"?}` runs an operation as the person and answers
 //! `{"ok":true,"data"}` or `{"ok":false,"error"}`. Harness commands: `@clock {"ms"}` moves the clock, `@dialogs [path|null, ...]`
 //! queues the answers of the file and folder dialogs, `@dump` prints every table (columns and rows). The network is the real client:

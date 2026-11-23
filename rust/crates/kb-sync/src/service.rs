@@ -1,13 +1,13 @@
 //! The sync service: what this computer does to stay in step with the others. Port of src/main/sync/service.ts.
 //!
-//! Sync goes through a store the person chooses, a folder a cloud app keeps in step or a WebDAV server. Kasboek has no server; the
+//! Sync goes through a store the person chooses, a folder a cloud app keeps in step or a WebDAV server. Finora has no server; the
 //! store only ever sees encrypted files:
 //!
 //! ```text
-//! Kasboek sync/group.json                 which sync group this is (no secrets)
-//! Kasboek sync/<device>/c-<seq>.kbsync     one computer's changes, in order
-//! Kasboek sync/<device>/state.kbsync       that computer's name, last seen, progress
-//! Kasboek sync/<device>/snapshot.kasboek   its latest full copy, to join from
+//! Finora sync/group.json                 which sync group this is (no secrets)
+//! Finora sync/<device>/c-<seq>.kbsync     one computer's changes, in order
+//! Finora sync/<device>/state.kbsync       that computer's name, last seen, progress
+//! Finora sync/<device>/snapshot.kasboek   its latest full copy, to join from
 //! ```
 //!
 //! Change and state files are AES-256-GCM encrypted with a random sync key that lives inside the encrypted database (so it reaches
@@ -16,7 +16,7 @@
 //! live in the `secrets` table only; in memory they are `Zeroizing`, and no result, event or error text holds them.
 //!
 //! New change files are written to a local outbox first (synchronously, inside the database transaction, so nothing is lost when
-//! Kasboek locks), and uploaded to the store after that.
+//! Finora locks), and uploaded to the store after that.
 //!
 //! The database is the app's: it lives on one worker thread, so every step that needs it goes through [`Host::with_db`], and the
 //! network and the files are used from the thread of the job. A lock cancels the job ([`Host::cancelled`]).
@@ -440,7 +440,7 @@ struct Chosen<'a> {
 
 fn sync_failure(err: &SyncError) -> String {
     if err.code.starts_with("db.") {
-        format!("Sync failed: {}. Kasboek will try again.", err.message)
+        format!("Sync failed: {}. Finora will try again.", err.message)
     } else {
         err.message.clone()
     }
@@ -526,7 +526,7 @@ impl SyncService {
         }
     }
 
-    /// A folder from the dialog (or its parent, when the "Kasboek sync" folder itself was picked), or the WebDAV server entered.
+    /// A folder from the dialog (or its parent, when the "Finora sync" folder itself was picked), or the WebDAV server entered.
     fn choose_place<'a, H: Host>(&self, host: &'a H, title: &str, webdav: Option<WebDavInput>) -> SyncResult<Option<Chosen<'a>>> {
         if let Some(input) = webdav {
             let url = normalize_url(&input.url)?;
@@ -606,7 +606,7 @@ impl SyncService {
         let Some(chosen) = self.choose_place(host, "Choose a folder to sync through", webdav)? else { return Ok(self.status(host)) };
         let Chosen { store, place, password } = chosen;
         if read_group(&*store)?.is_some() {
-            return Err(SyncError::new("sync.exists", "This place already holds Kasboek sync data. Use “Join” to sync with it."));
+            return Err(SyncError::new("sync.exists", "This place already holds Finora sync data. Use “Join” to sync with it."));
         }
         let group_id = hex_encode(random_bytes::<16>());
         let device_id = new_device_id();
@@ -652,9 +652,9 @@ impl SyncService {
             return Err(SyncError::new(
                 "sync.not_group",
                 match place {
-                    Place::Folder(_) => "This folder holds no Kasboek sync data. Choose the folder you sync through on the other computer.",
+                    Place::Folder(_) => "This folder holds no Finora sync data. Choose the folder you sync through on the other computer.",
                     Place::WebDav { .. } => {
-                        "This WebDAV folder holds no Kasboek sync data. Enter the address the other computer syncs through."
+                        "This WebDAV folder holds no Finora sync data. Enter the address the other computer syncs through."
                     }
                 },
             ));
@@ -748,7 +748,7 @@ impl SyncService {
         if read_group(&*store)?.as_deref() != Some(group_id.as_str()) {
             return Err(SyncError::new(
                 "sync.other_group",
-                "This place belongs to a different Kasboek sync. Choose the one this data syncs through.",
+                "This place belongs to a different Finora sync. Choose the one this data syncs through.",
             ));
         }
         set_place(host.data_dir(), place, None)?;
@@ -865,8 +865,8 @@ impl SyncService {
             return Err(SyncError::new(
                 "sync.other_group",
                 match place {
-                    Place::Folder(_) => "The sync folder can’t be found, or holds a different Kasboek sync. Choose the folder again.",
-                    Place::WebDav { .. } => "The WebDAV folder holds no sync data for this Kasboek, or a different one.",
+                    Place::Folder(_) => "The sync folder can’t be found, or holds a different Finora sync. Choose the folder again.",
+                    Place::WebDav { .. } => "The WebDAV folder holds no sync data for this Finora, or a different one.",
                 },
             ));
         }

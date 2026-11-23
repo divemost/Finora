@@ -8,7 +8,7 @@
       "op": "@writeFile",
       "input": {
         "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
-        "text": "{\"mcpServers\": {\"first\": {\"command\": \"f\"}, \"kasboek\": {\"command\": \"/elsewhere/kasboek-mcp\", \"args\": [\"--data-dir\", \"/elsewhere\"]}, \"last\": {}}}"
+        "text": "{\"mcpServers\": {\"first\": {\"command\": \"f\"}, \"finora\": {\"command\": \"/elsewhere/finora-mcp\", \"args\": [\"--data-dir\", \"/elsewhere\"]}, \"last\": {}}}"
       }
     },
     {
@@ -27,7 +27,7 @@
       "op": "@writeFile",
       "input": {
         "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
-        "text": "{\"mcpServers\":{\"kasboek\":{\"args\":[\"--data-dir\",\"$tmp\"],\"command\":\"$tmp/resources/kasboek-mcp\"}}}"
+        "text": "{\"mcpServers\":{\"finora\":{\"args\":[\"--data-dir\",\"$tmp\"],\"command\":\"$tmp/resources/finora-mcp\"}}}"
       }
     },
     {
@@ -38,7 +38,7 @@
       "op": "@writeFile",
       "input": {
         "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
-        "text": "{\"mcpServers\":{\"kasboek\":{\"command\":\"$tmp/resources/kasboek-mcp\",\"args\":[\"--data-dir\",\"$tmp\"],\"env\":{}}}}"
+        "text": "{\"mcpServers\":{\"finora\":{\"command\":\"$tmp/resources/finora-mcp\",\"args\":[\"--data-dir\",\"$tmp\"],\"env\":{}}}}"
       }
     },
     {
@@ -49,7 +49,7 @@
       "op": "@writeFile",
       "input": {
         "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
-        "text": "{\"mcpServers\":{\"kasboek\":0}}"
+        "text": "{\"mcpServers\":{\"finora\":0}}"
       }
     },
     {
@@ -60,7 +60,7 @@
       "op": "@writeFile",
       "input": {
         "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
-        "text": "{\"mcpServers\":{\"kasboek\":\"text\"}}"
+        "text": "{\"mcpServers\":{\"finora\":\"text\"}}"
       }
     },
     {

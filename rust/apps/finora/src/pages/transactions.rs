@@ -465,7 +465,7 @@ impl Page {
             None => format!("{:04}-{:02}-{:02}", ctl.cfg.today.0, ctl.cfg.today.1, ctl.cfg.today.2),
         };
         let labels: Vec<String> = EXPORT_COLUMNS.iter().map(|k| ctl.cat.t(&format!("export.col.{k}"))).collect();
-        let input = json!({ "filter": self.st.borrow().filter.active(), "labels": labels, "defaultName": format!("Kasboek {name}.csv") });
+        let input = json!({ "filter": self.st.borrow().filter.active(), "labels": labels, "defaultName": format!("Finora {name}.csv") });
         ui.global::<TransactionsState>().set_exporting(true);
         self.op("export.csv", input, |p, res| {
             let (Some(ctl), Some(ui)) = (p.ctl(), p.ui.upgrade()) else { return };

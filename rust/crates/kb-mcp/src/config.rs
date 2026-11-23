@@ -1,4 +1,4 @@
-//! Adding Kasboek to (or removing it from) Claude Desktop's claude_desktop_config.json without touching anything else in it
+//! Adding Finora to (or removing it from) Claude Desktop's claude_desktop_config.json without touching anything else in it
 //! (src/core/mcp-config.ts). Pure functions on the text of the file, apart from the search for the file: the caller reads,
 //! backs up and writes it. The text written is the text the TypeScript app writes: two-space indent, a closing newline, every
 //! other key and its place kept.
@@ -37,7 +37,7 @@ impl ServerEntry {
     }
 }
 
-/// Whether Claude Desktop or Claude Code has Kasboek, and with this installation's helper and data folder.
+/// Whether Claude Desktop or Claude Code has Finora, and with this installation's helper and data folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryState {
     Absent,
@@ -67,11 +67,11 @@ fn js_trim(text: &str) -> &str {
 fn parse(text: Option<&str>) -> Result<Map<String, Value>, McpError> {
     let Some(text) = text.filter(|t| !js_trim(t).is_empty()) else { return Ok(Map::new()) };
     let data: Value = serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(text)).map_err(|_| {
-        invalid("Claude Desktop’s config file isn’t valid JSON, so Kasboek left it alone. Fix or remove it, then try again.")
+        invalid("Claude Desktop’s config file isn’t valid JSON, so Finora left it alone. Fix or remove it, then try again.")
     })?;
     match data {
         Value::Object(map) => Ok(map),
-        _ => Err(invalid("Claude Desktop’s config file has an unexpected shape, so Kasboek left it alone.")),
+        _ => Err(invalid("Claude Desktop’s config file has an unexpected shape, so Finora left it alone.")),
     }
 }
 
@@ -79,7 +79,7 @@ fn servers(config: &Map<String, Value>) -> Result<Map<String, Value>, McpError> 
     match config.get("mcpServers") {
         None => Ok(Map::new()),
         Some(Value::Object(map)) => Ok(map.clone()),
-        Some(_) => Err(invalid("“mcpServers” in Claude Desktop’s config isn’t a list of servers, so Kasboek left it alone.")),
+        Some(_) => Err(invalid("“mcpServers” in Claude Desktop’s config isn’t a list of servers, so Finora left it alone.")),
     }
 }
 
@@ -98,7 +98,7 @@ fn truthy(value: &Value) -> bool {
 pub fn desktop_entry_state(text: Option<&str>, entry: &ServerEntry) -> EntryState {
     let Ok(config) = parse(text) else { return EntryState::Absent };
     let Ok(map) = servers(&config) else { return EntryState::Absent };
-    let Some(current) = map.get("kasboek").filter(|v| truthy(v)) else { return EntryState::Absent };
+    let Some(current) = map.get("finora").filter(|v| truthy(v)) else { return EntryState::Absent };
     if jsjson::stringify(current, None) == jsjson::stringify(&entry.to_value(), None) {
         EntryState::Current
     } else {
@@ -106,7 +106,7 @@ pub fn desktop_entry_state(text: Option<&str>, entry: &ServerEntry) -> EntryStat
     }
 }
 
-/// Claude Code: whether `claude mcp get kasboek` succeeded (`ok`) and whether what it prints names this installation's helper
+/// Claude Code: whether `claude mcp get finora` succeeded (`ok`) and whether what it prints names this installation's helper
 /// and data folder. Paths are compared ignoring case and slash direction.
 pub fn code_entry_state(ok: bool, out: &str, entry: &ServerEntry) -> EntryState {
     if !ok {
@@ -136,19 +136,19 @@ fn pretty(config: Map<String, Value>) -> String {
 }
 
 /// The new file text with `mcpServers.kasboek` set; everything else is kept as it was.
-pub fn with_kasboek(text: Option<&str>, entry: &ServerEntry) -> Result<String, McpError> {
+pub fn with_finora(text: Option<&str>, entry: &ServerEntry) -> Result<String, McpError> {
     let mut config = parse(text)?;
     let mut map = servers(&config)?;
-    map.insert("kasboek".into(), entry.to_value());
+    map.insert("finora".into(), entry.to_value());
     config.insert("mcpServers".into(), Value::Object(map));
     Ok(pretty(config))
 }
 
 /// The new file text without `mcpServers.kasboek` (an empty `mcpServers` is added when there was none).
-pub fn without_kasboek(text: Option<&str>) -> Result<String, McpError> {
+pub fn without_finora(text: Option<&str>) -> Result<String, McpError> {
     let mut config = parse(text)?;
     let mut map = servers(&config)?;
-    map.shift_remove("kasboek");
+    map.shift_remove("finora");
     config.insert("mcpServers".into(), Value::Object(map));
     Ok(pretty(config))
 }
@@ -168,7 +168,7 @@ fn subdirs(dir: &Path, name: impl Fn(&str) -> bool) -> Vec<PathBuf> {
 /// Claude Desktop's config files; the first is the one it reads. On Windows the location depends on how Claude Desktop was
 /// installed: newer versions keep their data in %LOCALAPPDATA%\Claude-Data\claude_<id>, an app-package (MSIX) install in its
 /// private copy of AppData (%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude), older versions in %APPDATA%\Claude.
-/// Every copy that exists is updated, so whichever one Claude reads has Kasboek. Linux has no official Claude Desktop; offered
+/// Every copy that exists is updated, so whichever one Claude reads has Finora. Linux has no official Claude Desktop; offered
 /// only if the folder exists. `os` is `std::env::consts::OS`.
 pub fn claude_desktop_config_paths(os: &str, var: impl Fn(&str) -> Option<OsString>, home: &Path) -> Vec<PathBuf> {
     match os {
@@ -217,73 +217,73 @@ mod tests {
     use super::*;
 
     fn entry() -> ServerEntry {
-        ServerEntry { command: "/opt/Kasboek/resources/kasboek-mcp".into(), args: vec!["--data-dir".into(), "/data".into()] }
+        ServerEntry { command: "/opt/Finora/resources/finora-mcp".into(), args: vec!["--data-dir".into(), "/data".into()] }
     }
 
     #[test]
     fn adding_keeps_every_other_key_and_the_order() {
         let before = "{\n  \"theme\": \"dark\",\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"x\"\n    }\n  },\n  \"last\": [1, 2]\n}";
-        let after = with_kasboek(Some(before), &entry()).unwrap();
+        let after = with_finora(Some(before), &entry()).unwrap();
         assert_eq!(
             after,
-            "{\n  \"theme\": \"dark\",\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"x\"\n    },\n    \"kasboek\": {\n      \"command\": \"/opt/Kasboek/resources/kasboek-mcp\",\n      \"args\": [\n        \"--data-dir\",\n        \"/data\"\n      ]\n    }\n  },\n  \"last\": [\n    1,\n    2\n  ]\n}\n"
+            "{\n  \"theme\": \"dark\",\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"x\"\n    },\n    \"finora\": {\n      \"command\": \"/opt/Finora/resources/finora-mcp\",\n      \"args\": [\n        \"--data-dir\",\n        \"/data\"\n      ]\n    }\n  },\n  \"last\": [\n    1,\n    2\n  ]\n}\n"
         );
     }
 
     #[test]
     fn adding_to_nothing_or_an_empty_file_makes_a_new_config() {
         for text in [None, Some(""), Some("  \n"), Some("\u{feff}")] {
-            let after = with_kasboek(text, &entry()).unwrap();
-            assert!(after.starts_with("{\n  \"mcpServers\": {\n    \"kasboek\": {"), "{text:?}");
+            let after = with_finora(text, &entry()).unwrap();
+            assert!(after.starts_with("{\n  \"mcpServers\": {\n    \"finora\": {"), "{text:?}");
         }
-        assert_eq!(without_kasboek(None).unwrap(), "{\n  \"mcpServers\": {}\n}\n");
+        assert_eq!(without_finora(None).unwrap(), "{\n  \"mcpServers\": {}\n}\n");
     }
 
     #[test]
     fn adding_twice_gives_the_same_text_and_an_old_entry_keeps_its_place() {
-        let once = with_kasboek(Some("{\"mcpServers\":{\"kasboek\":{\"command\":\"old\"},\"b\":1},\"z\":0}"), &entry()).unwrap();
-        assert!(once.find("\"kasboek\"").unwrap() < once.find("\"b\"").unwrap());
-        assert_eq!(with_kasboek(Some(&once), &entry()).unwrap(), once);
+        let once = with_finora(Some("{\"mcpServers\":{\"finora\":{\"command\":\"old\"},\"b\":1},\"z\":0}"), &entry()).unwrap();
+        assert!(once.find("\"finora\"").unwrap() < once.find("\"b\"").unwrap());
+        assert_eq!(with_finora(Some(&once), &entry()).unwrap(), once);
     }
 
     #[test]
     fn removing_keeps_the_order_of_the_rest() {
-        let text = "{\"mcpServers\":{\"a\":1,\"kasboek\":{},\"b\":2},\"x\":true}";
-        assert_eq!(without_kasboek(Some(text)).unwrap(), "{\n  \"mcpServers\": {\n    \"a\": 1,\n    \"b\": 2\n  },\n  \"x\": true\n}\n");
+        let text = "{\"mcpServers\":{\"a\":1,\"finora\":{},\"b\":2},\"x\":true}";
+        assert_eq!(without_finora(Some(text)).unwrap(), "{\n  \"mcpServers\": {\n    \"a\": 1,\n    \"b\": 2\n  },\n  \"x\": true\n}\n");
     }
 
     #[test]
     fn a_byte_order_mark_is_dropped_and_other_shapes_are_refused() {
-        assert!(with_kasboek(Some("\u{feff}{\"a\":1}"), &entry()).unwrap().starts_with("{\n  \"a\": 1,"));
+        assert!(with_finora(Some("\u{feff}{\"a\":1}"), &entry()).unwrap().starts_with("{\n  \"a\": 1,"));
         for bad in ["{nope", "[]", "null", "3", "\"x\""] {
-            assert_eq!(with_kasboek(Some(bad), &entry()).unwrap_err().code, "mcp.config_invalid", "{bad}");
+            assert_eq!(with_finora(Some(bad), &entry()).unwrap_err().code, "mcp.config_invalid", "{bad}");
         }
         for bad in ["{\"mcpServers\":null}", "{\"mcpServers\":[]}", "{\"mcpServers\":\"x\"}", "{\"mcpServers\":0}"] {
-            assert_eq!(without_kasboek(Some(bad)).unwrap_err().code, "mcp.config_invalid", "{bad}");
+            assert_eq!(without_finora(Some(bad)).unwrap_err().code, "mcp.config_invalid", "{bad}");
         }
     }
 
     #[test]
     fn the_state_of_the_desktop_entry() {
         let e = entry();
-        let current = with_kasboek(None, &e).unwrap();
+        let current = with_finora(None, &e).unwrap();
         assert_eq!(desktop_entry_state(Some(&current), &e), EntryState::Current);
         assert_eq!(desktop_entry_state(None, &e), EntryState::Absent);
         assert_eq!(desktop_entry_state(Some("{broken"), &e), EntryState::Absent);
-        assert_eq!(desktop_entry_state(Some("{\"mcpServers\":{\"kasboek\":null}}"), &e), EntryState::Absent);
-        assert_eq!(desktop_entry_state(Some("{\"mcpServers\":{\"kasboek\":{\"command\":\"x\",\"args\":[]}}}"), &e), EntryState::Outdated);
+        assert_eq!(desktop_entry_state(Some("{\"mcpServers\":{\"finora\":null}}"), &e), EntryState::Absent);
+        assert_eq!(desktop_entry_state(Some("{\"mcpServers\":{\"finora\":{\"command\":\"x\",\"args\":[]}}}"), &e), EntryState::Outdated);
         // The same facts in another key order are another text, so not the current entry.
         let swapped =
-            "{\"mcpServers\":{\"kasboek\":{\"args\":[\"--data-dir\",\"/data\"],\"command\":\"/opt/Kasboek/resources/kasboek-mcp\"}}}";
+            "{\"mcpServers\":{\"finora\":{\"args\":[\"--data-dir\",\"/data\"],\"command\":\"/opt/Finora/resources/finora-mcp\"}}}";
         assert_eq!(desktop_entry_state(Some(swapped), &e), EntryState::Outdated);
     }
 
     #[test]
     fn the_state_of_the_code_entry_ignores_case_and_slash_direction() {
-        let e = ServerEntry { command: "C:\\Kasboek\\kasboek-mcp.exe".into(), args: vec!["--data-dir".into(), "D:\\Data".into()] };
+        let e = ServerEntry { command: "C:\\Finora\\finora-mcp.exe".into(), args: vec!["--data-dir".into(), "D:\\Data".into()] };
         assert_eq!(code_entry_state(false, "", &e), EntryState::Absent);
-        assert_eq!(code_entry_state(true, "Command: c:/kasboek/KASBOEK-MCP.exe --data-dir d:/data", &e), EntryState::Current);
-        assert_eq!(code_entry_state(true, "Command: c:/other/kasboek-mcp.exe --data-dir d:/data", &e), EntryState::Outdated);
+        assert_eq!(code_entry_state(true, "Command: c:/finora/FINORA-MCP.exe --data-dir d:/data", &e), EntryState::Current);
+        assert_eq!(code_entry_state(true, "Command: c:/other/finora-mcp.exe --data-dir d:/data", &e), EntryState::Outdated);
     }
 
     #[test]

@@ -50,8 +50,8 @@ pub fn verify_totp(secret_base32: &str, code: &str, last_step: i64, now: f64) ->
 }
 
 pub fn otpauth_uri(secret_base32: &str, account: &str) -> String {
-    let label = encode_uri_component(&format!("Kasboek:{account}"));
-    format!("otpauth://totp/{label}?secret={secret_base32}&issuer=Kasboek&algorithm=SHA1&digits=6&period=30")
+    let label = encode_uri_component(&format!("Finora:{account}"));
+    format!("otpauth://totp/{label}?secret={secret_base32}&issuer=Finora&algorithm=SHA1&digits=6&period=30")
 }
 
 /// JavaScript's `encodeURIComponent`: everything except A-Z a-z 0-9 - _ . ! ~ * ' ( ) is percent-encoded as UTF-8.
@@ -113,8 +113,8 @@ mod tests {
     #[test]
     fn otpauth_uri_matches_the_app() {
         assert_eq!(
-            otpauth_uri("ABC", "Kasboek"),
-            "otpauth://totp/Kasboek%3AKasboek?secret=ABC&issuer=Kasboek&algorithm=SHA1&digits=6&period=30"
+            otpauth_uri("ABC", "Finora"),
+            "otpauth://totp/Finora%3AFinora?secret=ABC&issuer=Finora&algorithm=SHA1&digits=6&period=30"
         );
     }
 }

@@ -1,5 +1,5 @@
-//! The plan the Windows update helper reads (`kasboek-mcp --apply-update apply.json`; `buildUpdatePlan` of src/core/update.ts).
-//! The helper checks the same again; here a bad plan is caught before Kasboek closes.
+//! The plan the Windows update helper reads (`finora-mcp --apply-update apply.json`; `buildUpdatePlan` of src/core/update.ts).
+//! The helper checks the same again; here a bad plan is caught before Finora closes.
 use crate::release::safe_asset_name;
 use serde::Serialize;
 
@@ -117,12 +117,12 @@ pub fn build_update_plan(i: PlanInput<'_>) -> Result<UpdatePlan, String> {
             return Err("An update path is outside the updates folder.".into());
         }
     }
-    // The installed Kasboek has no start arguments, and a development run can't be updated.
-    if !basename(i.exe, true).eq_ignore_ascii_case("kasboek.exe") {
-        return Err("Updating works only in the installed Kasboek, not in a development run. Kasboek was left open.".into());
+    // The installed Finora has no start arguments, and a development run can't be updated.
+    if !basename(i.exe, true).eq_ignore_ascii_case("finora.exe") {
+        return Err("Updating works only in the installed Finora, not in a development run. Finora was left open.".into());
     }
     if !i.args.is_empty() {
-        return Err("The update plan has start arguments, which the installed Kasboek does not use. Kasboek was left open.".into());
+        return Err("The update plan has start arguments, which the installed Finora does not use. Finora was left open.".into());
     }
     Ok(UpdatePlan {
         v: 1,
@@ -155,8 +155,8 @@ mod tests {
         }
     }
 
-    const WIN_DIR: &str = "C:\\Users\\a\\AppData\\Roaming\\Kasboek\\updates";
-    const WIN_EXE: &str = "C:\\Users\\a\\AppData\\Local\\Programs\\Kasboek\\Kasboek.exe";
+    const WIN_DIR: &str = "C:\\Users\\a\\AppData\\Roaming\\Finora\\updates";
+    const WIN_EXE: &str = "C:\\Users\\a\\AppData\\Local\\Programs\\Finora\\Finora.exe";
 
     /// A plan for Windows paths with the msi at `msi`; the log and the result are in the updates folder.
     fn plan(msi: &str, exe: &str, sha256: &str, args: &[&str]) -> Result<UpdatePlan, String> {
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn a_good_windows_plan_is_the_json_the_helper_reads() {
-        let plan = win(&format!("{WIN_DIR}\\Kasboek-0.30.0-win-x64.msi")).unwrap();
+        let plan = win(&format!("{WIN_DIR}\\Finora-0.30.0-win-x64.msi")).unwrap();
         assert_eq!(plan.sha256, "ab12".repeat(16));
         let json = serde_json::to_value(&plan).unwrap();
         assert_eq!(json["v"], 1);
@@ -202,7 +202,7 @@ mod tests {
         let outside = [
             format!("{WIN_DIR}\\..\\evil-win-x64.msi"),
             "C:\\Windows\\Temp\\evil-win-x64.msi".to_owned(),
-            "D:\\Kasboek\\updates\\evil-win-x64.msi".to_owned(),
+            "D:\\Finora\\updates\\evil-win-x64.msi".to_owned(),
             WIN_DIR.to_owned(),
             "evil-win-x64.msi".to_owned(),
             "\\\\server\\share\\evil-win-x64.msi".to_owned(),
@@ -233,18 +233,18 @@ mod tests {
                 args: Vec::new(),
                 msi,
                 sha256: SUM,
-                log: "/data/Kasboek/updates/l",
-                result: "/data/Kasboek/updates/r",
-                updates_dir: "/data/Kasboek/updates",
+                log: "/data/Finora/updates/l",
+                result: "/data/Finora/updates/r",
+                updates_dir: "/data/Finora/updates",
                 to_version: "1",
                 theme: "light",
                 texts: texts(),
                 windows: false,
             })
         };
-        assert!(ok("/data/Kasboek/updates/K-win-x64.msi").is_ok());
-        assert!(ok("/data/kasboek/updates/K-win-x64.msi").is_err());
-        assert!(ok("/data/Kasboek/updates/../x/K-win-x64.msi").is_err());
-        assert!(ok("data/Kasboek/updates/K-win-x64.msi").is_err());
+        assert!(ok("/data/Finora/updates/K-win-x64.msi").is_ok());
+        assert!(ok("/data/finora/updates/K-win-x64.msi").is_err());
+        assert!(ok("/data/Finora/updates/../x/K-win-x64.msi").is_err());
+        assert!(ok("data/Finora/updates/K-win-x64.msi").is_err());
     }
 }

@@ -161,7 +161,7 @@ fn the_csv_of_the_year_goes_through_export_csv() {
         let labels: Vec<String> = EXPORT_COLUMNS.iter().map(|k| h.ctl.cat.t(&format!("export.col.{k}"))).collect();
         let answer = h.call(
             "export.csv",
-            json!({ "filter": { "from": "2026-01-01", "to": "2026-12-31" }, "labels": labels, "defaultName": "Kasboek 2026.csv" }),
+            json!({ "filter": { "from": "2026-01-01", "to": "2026-12-31" }, "labels": labels, "defaultName": "Finora 2026.csv" }),
         );
         assert_eq!(answer["rows"], 6);
     });

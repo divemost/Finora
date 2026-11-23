@@ -16,7 +16,7 @@ pub enum XmlNote {
     NotBooked { count: usize },
 }
 
-/// The columns of the grid an XML statement is turned into (the header names are Kasboek's own).
+/// The columns of the grid an XML statement is turned into (the header names are Finora's own).
 const HEADER: [&str; 9] =
     ["Booking date", "Value date", "Amount", "Currency", "Counterparty", "Counterparty IBAN", "Description", "Communication", "Reference"];
 

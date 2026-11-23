@@ -385,7 +385,7 @@ impl<S: Store> Session<S> {
 
     fn require_account(&mut self) -> SessionResult<&AccountData> {
         if matches!(self.account, AccountState::None) {
-            return Err(self.load_error.clone().unwrap_or_else(|| failed("auth.no_account", "Set up Kasboek first.")));
+            return Err(self.load_error.clone().unwrap_or_else(|| failed("auth.no_account", "Set up Finora first.")));
         }
         self.materialize()?;
         self.loaded()
@@ -520,7 +520,7 @@ impl<S: Store> Session<S> {
         if self.store.key_protection() != KeyProtection::Os {
             return Err(failed(
                 "auth.device_unprotected",
-                "Windows Hello or Touch ID can only replace the password when this computer protects Kasboek’s key (Windows account, macOS Keychain or a Linux keyring). Choose a password instead.",
+                "Windows Hello or Touch ID can only replace the password when this computer protects Finora’s key (Windows account, macOS Keychain or a Linux keyring). Choose a password instead.",
             ));
         }
         Ok(())
@@ -544,14 +544,14 @@ impl<S: Store> Session<S> {
 
     fn setup_inner(&mut self, mode: AuthMode, password: Option<&str>) -> SessionResult<Zeroizing<String>> {
         if self.account_exists_or_failed() {
-            return Err(failed("auth.exists", "Kasboek is already set up."));
+            return Err(failed("auth.exists", "Finora is already set up."));
         }
         if mode == AuthMode::Password && !check_password(password.unwrap_or("")).ok {
             return Err(failed("auth.weak_password", "Choose a stronger password."));
         }
         if mode == AuthMode::Device {
             self.require_os_protection()?;
-            self.require_device("Set up Kasboek")?;
+            self.require_device("Set up Finora")?;
         }
         let legacy_key = self.store.read_legacy_db_key();
         if legacy_key.is_none() && self.store.paths.db_file.exists() {
@@ -583,7 +583,7 @@ impl<S: Store> Session<S> {
         self.refresh_stale_hint(password.is_some_and(|p| !p.is_empty()));
         let view = match self.account_view() {
             Some(v) => v,
-            None => return Err(self.load_error.clone().unwrap_or_else(|| failed("auth.no_account", "Set up Kasboek first."))),
+            None => return Err(self.load_error.clone().unwrap_or_else(|| failed("auth.no_account", "Set up Finora first."))),
         };
         let code = input.code.as_ref().map(|c| c.as_str()).filter(|c| !c.is_empty());
         let opts = UnlockOptions { remember: input.remember };
@@ -594,7 +594,7 @@ impl<S: Store> Session<S> {
             if need_code && !(typed.len() == 6 && typed.bytes().all(|b| b.is_ascii_digit())) {
                 return Err(failed("auth.code_required", "Enter the 6-digit code from your authenticator app."));
             }
-            self.require_device("Unlock Kasboek")?;
+            self.require_device("Unlock Finora")?;
             self.materialize()?;
             let acc = self.loaded()?;
             unlock_with_device(&self.crypto(), acc, code, opts)?
@@ -628,7 +628,7 @@ impl<S: Store> Session<S> {
 
     fn unlock_recovery_inner(&mut self, recovery_key: &str) -> SessionResult<()> {
         if matches!(self.account, AccountState::None) {
-            return Err(self.load_error.clone().unwrap_or_else(|| failed("auth.no_account", "Set up Kasboek first.")));
+            return Err(self.load_error.clone().unwrap_or_else(|| failed("auth.no_account", "Set up Finora first.")));
         }
         let now = self.now();
         // The recovery key is not a device check, so the seal is not opened before the throttle (as far as the hint knows)
@@ -725,7 +725,7 @@ impl<S: Store> Session<S> {
     /// Moves the data into quarantine and starts fresh. In passwordless mode the device check must confirm first.
     pub fn erase(&mut self) -> SessionResult<()> {
         if self.account_view().is_some_and(|v| v.mode == AuthMode::Device) {
-            self.require_device("Erase Kasboek")?;
+            self.require_device("Erase Finora")?;
         }
         self.lock(LockReason::User, false);
         let now = self.now();
@@ -751,7 +751,7 @@ impl<S: Store> Session<S> {
         if self.account_exists_or_failed() {
             return Err(failed(
                 "auth.restore_blocked",
-                "Kasboek is already set up. Restoring erased data is only possible on the first screen.",
+                "Finora is already set up. Restoring erased data is only possible on the first screen.",
             ));
         }
         let now = self.now();
@@ -818,7 +818,7 @@ impl<S: Store> Session<S> {
         let master = self.master_copy()?;
         self.require_os_protection()?;
         self.reauth(current_password)?;
-        self.require_device("Use Windows Hello or Touch ID for Kasboek")?;
+        self.require_device("Use Windows Hello or Touch ID for Finora")?;
         let account = self.require_account()?.clone();
         self.persist(set_passwordless(&account, &master))?;
         self.recovered = false;
@@ -844,7 +844,7 @@ impl<S: Store> Session<S> {
     pub fn totp_begin(&mut self) -> SessionResult<(Zeroizing<String>, Zeroizing<String>, String)> {
         self.secrets()?;
         let secret = new_totp_secret(&*self.rng);
-        let uri = Zeroizing::new(otpauth_uri(&secret, "Kasboek"));
+        let uri = Zeroizing::new(otpauth_uri(&secret, "Finora"));
         let qr = (self.qr)(&uri);
         let grouped = secret.as_bytes().chunks(4).map(|c| std::str::from_utf8(c).expect("base32 is ASCII")).collect::<Vec<_>>().join(" ");
         self.pending_totp = Some(secret);
@@ -919,7 +919,7 @@ impl<S: Store> Session<S> {
     /// Used by import: puts the staged database (already checked, encrypted with `vault`'s key) in place of the current one,
     /// then adopts the account. Nothing is replaced unless the staged copy opens with the new key, is not from a newer
     /// version and migrates; the session is closed only after that (the caller has closed every other handle on the file).
-    /// The old database stays as `kasboek.db.replaced` until the new one has opened with the new account. On any failure the
+    /// The old database stays as `finora.db.replaced` until the new one has opened with the new account. On any failure the
     /// old database and the old account file are back and the session stays locked, so a failed import never leaves a
     /// database next to an account that cannot open it. A crash in between is settled by `recover_files` and `settle_replaced`.
     pub fn replace_with_import(
@@ -935,13 +935,13 @@ impl<S: Store> Session<S> {
         {
             let check = S::open(staged, &DbKey::from_hex(&vault.db_key)?, OpenOptions { migrate: true })?;
             if check.schema_version()? > SCHEMA_VERSION {
-                return Err(failed("transfer.too_new", "This file was made by a newer version of Kasboek. Update the app first."));
+                return Err(failed("transfer.too_new", "This file was made by a newer version of Finora. Update the app first."));
             }
         }
         let db_file = self.store.paths.db_file.clone();
         let old = replaced_path(&db_file);
         if old.exists() {
-            return Err(failed("transfer.swap_pending", "An earlier import has not been settled yet. Restart Kasboek and try again."));
+            return Err(failed("transfer.swap_pending", "An earlier import has not been settled yet. Restart Finora and try again."));
         }
         let old_account = self.store.read_file_bytes()?;
         if self.open.is_some() {
@@ -1009,7 +1009,7 @@ impl<S: Store> Session<S> {
         }
     }
 
-    /// With the key of the account in hand: when `kasboek.db.replaced` is still there next to a database (a crash after the
+    /// With the key of the account in hand: when `finora.db.replaced` is still there next to a database (a crash after the
     /// swap), keep the one that opens with this key and remove the other.
     fn settle_replaced(&mut self, key: &DbKey) {
         let db_file = self.store.paths.db_file.clone();
@@ -1183,8 +1183,8 @@ mod tests {
         let f = Fx::new();
         let (key, _) = f.device_account();
         // A folder where the database file should be: the open fails after the master key was read.
-        std::fs::remove_file(f.dir.path().join("kasboek.db")).unwrap();
-        std::fs::create_dir(f.dir.path().join("kasboek.db")).unwrap();
+        std::fs::remove_file(f.dir.path().join("finora.db")).unwrap();
+        std::fs::create_dir(f.dir.path().join("finora.db")).unwrap();
         let mut s = f.session(KEY, Some(f.hint(0)));
         assert!(s.unlock_recovery(&key).is_err());
         assert!(!s.holds_master_key() && !s.is_unlocked());

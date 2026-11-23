@@ -22,7 +22,7 @@ impl AppError {
     }
 
     pub fn locked() -> Self {
-        Self::new("auth.locked", "Kasboek is locked.")
+        Self::new("auth.locked", "Finora is locked.")
     }
 
     pub fn invalid_input(message: impl Into<String>) -> Self {

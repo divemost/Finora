@@ -90,7 +90,7 @@ fn setup_writes_the_account_file_like_the_app_and_opens_the_database() {
     assert_eq!(key.split('-').count(), 8);
     assert!(s.is_unlocked() && s.db().is_ok() && s.setup_flow_active());
     let file = f.account_json();
-    assert!(serde_json::to_string(&file).unwrap().starts_with(r#"{"format":"kasboek-account","version":2,"seal":"os","data":""#));
+    assert!(serde_json::to_string(&file).unwrap().starts_with(r#"{"format":"finora-account","version":2,"seal":"os","data":""#));
     let account = f.account();
     let keys: Vec<&str> = account.as_object().unwrap().keys().map(String::as_str).collect();
     assert_eq!(keys, ["version", "mode", "createdAt", "twoFactor", "slots", "vault", "attempts"]);
@@ -199,7 +199,7 @@ fn two_factor_enable_unlock_remember_and_disable() {
     let (mut s, key) = setup_password(&f);
     assert_eq!(s.totp_enable("123456").unwrap_err().code, "auth.totp_expired");
     let (secret, uri, _) = s.totp_begin().unwrap();
-    assert!(uri.starts_with("otpauth://totp/Kasboek%3AKasboek?secret="));
+    assert!(uri.starts_with("otpauth://totp/Finora%3AFinora?secret="));
     assert_eq!(s.totp_enable("000000").unwrap_err().message, "That code is not correct. Check the time on your phone and try again.");
     s.totp_enable(&code_of(&secret, T0)).unwrap();
     assert_eq!(f.account()["twoFactor"], true);
@@ -277,7 +277,7 @@ fn a_device_account_is_not_unsealed_before_the_device_check_when_a_hint_is_given
     assert_eq!(plain.status().error.unwrap().code, "auth.other_device");
     // The prompt comes first; only then is the file opened (and here it cannot be).
     assert_eq!(cold.unlock(&UnlockInput::default()).unwrap_err().code, "auth.other_device");
-    assert_eq!(f.device.asked(), ["Set up Kasboek", "Unlock Kasboek"]);
+    assert_eq!(f.device.asked(), ["Set up Finora", "Unlock Finora"]);
 }
 
 #[test]
@@ -306,7 +306,7 @@ fn erase_moves_the_data_aside_and_restore_brings_it_back() {
     let erased = s.status().erased;
     assert_eq!(erased.len(), 1);
     assert_eq!(erased[0].name, T0.to_string());
-    assert!(!f.dir.path().join("account.json").exists() && !f.dir.path().join("kasboek.db").exists());
+    assert!(!f.dir.path().join("account.json").exists() && !f.dir.path().join("finora.db").exists());
     // A new setup, then restoring is blocked.
     s.setup(AuthMode::Password, Some(PW2)).unwrap();
     assert_eq!(s.restore_erased_data(&T0.to_string()).unwrap_err().code, "auth.restore_blocked");
@@ -342,7 +342,7 @@ fn an_erased_folder_with_an_absurd_name_does_not_panic_the_purge() {
     for name in ["9223372036854775808", "9223372036854775807", "18446744073709551615"] {
         let dir = f.dir.path().join("erased").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("kasboek.db"), b"x").unwrap();
+        std::fs::write(dir.join("finora.db"), b"x").unwrap();
         std::fs::write(dir.join("account.json"), b"x").unwrap();
     }
     let mut s = f.session();
@@ -359,7 +359,7 @@ fn legacy_keystore_is_migrated_at_setup() {
     let key_hex = "ab".repeat(32);
     {
         use kb_db::{DbKey, OpenOptions, Store};
-        SqliteStore::open(&dir.join("kasboek.db"), &DbKey::from_hex(&key_hex).unwrap(), OpenOptions::default()).unwrap();
+        SqliteStore::open(&dir.join("finora.db"), &DbKey::from_hex(&key_hex).unwrap(), OpenOptions::default()).unwrap();
     }
     let plain = format!("plain:{}", kb_crypto::encoding::base64_encode(key_hex.as_bytes()));
     std::fs::write(dir.join("keystore.json"), json!({ "dbKey": plain }).to_string()).unwrap();
@@ -378,10 +378,10 @@ fn legacy_keystore_is_migrated_at_setup() {
 #[test]
 fn an_orphaned_database_is_moved_aside_at_setup() {
     let f = Fixture::new();
-    std::fs::write(f.dir.path().join("kasboek.db"), b"not a database of ours").unwrap();
+    std::fs::write(f.dir.path().join("finora.db"), b"not a database of ours").unwrap();
     let mut s = f.session();
     s.setup(AuthMode::Password, Some(PW)).unwrap();
-    assert!(f.dir.path().join(format!("kasboek.db.orphaned-{T0}")).exists());
+    assert!(f.dir.path().join(format!("finora.db.orphaned-{T0}")).exists());
 }
 
 #[test]
@@ -391,8 +391,8 @@ fn an_unreadable_account_is_locked_with_an_error_never_setup() {
     for (bytes, code) in [
         (b"{not json".to_vec(), "auth.corrupt"),
         (br#"{"format":"other","version":2,"seal":"none","data":""}"#.to_vec(), "auth.corrupt"),
-        (br#"{"format":"kasboek-account","version":2,"seal":"os","data":"AAAA"}"#.to_vec(), "auth.other_device"),
-        (br#"{"format":"kasboek-account","version":2,"seal":"none","data":"e30"}"#.to_vec(), "auth.other_device"),
+        (br#"{"format":"finora-account","version":2,"seal":"os","data":"AAAA"}"#.to_vec(), "auth.other_device"),
+        (br#"{"format":"finora-account","version":2,"seal":"none","data":"e30"}"#.to_vec(), "auth.other_device"),
     ] {
         std::fs::write(f.dir.path().join("account.json"), bytes).unwrap();
         // (A failed re-read keeps the account already in memory, as in the app; a fresh start has none.)
@@ -445,7 +445,7 @@ fn account_file_written_by_a_newer_version_keeps_its_extra_fields() {
     let mut account = f.account();
     account["future"] = json!({"x": 1});
     let data = kb_crypto::encoding::base64_encode(&FileSeal::new(KEY).seal(account.to_string().as_bytes()).unwrap());
-    std::fs::write(f.dir.path().join("account.json"), json!({"format":"kasboek-account","version":2,"seal":"os","data":data}).to_string())
+    std::fs::write(f.dir.path().join("account.json"), json!({"format":"finora-account","version":2,"seal":"os","data":data}).to_string())
         .unwrap();
     s.lock(LockReason::User, false);
     s.init(None);
@@ -685,7 +685,7 @@ mod swap {
     }
 
     fn replaced(f: &Fixture) -> PathBuf {
-        f.dir.path().join("kasboek.db.replaced")
+        f.dir.path().join("finora.db.replaced")
     }
 
     #[test]
@@ -693,7 +693,7 @@ mod swap {
         let f = Fixture::new();
         let (mut s, _) = setup_password(&f);
         let (account_before, db_before) =
-            (std::fs::read(f.dir.path().join("account.json")).unwrap(), std::fs::read(f.dir.path().join("kasboek.db")).unwrap());
+            (std::fs::read(f.dir.path().join("account.json")).unwrap(), std::fs::read(f.dir.path().join("finora.db")).unwrap());
         // Version 1 without its tables: the second migration fails.
         for (name, version, code) in [("newer.db", SCHEMA_VERSION + 1, "db.newer_schema"), ("broken.db", 1, "")] {
             let path = staged(&f, name, Some(version));
@@ -705,7 +705,7 @@ mod swap {
             assert!(s.is_unlocked(), "{name}: the session stays as it was");
             assert!(path.exists() && !replaced(&f).exists());
             assert_eq!(std::fs::read(f.dir.path().join("account.json")).unwrap(), account_before);
-            assert_eq!(std::fs::read(f.dir.path().join("kasboek.db")).unwrap(), db_before);
+            assert_eq!(std::fs::read(f.dir.path().join("finora.db")).unwrap(), db_before);
         }
     }
 
@@ -715,14 +715,14 @@ mod swap {
         let (mut s, _) = setup_password(&f);
         // Leftovers of the old database that must never be applied to the new one.
         for suffix in ["-journal", "-wal", "-shm"] {
-            std::fs::write(f.dir.path().join(format!("kasboek.db{suffix}")), b"stale").unwrap();
+            std::fs::write(f.dir.path().join(format!("finora.db{suffix}")), b"stale").unwrap();
         }
         let path = staged(&f, "import-1.db", None);
         let (next, master, vault) = incoming(&f);
         s.replace_with_import(&path, next, master, vault, false).unwrap();
         assert!(has_marker(&s) && !path.exists() && !replaced(&f).exists());
         for suffix in ["-journal", "-wal", "-shm"] {
-            assert!(!f.dir.path().join(format!("kasboek.db{suffix}")).exists());
+            assert!(!f.dir.path().join(format!("finora.db{suffix}")).exists());
         }
         s.lock(LockReason::User, true);
         s.unlock(&pw_input(PW2)).unwrap();
@@ -734,7 +734,7 @@ mod swap {
         let f = Fixture::new();
         let (mut s, _) = setup_password(&f);
         let (account_before, db_before) =
-            (std::fs::read(f.dir.path().join("account.json")).unwrap(), std::fs::read(f.dir.path().join("kasboek.db")).unwrap());
+            (std::fs::read(f.dir.path().join("account.json")).unwrap(), std::fs::read(f.dir.path().join("finora.db")).unwrap());
         let path = staged(&f, "import-2.db", None);
         let (next, master, vault) = incoming(&f);
         // A directory where the account file's temporary copy goes: saving the new account fails.
@@ -742,7 +742,7 @@ mod swap {
         assert!(s.replace_with_import(&path, next, master, vault, false).is_err());
         assert!(!s.is_unlocked());
         assert_eq!(std::fs::read(f.dir.path().join("account.json")).unwrap(), account_before);
-        assert_eq!(std::fs::read(f.dir.path().join("kasboek.db")).unwrap(), db_before);
+        assert_eq!(std::fs::read(f.dir.path().join("finora.db")).unwrap(), db_before);
         assert!(!replaced(&f).exists());
         std::fs::remove_dir(f.dir.path().join("account.json.tmp")).unwrap();
         s.unlock(&pw_input(PW)).unwrap();
@@ -774,9 +774,9 @@ mod swap {
         s.lock(LockReason::User, true);
         drop(s);
         // The old database was moved aside, the new one never came.
-        std::fs::rename(f.dir.path().join("kasboek.db"), replaced(&f)).unwrap();
+        std::fs::rename(f.dir.path().join("finora.db"), replaced(&f)).unwrap();
         let mut s = f.session();
-        assert!(f.dir.path().join("kasboek.db").exists() && !replaced(&f).exists());
+        assert!(f.dir.path().join("finora.db").exists() && !replaced(&f).exists());
         s.unlock(&pw_input(PW)).unwrap();
         assert!(s.is_unlocked());
     }
@@ -788,7 +788,7 @@ mod swap {
         let (mut s, _) = setup_password(&f);
         s.lock(LockReason::User, true);
         drop(s);
-        let db = f.dir.path().join("kasboek.db");
+        let db = f.dir.path().join("finora.db");
         std::fs::copy(&db, replaced(&f)).unwrap();
         std::fs::copy(staged(&f, "x.db", None), &db).unwrap();
         std::fs::remove_file(f.dir.path().join("x.db")).unwrap();

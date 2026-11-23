@@ -1,8 +1,8 @@
 //! Service operations: update.status, update.check, update.download, update.install, update.openPage (src/main/update.ts,
-//! src/core/update.ts; the pure parts are in `kb-update`). Kasboek asks GitHub for the latest release of this project (at the
+//! src/core/update.ts; the pure parts are in `kb-update`). Finora asks GitHub for the latest release of this project (at the
 //! person's request), downloads the file for this computer, checks it against the SHA-256 the release gives, makes a backup and
 //! installs it:
-//! - Windows: a copy of the helper (`kasboek-mcp --apply-update`) installs the MSI after Kasboek closes, then starts Kasboek;
+//! - Windows: a copy of the helper (`finora-mcp --apply-update`) installs the MSI after Finora closes, then starts Finora;
 //! - Linux AppImage: the file is replaced and started again;
 //! - Linux .deb and macOS .dmg: the file is opened, and the person finishes the install.
 //!
@@ -32,12 +32,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-const LATEST: &str = "https://api.github.com/repos/divemost/kasboek/releases/latest";
-const RELEASES: &str = "https://github.com/divemost/kasboek/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/divemost/finora/releases/latest";
+const RELEASES: &str = "https://github.com/divemost/finora/releases/latest";
 /// Release pages that may be opened in the browser.
-const PAGE_PREFIX: &str = "https://github.com/divemost/kasboek/";
+const PAGE_PREFIX: &str = "https://github.com/divemost/finora/";
 /// The only addresses of release files that are downloaded.
-const DOWNLOAD_PREFIX: &str = "https://github.com/divemost/kasboek/releases/download/";
+const DOWNLOAD_PREFIX: &str = "https://github.com/divemost/finora/releases/download/";
 /// The host of the release API.
 const API_HOSTS: [&str; 1] = ["api.github.com"];
 /// Where a release file download may be sent on: GitHub and the hosts of its release storage.
@@ -49,11 +49,11 @@ const MAX_RELEASE_JSON: usize = 4 * 1024 * 1024;
 const PIECE: u64 = 4 * 1024 * 1024;
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 /// The name of the copy of the helper that installs the MSI (the MSI replaces the original).
-const HELPER_COPY: &str = "kasboek-update.exe";
+const HELPER_COPY: &str = "finora-update.exe";
 const CHECK_FAILED: &str = "Could not reach GitHub to look for updates.";
 const DOWNLOAD_STOPPED: &str = "The download stopped. Check the connection and try again.";
 const NO_CHECKSUM: &str =
-    "The release has no checksum for this file, so Kasboek won’t install it. Download it from the release page instead.";
+    "The release has no checksum for this file, so Finora won’t install it. Download it from the release page instead.";
 
 pub(super) fn register(table: &mut ServiceTable) {
     table.add("update.status", status);
@@ -453,7 +453,7 @@ fn install(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     parse_input::<Empty>(input)?;
     let st = ctx.update()?;
     begin(ctx, st)?;
-    // One install at a time: a second click gets the current status. After a start that closes Kasboek the guard stays on.
+    // One install at a time: a second click gets the current status. After a start that closes Finora the guard stays on.
     {
         let mut g = st.lock();
         if g.installing {
@@ -500,7 +500,7 @@ fn check_file(st: &UpdateState, file: &Path, kind: Kind, found: &Found) -> Resul
     let Some(sha256) = &found.sha256 else { return Err(error("update.no_checksum", NO_CHECKSUM)) };
     let named = file.file_name().and_then(|n| n.to_str()) == Some(found.name.as_str());
     if !named || !is_update_file(&st.dir(), file, kind, std::env::consts::ARCH) {
-        return Err(error("update.bad_file", "The update file is not where Kasboek put it, so it was not installed. Download it again."));
+        return Err(error("update.bad_file", "The update file is not where Finora put it, so it was not installed. Download it again."));
     }
     match verify_file(file, sha256) {
         Ok(()) => Ok(()),
@@ -547,7 +547,7 @@ fn prepare_and_close(ctx: &JobCtx, st: &UpdateState, file: &Path, kind: Kind, fo
         return Err(e);
     }
     let status = set(ctx, st, json!({ "state": "installing" }));
-    // Kasboek closes now (the app ends its event loop): the helper waits for it, or the new AppImage is already starting.
+    // Finora closes now (the app ends its event loop): the helper waits for it, or the new AppImage is already starting.
     ctx.emit(AppEvent::Other(json!({ "type": "app.quit", "reason": "update", "delayMs": 300 })));
     Ok(status)
 }
@@ -618,11 +618,11 @@ fn text_of(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// Windows: starts a copy of the kasboek-mcp helper that waits for Kasboek to close, installs the MSI and opens Kasboek again,
+/// Windows: starts a copy of the finora-mcp helper that waits for Finora to close, installs the MSI and opens Finora again,
 /// showing a progress window in the meantime. It runs from a copy because the MSI replaces the original in resources.
 ///
-/// Kasboek may only quit when the helper is really running: the helper writes `started` once it has checked its plan, and this
-/// returns Ok only then. If the helper ends first, or `started` doesn't show up, this fails and Kasboek stays open (details are
+/// Finora may only quit when the helper is really running: the helper writes `started` once it has checked its plan, and this
+/// returns Ok only then. If the helper ends first, or `started` doesn't show up, this fails and Finora stays open (details are
 /// in helper.log).
 fn run_helper(j: &HelperJob<'_>) -> Result<(), AppError> {
     if !j.helper.exists() {
@@ -653,7 +653,7 @@ fn run_helper(j: &HelperJob<'_>) -> Result<(), AppError> {
     })
     .map_err(|m| error("update.plan", m))?;
     if !j.exe.exists() {
-        return Err(error("update.plan", "Kasboek’s program file was not found, so the update was not started. Kasboek was left open."));
+        return Err(error("update.plan", "Finora’s program file was not found, so the update was not started. Finora was left open."));
     }
     // Nothing from an earlier attempt may count for this one.
     for f in [started.clone(), j.dir.join("started.tmp"), result] {
@@ -667,7 +667,7 @@ fn run_helper(j: &HelperJob<'_>) -> Result<(), AppError> {
         error(
             "update.helper_failed",
             format!(
-                "The update could not be started, so Kasboek stays open and nothing was changed. Details are in {}.",
+                "The update could not be started, so Finora stays open and nothing was changed. Details are in {}.",
                 j.dir.join("helper.log").display()
             ),
         )
@@ -688,7 +688,7 @@ fn start_helper(ctx: &JobCtx, st: &UpdateState, msi: &Path, found: &Found, to_ve
     let mcp = ctx.mcp()?;
     let sha256 = found.sha256.as_deref().ok_or_else(|| error("update.no_checksum", NO_CHECKSUM))?;
     let exe = std::env::current_exe()
-        .map_err(|_| error("update.plan", "Kasboek’s program file was not found, so the update was not started. Kasboek was left open."))?;
+        .map_err(|_| error("update.plan", "Finora’s program file was not found, so the update was not started. Finora was left open."))?;
     let language = pref_text(&st.data_dir, "language").unwrap_or_else(|| "en".into());
     let theme = if pref_text(&st.data_dir, "theme").as_deref() == Some("dark") { "dark" } else { "light" };
     run_helper(&HelperJob {
@@ -711,7 +711,7 @@ fn install_appimage(exec: &dyn Exec, downloaded: &Path) -> Result<(), AppError> 
     let Some(current) = appimage().filter(|c| c.is_absolute() && c.is_file()) else {
         return Err(error(
             "update.not_writable",
-            "Kasboek can’t find the AppImage it runs from. Download the new AppImage from the release page and replace it yourself.",
+            "Finora can’t find the AppImage it runs from. Download the new AppImage from the release page and replace it yourself.",
         ));
     };
     replace_appimage(exec, downloaded, &current)
@@ -729,16 +729,13 @@ fn replace_appimage(exec: &dyn Exec, downloaded: &Path, current: &Path) -> Resul
         let _ = std::fs::remove_file(&next);
         return Err(error(
             "update.not_writable",
-            format!(
-                "Kasboek can’t replace {}. Download the new AppImage from the release page and replace it yourself.",
-                current.display()
-            ),
+            format!("Finora can’t replace {}. Download the new AppImage from the release page and replace it yourself.", current.display()),
         ));
     }
     if exec.spawn_detached(current, &[]).is_none() {
         return Err(error(
             "update.helper_failed",
-            "The new version was put in place but could not be started. Start Kasboek again yourself.",
+            "The new version was put in place but could not be started. Start Finora again yourself.",
         ));
     }
     Ok(())
@@ -820,10 +817,10 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("data").join("updates");
         std::fs::create_dir_all(&dir).unwrap();
-        let (helper, exe) = (root.path().join("kasboek-mcp"), root.path().join("Kasboek.exe"));
+        let (helper, exe) = (root.path().join("finora-mcp"), root.path().join("Finora.exe"));
         std::fs::write(&helper, b"helper program").unwrap();
-        std::fs::write(&exe, b"kasboek").unwrap();
-        let msi = dir.join("Kasboek-0.31.0-win-x64.msi");
+        std::fs::write(&exe, b"finora").unwrap();
+        let msi = dir.join("Finora-0.31.0-win-x64.msi");
         std::fs::write(&msi, b"msi").unwrap();
         Rig { _root: root, dir, helper, exe, msi }
     }
@@ -846,20 +843,20 @@ mod tests {
 
     #[test]
     fn only_plain_release_file_addresses_of_this_project_are_downloaded() {
-        let ok = "https://github.com/divemost/kasboek/releases/download/v0.31.0/Kasboek-0.31.0-win-x64.msi";
+        let ok = "https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-win-x64.msi";
         assert!(allowed_download(ok));
         for bad in [
-            "http://github.com/divemost/kasboek/releases/download/v0.31.0/a.msi",
+            "http://github.com/divemost/finora/releases/download/v0.31.0/a.msi",
             "https://github.com/divemost/other/releases/download/v0.31.0/a.msi",
-            "https://github.com.evil.example/divemost/kasboek/releases/download/a.msi",
-            "https://evil.example/divemost/kasboek/releases/download/a.msi",
-            "https://github.com/divemost/kasboek/releases/download/../../../evil/a.msi",
-            "https://github.com/divemost/kasboek/releases/download/v1/./a.msi",
-            "https://github.com/divemost/kasboek/releases/download/v1/a b.msi",
-            "https://github.com/divemost/kasboek/releases/download/v1/a\\b.msi",
-            "https://github.com/divemost/kasboek/releases/download/@evil.example/a.msi",
-            "https://github.com/divemost/kasboek/releases/download/",
-            "https://github.com/divemost/kasboek/releases/latest",
+            "https://github.com.evil.example/divemost/finora/releases/download/a.msi",
+            "https://evil.example/divemost/finora/releases/download/a.msi",
+            "https://github.com/divemost/finora/releases/download/../../../evil/a.msi",
+            "https://github.com/divemost/finora/releases/download/v1/./a.msi",
+            "https://github.com/divemost/finora/releases/download/v1/a b.msi",
+            "https://github.com/divemost/finora/releases/download/v1/a\\b.msi",
+            "https://github.com/divemost/finora/releases/download/@evil.example/a.msi",
+            "https://github.com/divemost/finora/releases/download/",
+            "https://github.com/divemost/finora/releases/latest",
             "",
         ] {
             assert!(!allowed_download(bad), "{bad}");
@@ -888,7 +885,7 @@ mod tests {
         assert_eq!(plan["exe"].as_str(), Some(r.exe.to_string_lossy().as_ref()));
         assert_eq!(plan["sha256"].as_str(), Some("ab12".repeat(16).as_str()));
         assert_eq!(plan["args"], json!([]));
-        assert_eq!(plan["texts"]["installing"], "Installing Kasboek {{version}}…");
+        assert_eq!(plan["texts"]["installing"], "Installing Finora {{version}}…");
         assert!(!r.dir.join("result.json").exists());
         #[cfg(unix)]
         assert_eq!(
@@ -898,7 +895,7 @@ mod tests {
     }
 
     #[test]
-    fn a_helper_that_ends_first_or_never_says_started_keeps_kasboek_open() {
+    fn a_helper_that_ends_first_or_never_says_started_keeps_finora_open() {
         let r = rig();
         let gone = Writes { started: false, calls: Mutex::new(Vec::new()) };
         assert_eq!(run_helper(&job(&r, &gone)).unwrap_err().code, "update.helper_failed");
@@ -921,11 +918,11 @@ mod tests {
         assert_eq!(run_helper(&job(&r, &exec)).unwrap_err().code, "update.helper_missing");
         std::fs::write(&r.helper, b"helper program").unwrap();
         // The file to install is outside the updates folder.
-        let outside = r.dir.parent().unwrap().join("Kasboek-0.31.0-win-x64.msi");
+        let outside = r.dir.parent().unwrap().join("Finora-0.31.0-win-x64.msi");
         let mut j = job(&r, &exec);
         j.msi = &outside;
         assert_eq!(run_helper(&j).unwrap_err().code, "update.plan");
-        // A development run (not Kasboek.exe) cannot be updated.
+        // A development run (not Finora.exe) cannot be updated.
         let dev = r.dir.join("..").join("target-debug-electron.exe");
         std::fs::write(&dev, b"x").unwrap();
         let mut j = job(&r, &exec);
@@ -933,7 +930,7 @@ mod tests {
         assert!(run_helper(&j).unwrap_err().message.contains("development run"));
         // A program file that is gone.
         let mut j = job(&r, &exec);
-        let gone = r.dir.join("..").join("Missing").join("Kasboek.exe");
+        let gone = r.dir.join("..").join("Missing").join("Finora.exe");
         j.exe = &gone;
         assert!(run_helper(&j).unwrap_err().message.contains("program file was not found"));
         assert!(exec.calls.lock().unwrap().is_empty());
@@ -943,13 +940,13 @@ mod tests {
     #[test]
     fn the_appimage_is_replaced_whole_and_started() {
         let root = tempfile::tempdir().unwrap();
-        let (current, downloaded) = (root.path().join("Kasboek.AppImage"), root.path().join("new.AppImage"));
+        let (current, downloaded) = (root.path().join("Finora.AppImage"), root.path().join("new.AppImage"));
         std::fs::write(&current, b"old").unwrap();
         std::fs::write(&downloaded, b"new").unwrap();
         let exec = FakeExec::new(vec![ExecOutput { ok: true, ..Default::default() }]);
         replace_appimage(&exec, &downloaded, &current).unwrap();
         assert_eq!(std::fs::read(&current).unwrap(), b"new");
-        assert!(!root.path().join(".Kasboek.AppImage.new").exists());
+        assert!(!root.path().join(".Finora.AppImage.new").exists());
         assert_eq!(exec.calls()[0].file, current);
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&current).unwrap().permissions()) & 0o777, 0o755);
@@ -957,7 +954,7 @@ mod tests {
         let e = replace_appimage(&FakeExec::new(Vec::new()), &downloaded, &current).unwrap_err();
         assert_eq!(e.code, "update.helper_failed");
         // The folder cannot be written to: the old file stays.
-        let missing = root.path().join("gone").join("Kasboek.AppImage");
+        let missing = root.path().join("gone").join("Finora.AppImage");
         assert_eq!(replace_appimage(&exec, &downloaded, &missing).unwrap_err().code, "update.not_writable");
     }
 
@@ -971,7 +968,7 @@ mod tests {
         let updates = dir.join("updates");
         std::fs::create_dir_all(&updates).unwrap();
         std::fs::write(updates.join("pending.json"), json!({ "version": version, "at": at }).to_string()).unwrap();
-        std::fs::write(updates.join("Kasboek-0.31.0-win-x64.msi"), b"msi").unwrap();
+        std::fs::write(updates.join("Finora-0.31.0-win-x64.msi"), b"msi").unwrap();
         std::fs::write(updates.join("old.msi.partial"), b"x").unwrap();
     }
 
@@ -988,7 +985,7 @@ mod tests {
         assert_eq!(g.status["state"], "error");
         assert_eq!(g.status["latest"], "0.31.0");
         assert!(g.failed_install.as_deref().is_some_and(|m| m.contains("was cancelled")));
-        assert!(!updates.join("pending.json").exists() && updates.join("Kasboek-0.31.0-win-x64.msi").exists());
+        assert!(!updates.join("pending.json").exists() && updates.join("Finora-0.31.0-win-x64.msi").exists());
         // The next start finds no note: only leftovers of a download that never finished go.
         let (st, mut g) = state(root.path());
         after_restart(&st, &mut g, now);

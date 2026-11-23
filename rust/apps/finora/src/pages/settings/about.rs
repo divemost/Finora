@@ -15,7 +15,7 @@ use std::sync::Arc;
 /// The notices of the libraries, as the release packages carry them next to the program.
 const NOTICES_FILE: &str = "THIRD-PARTY-NOTICES.txt";
 /// Where they are read when the file is not there (a build that is not a release package).
-const NOTICES_URL: &str = "https://github.com/Mistraloro/kasboek/blob/main/THIRD_PARTY_NOTICES.md";
+const NOTICES_URL: &str = "https://github.com/divemost/finora/blob/main/THIRD_PARTY_NOTICES.md";
 
 thread_local! {
     /// What opens the notices (a test stands in for the system).

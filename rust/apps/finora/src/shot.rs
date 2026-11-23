@@ -1,4 +1,4 @@
-//! Offscreen screenshots of the screens (software renderer, no windowing system): `kasboek shot <screen> <light|dark> out.png`.
+//! Offscreen screenshots of the screens (software renderer, no windowing system): `finora shot <screen> <light|dark> out.png`.
 //! The same controller and data as the real window; the screens are put in place synchronously.
 use crate::{
     app, arg, flag, pages, pick_service, prefs::Prefs, service_from, today_from, view, App, DateCheck, Kind, Lock, Rules, SettingsState,
@@ -43,7 +43,7 @@ pub fn run(args: &[String]) -> i32 {
         .map(|(_, a)| a)
         .collect();
     let [screen, theme, out, ..] = positional.as_slice() else {
-        eprintln!("usage: kasboek shot <screen> <light|dark> <out.png> [--scale 2] [--width 1440] [--height 900] [--tab N] [--keys K,K] [--hold X,Y] [--hover X,Y] [--lang en] [--inset 148] [--today 2026-11-15] [--password TEXT] [--page NAME]");
+        eprintln!("usage: finora shot <screen> <light|dark> <out.png> [--scale 2] [--width 1440] [--height 900] [--tab N] [--keys K,K] [--hold X,Y] [--hover X,Y] [--lang en] [--inset 148] [--today 2026-11-15] [--password TEXT] [--page NAME]");
         return 2;
     };
     let num = |name: &str, default: f32| arg(args, name).and_then(|v| v.parse().ok()).unwrap_or(default);
@@ -64,7 +64,7 @@ pub fn run(args: &[String]) -> i32 {
     }
     // The screens are drawn from the fixtures unless a real service is asked for.
     let kind = pick_service(&service_args, false, false).unwrap_or(Kind::Fixture);
-    let service = match service_from(&service_args, kind, &std::env::temp_dir().join("kasboek-shot"), Default::default()) {
+    let service = match service_from(&service_args, kind, &std::env::temp_dir().join("finora-shot"), Default::default()) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{e}");
@@ -75,7 +75,7 @@ pub fn run(args: &[String]) -> i32 {
     prefs.last_auth = None;
     let today = arg(args, "--today").map_or((2026, 11, 15), |_| today_from(args));
     let cfg = app::Config {
-        data_dir: std::env::temp_dir().join("kasboek-shot"),
+        data_dir: std::env::temp_dir().join("finora-shot"),
         today,
         #[cfg(feature = "dev-start")]
         fake_device: false,

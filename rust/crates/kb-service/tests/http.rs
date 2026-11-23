@@ -41,7 +41,7 @@ fn a_post_sends_its_headers_and_body_and_a_404_is_a_response() {
     assert_eq!((answer.status, answer.body.as_slice(), answer.header("content-type")), (404, &b"nope"[..], Some("text/plain")));
     let seen = server.join().unwrap().to_lowercase();
     assert!(seen.starts_with("post /path "), "{seen}");
-    assert!(seen.contains("x-api-key: invented") && seen.contains("user-agent: kasboek"), "{seen}");
+    assert!(seen.contains("x-api-key: invented") && seen.contains("user-agent: finora"), "{seen}");
 }
 
 #[test]

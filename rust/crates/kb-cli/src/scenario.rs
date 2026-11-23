@@ -27,7 +27,7 @@
 //! the requests seen are printed as `requests` (`method`, `url`, `body`); `"readFiles": [path, ...]` prints those files as
 //! `files` (null when missing). `"exec": [{"ok"?, "out"?, "err"?}, ...]` answers the programs the MCP setup runs (`claude`, in order; an
 //! empty list runs nothing), the runs seen are printed as `commands` (`file`, `args`), and it puts the scenario on an invented
-//! computer: the home folder is `$tmp/home`, no `PATH`, the helper program is `$tmp/resources/kasboek-mcp`, and the app counts as
+//! computer: the home folder is `$tmp/home`, no `PATH`, the helper program is `$tmp/resources/finora-mcp`, and the app counts as
 //! installed. The harness step `@writeFile {"path", "text"}` writes (or, with a null `text`, deletes) a file, to set up Claude's
 //! files. `"platform": "linux"` and `"arch": "x64"` are read by the TypeScript spec only (the scenario runs on that system and processor alone). In every string of the scenario `$tmp` is the scenario's temporary folder, and in every string
 //! of a result that folder is printed as `$tmp` again. A service scenario runs `@lock` and `@unlock` as `auth.lock` and
@@ -477,7 +477,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
             os: std::env::consts::OS,
             home: dir.join("home"),
             vars: Default::default(),
-            helper: dir.join("resources").join("kasboek-mcp"),
+            helper: dir.join("resources").join("finora-mcp"),
             dev_build: false,
         };
         let mcp = Arc::new(McpSetup::new(env, fake_exec.clone(), dir.to_owned()));
@@ -491,7 +491,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
         )?;
         Backend::Service { service: Box::new(service), http: fake_http, exec: fake_exec.clone(), clock }
     } else {
-        let store = SqliteStore::open(&dir.join("kasboek.db"), &DbKey::from_hex(KEY_HEX)?, OpenOptions::default())?;
+        let store = SqliteStore::open(&dir.join("finora.db"), &DbKey::from_hex(KEY_HEX)?, OpenOptions::default())?;
         Backend::Core(Box::new(Core::new(
             Some(store),
             Box::new(FixedClock { ms: clock_ms, utc_offset_minutes: 0 }),

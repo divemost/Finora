@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import i18next from 'i18next'
 
 const here = new URL('../', import.meta.url)
-const locales = new URL('../../../../src/renderer/src/i18n/locales/', import.meta.url)
+const locales = new URL('locales/', here)
 const LANGS = ['en', 'nl', 'fr', 'de', 'es', 'es-419', 'pt-PT', 'pt-BR']
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === 'object' && a[k] && typeof a[k] === 'object' ? merge(a[k], v) : v; return a }
 const resources = {}

@@ -241,9 +241,9 @@ fn a_backup_folder_is_chosen_a_backup_made_listed_and_restored_with_confirmation
         h.call("accounts.create", json!({ "name": "Before", "kind": "cash", "currency": "EUR" }));
         b.invoke_run_now();
         hook::pump();
-        let saved = h.ctl.cat.tv("settings.backupSaved", &[("file", &path_text(&folder.join("kasboek-backup-")))]);
-        let prefix = saved.trim_end_matches(&path_text(&folder.join("kasboek-backup-"))).to_owned();
-        assert!(h.toasts().iter().any(|m| m.starts_with(&prefix) && m.contains("kasboek-backup-")), "{:?}", h.toasts());
+        let saved = h.ctl.cat.tv("settings.backupSaved", &[("file", &path_text(&folder.join("finora-backup-")))]);
+        let prefix = saved.trim_end_matches(&path_text(&folder.join("finora-backup-"))).to_owned();
+        assert!(h.toasts().iter().any(|m| m.starts_with(&prefix) && m.contains("finora-backup-")), "{:?}", h.toasts());
         assert_eq!(b.get_rows().row_count(), 1);
         let row = b.get_rows().row_data(0).unwrap();
         assert_eq!(row.tier, h.ctl.cat.t("settings.tier.recent"));
@@ -259,7 +259,7 @@ fn a_backup_folder_is_chosen_a_backup_made_listed_and_restored_with_confirmation
         for day in 1..=8 {
             std::fs::copy(
                 std::fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path(),
-                folder.join(format!("kasboek-backup-2026-10-{day:02}_090000.kasboek")),
+                folder.join(format!("finora-backup-2026-10-{day:02}_090000.kasboek")),
             )
             .unwrap();
         }
@@ -279,7 +279,7 @@ fn a_backup_folder_is_chosen_a_backup_made_listed_and_restored_with_confirmation
         let t = h.ui.global::<TransferState>();
         assert!(t.get_dialog_open() && t.get_step() == "login");
         assert_eq!(t.get_dialog_title(), h.ctl.cat.t("settings.restoreTitle"));
-        assert!(t.get_file_name().starts_with("kasboek-backup-"));
+        assert!(t.get_file_name().starts_with("finora-backup-"));
         assert!(t.get_file_info().starts_with(&h.ctl.cat.t("transfer.kindBackup")), "{}", t.get_file_info());
         assert!(!t.get_can_submit());
         h.log_in_with_password(DEMO_PASSWORD);
@@ -416,9 +416,9 @@ fn screenshots() {
             return;
         };
         let scratch = tempfile::tempdir().unwrap();
-        let folder = scratch.path().join("Documents").join("Kasboek backups");
+        let folder = scratch.path().join("Documents").join("Finora backups");
         std::fs::create_dir_all(&folder).unwrap();
-        let export = scratch.path().join("kasboek-export.kasboek");
+        let export = scratch.path().join("finora-export.kasboek");
         let h = Harness::new(&theme, &lang, vec![Some(folder.clone()), Some(export.clone()), Some(export.clone())]);
         h.ctl.set_theme(&h.ui, theme == "dark");
         h.call("memory.setEnabled", json!({ "enabled": true }));
@@ -442,7 +442,7 @@ fn screenshots() {
         hook::pump();
         for day in 1..=8 {
             let first = std::fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path();
-            std::fs::copy(first, folder.join(format!("kasboek-backup-2026-10-{day:02}_090000.kasboek"))).unwrap();
+            std::fs::copy(first, folder.join(format!("finora-backup-2026-10-{day:02}_090000.kasboek"))).unwrap();
         }
         h.ctl.reload_backups();
         hook::pump();

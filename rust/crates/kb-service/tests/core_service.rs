@@ -106,7 +106,7 @@ fn setup_lock_throttle_unlock_change_password_recovery_and_two_factor() {
     assert_eq!(r.call("auth.lock", json!({})).unwrap_err().code, "auth.locked");
     // The preferences and app facts work while locked.
     assert_eq!(r.call("prefs.get", json!({})).unwrap()["autoLockMinutes"], 10);
-    assert_eq!(r.call("app.info", json!({})).unwrap()["name"], "Kasboek");
+    assert_eq!(r.call("app.info", json!({})).unwrap()["name"], "Finora");
 
     // Five free wrong tries, then the throttle with its seconds in the error details.
     for _ in 0..5 {

@@ -131,7 +131,7 @@ static MODIFIED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?is)<(?:[A-Za-z0-9_-]+:)?getlastmodified\b[^>]*>(.*?)</(?:[A-Za-z0-9_-]+:)?getlastmodified>").expect("a valid pattern")
 });
 
-/// The parts of a PROPFIND answer Kasboek needs, without an XML library (namespace prefixes vary).
+/// The parts of a PROPFIND answer Finora needs, without an XML library (namespace prefixes vary).
 pub fn parse_propfind(xml: &str) -> Vec<DavEntry> {
     let mut out = Vec::new();
     for response in RESPONSE.captures_iter(xml) {
@@ -347,15 +347,15 @@ mod tests {
 
     #[test]
     fn a_propfind_answer_is_read_with_any_prefix() {
-        let xml = r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/Kasboek%20sync/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
-          <D:response><D:href>/dav/Kasboek%20sync/abcd1234abcd1234/</D:href><D:propstat><D:prop><D:getlastmodified>Wed, 21 Oct 2026 07:28:00 GMT</D:getlastmodified><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
-          <response><href>/dav/Kasboek%20sync/group.json</href><propstat><prop><getlastmodified>2026-10-21T07:28:00.000Z</getlastmodified><resourcetype/></prop></propstat></response>
+        let xml = r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/Finora%20sync/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+          <D:response><D:href>/dav/Finora%20sync/abcd1234abcd1234/</D:href><D:propstat><D:prop><D:getlastmodified>Wed, 21 Oct 2026 07:28:00 GMT</D:getlastmodified><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+          <response><href>/dav/Finora%20sync/group.json</href><propstat><prop><getlastmodified>2026-10-21T07:28:00.000Z</getlastmodified><resourcetype/></prop></propstat></response>
           <d:response><d:propstat/></d:response><d:response><d:href>/x?a=1&amp;b=2</d:href></d:response></d:multistatus>"#;
         let found = parse_propfind(xml);
         assert_eq!(found.len(), 4);
         assert_eq!((found[0].dir, found[0].mtime), (true, 0.0));
         assert_eq!((found[1].dir, found[1].mtime), (true, 1_792_567_680_000.0));
-        assert_eq!((found[2].href.as_str(), found[2].dir, found[2].mtime), ("/dav/Kasboek%20sync/group.json", false, 1_792_567_680_000.0));
+        assert_eq!((found[2].href.as_str(), found[2].dir, found[2].mtime), ("/dav/Finora%20sync/group.json", false, 1_792_567_680_000.0));
         assert_eq!(found[3].href, "/x?a=1&b=2");
     }
 

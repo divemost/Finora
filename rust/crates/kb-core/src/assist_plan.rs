@@ -331,7 +331,7 @@ pub fn parse_plan(text: &str, name: &str) -> AppResult<Plan> {
 
 /* ----- the groups ----- */
 
-/// A transaction already in Kasboek without a category, grouped with the import's rows.
+/// A transaction already in Finora without a category, grouped with the import's rows.
 #[derive(Debug, Clone)]
 pub struct ExistingTx {
     pub id: i64,
@@ -367,7 +367,7 @@ pub struct RowGroup {
     pub total_cents: i64,
 }
 
-/// Ready rows of the import, and uncategorised transactions already in Kasboek, in groups of similar transactions, the biggest
+/// Ready rows of the import, and uncategorised transactions already in Finora, in groups of similar transactions, the biggest
 /// first.
 pub fn row_groups(rows: &[ImportRow], existing: &[ExistingTx]) -> Vec<RowGroup> {
     let mut groups: Vec<RowGroup> = Vec::new();

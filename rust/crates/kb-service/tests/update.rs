@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const T0: i64 = 1_794_650_400_000; // 2026-11-14T10:00:00Z
-const API: &str = "https://api.github.com/repos/divemost/kasboek/releases/latest";
-const BASE: &str = "https://github.com/divemost/kasboek/releases/download/v0.31.0";
+const API: &str = "https://api.github.com/repos/divemost/finora/releases/latest";
+const BASE: &str = "https://github.com/divemost/finora/releases/download/v0.31.0";
 
 fn sha(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -36,16 +36,16 @@ struct Github {
 impl Github {
     fn new(os: &str, body: &[u8]) -> Self {
         let names: &[&str] = match os {
-            "windows" => &["Kasboek-0.31.0-win-x64.msi", "Kasboek-0.31.0-win-arm64.msi"],
-            "macos" => &["Kasboek-0.31.0-mac-x64.dmg", "Kasboek-0.31.0-mac-arm64.dmg"],
-            _ => &["kasboek_0.31.0_amd64.deb", "kasboek_0.31.0_arm64.deb"],
+            "windows" => &["Finora-0.31.0-win-x64.msi", "Finora-0.31.0-win-arm64.msi"],
+            "macos" => &["Finora-0.31.0-mac-x64.dmg", "Finora-0.31.0-mac-arm64.dmg"],
+            _ => &["finora_0.31.0_amd64.deb", "finora_0.31.0_arm64.deb"],
         };
         let assets: Vec<Value> = names
             .iter()
             .map(|n| json!({ "name": n, "browser_download_url": format!("{BASE}/{n}"), "size": body.len(), "digest": format!("sha256:{}", sha(body)) }))
             .collect();
         let release = json!({
-            "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/kasboek/releases/tag/v0.31.0",
+            "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/finora/releases/tag/v0.31.0",
             "body": "notes", "draft": false, "prerelease": false, "assets": assets
         });
         Self {
@@ -108,7 +108,7 @@ fn rig_with(os: &'static str, dev_build: bool, github: Github, exec: Vec<ExecOut
         os,
         home: dir.path().join("home"),
         vars: Default::default(),
-        helper: dir.path().join("resources").join("kasboek-mcp"),
+        helper: dir.path().join("resources").join("finora-mcp"),
         dev_build,
     };
     let mut options = CoreOptions::new(dir.path().join("data"));
@@ -170,8 +170,8 @@ impl Rig {
     }
 }
 
-const DEB: &str = "kasboek_0.31.0_amd64.deb";
-const DEB_ARM: &str = "kasboek_0.31.0_arm64.deb";
+const DEB: &str = "finora_0.31.0_amd64.deb";
+const DEB_ARM: &str = "finora_0.31.0_arm64.deb";
 
 /// The file name this computer takes.
 fn deb() -> &'static str {
@@ -321,20 +321,20 @@ fn a_development_run_checks_nothing() {
 }
 
 #[test]
-fn windows_refuses_to_install_without_the_helper_or_outside_the_installed_kasboek_and_starts_nothing() {
+fn windows_refuses_to_install_without_the_helper_or_outside_the_installed_finora_and_starts_nothing() {
     let r = rig_with("windows", false, Github::new("windows", b"msi bytes"), Vec::new());
     assert_eq!(r.call("update.check").unwrap()["kind"], "msi");
     assert_eq!(r.call("update.download").unwrap()["state"], "ready");
     let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
-    assert_eq!(r.names(), [format!("Kasboek-0.31.0-win-{arch}.msi")]);
+    assert_eq!(r.names(), [format!("Finora-0.31.0-win-{arch}.msi")]);
     // The helper is not in the installation.
     let e = r.call("update.install").unwrap_err();
     assert_eq!(e.code, "update.helper_missing");
     let status = r.call("update.status").unwrap();
     assert_eq!((status["state"].as_str(), status["error"].as_str()), (Some("ready"), Some(e.message.as_str())));
     assert!(!r.updates().join("pending.json").exists());
-    // With the helper there, this program (the test) is not Kasboek.exe: a development run cannot be updated.
-    let helper = r.dir.path().join("resources").join("kasboek-mcp");
+    // With the helper there, this program (the test) is not Finora.exe: a development run cannot be updated.
+    let helper = r.dir.path().join("resources").join("finora-mcp");
     std::fs::create_dir_all(helper.parent().unwrap()).unwrap();
     std::fs::write(&helper, b"helper").unwrap();
     let e = r.call("update.install").unwrap_err();
@@ -343,7 +343,7 @@ fn windows_refuses_to_install_without_the_helper_or_outside_the_installed_kasboe
     assert!(r.exec.calls().is_empty(), "nothing was started: {:?}", r.exec.calls());
     assert!(!r.updates().join("pending.json").exists() && !r.updates().join("apply.json").exists());
     assert_eq!(r.call("update.status").unwrap()["state"], "ready");
-    assert!(!r.events.lock().unwrap().iter().any(|e| e["type"] == "app.quit"), "Kasboek stays open");
+    assert!(!r.events.lock().unwrap().iter().any(|e| e["type"] == "app.quit"), "Finora stays open");
 }
 
 #[test]
@@ -353,18 +353,18 @@ fn the_release_page_opens_only_for_this_project() {
     r.call("update.check").unwrap();
     r.call("update.openPage").unwrap();
     let hostile = Github::new("linux", b"x");
-    hostile.release.lock().unwrap()["html_url"] = json!("https://evil.example/divemost/kasboek/");
+    hostile.release.lock().unwrap()["html_url"] = json!("https://evil.example/divemost/finora/");
     let r2 = rig_with("linux", false, hostile, Vec::new());
     r2.call("update.check").unwrap();
     r2.call("update.openPage").unwrap();
     assert_eq!(
         r.desktop.calls(),
         [
-            DesktopCall::OpenUrl("https://github.com/divemost/kasboek/releases/latest".into()),
-            DesktopCall::OpenUrl("https://github.com/divemost/kasboek/releases/tag/v0.31.0".into())
+            DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/latest".into()),
+            DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/tag/v0.31.0".into())
         ]
     );
-    assert_eq!(r2.desktop.calls(), [DesktopCall::OpenUrl("https://github.com/divemost/kasboek/releases/latest".into())]);
+    assert_eq!(r2.desktop.calls(), [DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/latest".into())]);
 }
 
 #[test]

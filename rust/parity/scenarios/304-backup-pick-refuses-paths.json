@@ -1,5 +1,5 @@
 {
-  "name": "backup.pick takes a name, never a path: anything that is not a name Kasboek gave a backup, or is not there, is backup.not_found",
+  "name": "backup.pick takes a name, never a path: anything that is not a name Finora gave a backup, or is not there, is backup.not_found",
   "service": true,
   "dialogs": [
     "$tmp"
@@ -14,13 +14,13 @@
     {
       "op": "backup.pick",
       "input": {
-        "name": "../kasboek-backup-2026-11-14_100000.kasboek"
+        "name": "../finora-backup-2026-11-14_100000.kasboek"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "..\\kasboek-backup-2026-11-14_100000.kasboek"
+        "name": "..\\finora-backup-2026-11-14_100000.kasboek"
       }
     },
     {
@@ -32,43 +32,43 @@
     {
       "op": "backup.pick",
       "input": {
-        "name": "kasboek-backup-2026-11-14_100000.kasboek/.."
+        "name": "finora-backup-2026-11-14_100000.kasboek/.."
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "kasboek-backup-.kasboek"
+        "name": "finora-backup-.kasboek"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "kasboek-export-2026-11-14_100000.kasboek"
+        "name": "finora-export-2026-11-14_100000.kasboek"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "kasboek-backup-2026-11-14_100000.kasboek.partial"
+        "name": "finora-backup-2026-11-14_100000.kasboek.partial"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "kasboek-backup-2026-11-14_100000.kasboek\n"
+        "name": "finora-backup-2026-11-14_100000.kasboek\n"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "kasboek-backup-1.kasboek"
+        "name": "finora-backup-1.kasboek"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "kasboek.db"
+        "name": "finora.db"
       }
     },
     {
@@ -80,7 +80,7 @@
     {
       "op": "backup.pick",
       "input": {
-        "name": "KASBOEK-BACKUP-2026-11-14_100000.KASBOEK"
+        "name": "FINORA-BACKUP-2026-11-14_100000.FINORA"
       }
     },
     {

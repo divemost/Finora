@@ -6,7 +6,7 @@
   "exec": [],
   "http": [
     {
-      "url": "https://api.github.com/repos/divemost/kasboek/releases/latest",
+      "url": "https://api.github.com/repos/divemost/finora/releases/latest",
       "body": "<html>Bad gateway</html>"
     }
   ],

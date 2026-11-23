@@ -14,7 +14,7 @@
 //! `none` is plain. A native seal that wrote `os` is also understood (the blob magic decides), so it is never
 //! mistaken for an Electron file.
 //!
-//! Migration: the new file is `{"format":"kasboek-account","version":2,"seal":"os-native","data":"<base64>"}` and the
+//! Migration: the new file is `{"format":"finora-account","version":2,"seal":"os-native","data":"<base64>"}` and the
 //! untouched original is kept as `account.electron.json` (created once, never overwritten). `kb-session` reads the
 //! result and deletes that backup after the first native unlock that saved, or at the next credential change.
 use crate::dpapi::{ChromiumDpapi, DpapiApi, DPAPI_MAGIC};
@@ -164,7 +164,7 @@ fn read_account_file(path: &Path) -> Result<AccountFile, OsealError> {
 
 fn parse_account_file(bytes: &[u8]) -> Result<AccountFile, OsealError> {
     let json: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| OsealError::Failed)?;
-    if json.get("format").and_then(|v| v.as_str()) != Some("kasboek-account") {
+    if !matches!(json.get("format").and_then(|v| v.as_str()), Some("kasboek-account" | "finora-account")) {
         return Err(OsealError::Failed);
     }
     let seal = json.get("seal").and_then(|v| v.as_str()).ok_or(OsealError::Failed)?.to_owned();
@@ -303,7 +303,7 @@ pub fn plan_migration_with(
         return Err(OsealError::Failed);
     }
     let mut encoded = base64_encode(&sealed);
-    let new_file = format!(r#"{{"format":"kasboek-account","version":2,"seal":"{NATIVE_SEAL}","data":"{encoded}"}}"#).into_bytes();
+    let new_file = format!(r#"{{"format":"finora-account","version":2,"seal":"{NATIVE_SEAL}","data":"{encoded}"}}"#).into_bytes();
     encoded.zeroize();
     Ok(Some(MigrationPlan { account, backup: data_dir.join(BACKUP_FILE), original: original.to_vec(), new_file }))
 }

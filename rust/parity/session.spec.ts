@@ -3,7 +3,9 @@
 // kb-session-cli) run the same scripts: setup, lock, unlock ok/fail with the throttle timing, recovery, 2FA with a fixed
 // clock, password change, passwordless switch, erase and restore. Every status and error code is compared, and so are the
 // resulting account.json structures (decrypted with the known keys; salts, IVs, ciphertexts and random keys masked).
-// account.json of one side is also opened by the other. All secrets are invented.
+// The app is Finora and the reference still says Kasboek: scripts go to the TypeScript through `toTs` and its results come back through
+// `fromTs` (brand.ts). The two sides write different account.json formats and labels on purpose, so neither opens the other's file.
+// All secrets are invented.
 // Needs: cargo build -p kb-session --features parity (the driver is rust/target/{release,debug}/kb-session-cli; the
 // binary has required-features = ["parity"], so a plain `cargo build --workspace` does not make it).
 // Rust-only hardening that the TypeScript lacks, on purpose, and what the spec does about it: a remembered-computer date
@@ -22,6 +24,7 @@ import { AppError } from '@core/errors'
 import { totpAt } from '@core/totp'
 import { contract } from '@shared/contract'
 import { checkPassword } from '@shared/password'
+import { fromTs, toTs } from './brand'
 import { tempDir } from './helpers'
 
 const SEAL_KEY = Buffer.from('42'.repeat(32), 'hex')
@@ -106,7 +109,8 @@ const freshDir = (): string => {
 
 /* ---------- TypeScript side ---------- */
 
-async function runTs(dir: string, script: Script): Promise<StepResult[]> {
+async function runTs(dir: string, finoraScript: Script): Promise<StepResult[]> {
+  const script = toTs(finoraScript)
   vi.resetModules()
   mock.dir = dir
   mock.sealAvailable = script.sealAvailable ?? true
@@ -169,7 +173,7 @@ async function runTs(dir: string, script: Script): Promise<StepResult[]> {
   }
   session.lock('user', true)
   vi.useRealTimers()
-  return out
+  return fromTs(out)
 }
 
 /* ---------- Rust side ---------- */
@@ -211,7 +215,7 @@ function mask(results: StepResult[]): unknown {
     }
     if ('secret' in data) {
       expect(data.secret).toMatch(SECRET_RE)
-      expect(data.uri).toBe(`otpauth://totp/Kasboek%3AKasboek?secret=${data.secret.replace(/ /g, '')}&issuer=Kasboek&algorithm=SHA1&digits=6&period=30`)
+      expect(data.uri).toBe(`otpauth://totp/Finora%3AFinora?secret=${data.secret.replace(/ /g, '')}&issuer=Finora&algorithm=SHA1&digits=6&period=30`)
       data.secret = '<secret>'
       data.uri = '<uri>'
       data.qrSvg = '<qr>'
@@ -464,72 +468,15 @@ describe('hardening only the Rust session has', () => {
 describe('password rules', () => {
   it('give the same verdict, issues, strength and bits as checkPassword', () => {
     const list = [
-      '', 'a', 'short1A!', PW, PW2, 'alllowercaseletters', 'ALLUPPERCASELETTERS', '123456789012', 'Welkom2026!xx', 'P@ssw0rd123456', 'aaaaBBBB1111!!', 'Kasboek-Secret-77x',
+      '', 'a', 'short1A!', PW, PW2, 'alllowercaseletters', 'ALLUPPERCASELETTERS', '123456789012', 'Welkom2026!xx', 'P@ssw0rd123456', 'aaaaBBBB1111!!', ['Finora1-Secret-77x', 'Kasboek-Secret-77x'],
       'abcd-Efgh-Qwerty-1', 'Passw0rd!Passw0rd!', 'summersummer-A1', 'correct horse battery staple', 'Correct-Horse-Battery-9', 'zoë-ﬁsh-Ünïcode-77-ÀÉ', '日本語のパスワード1234',
       'abababab-Zz9', 'xyzXYZ123!@#abc', 'Tr0ub4dor&3', 'qwertyuiop-A1-b2', 'azerty-Mot2passe-9', 'The-quick-brown-fox-12', '          x1A', 'line\nbreak-Aa1-xyz-pqrs', 'dddd-Eeee-77-lantern', 'ab12ab12ab12-Qq!', 'Hello-World-2026-zz', 'bank-Geld-argent-77-QQ', 'monkey-Dragon-81-xylophone'
     ]
-    const rust = JSON.parse(execFileSync(CLI, { input: JSON.stringify({ checkPassword: list }), encoding: 'utf8' })) as any[]
+    // A pair is [what Rust gets, what the TypeScript gets]: the same length and kind, so that the strength is the same.
+    const rust = JSON.parse(execFileSync(CLI, { input: JSON.stringify({ checkPassword: list.map((p) => (Array.isArray(p) ? p[0] : p)) }), encoding: 'utf8' })) as any[]
     list.forEach((p, i) => {
-      const ts = checkPassword(p)
+      const ts = checkPassword(Array.isArray(p) ? p[1] : p)
       expect(rust[i], JSON.stringify(p)).toEqual({ ok: ts.ok, issues: ts.issues, strength: ts.strength, bits: ts.bits, classes: ts.classes })
     })
-  })
-})
-
-describe('cross-open: account.json written by one side opens on the other', () => {
-  const touch = { kind: 'touch-id', verify: true }
-  const rich: Step[] = [SETUP, op('auth.totpBegin'), op('auth.totpEnable', { code: '$totp' }), { advance: 90_000 }, op('auth.lock'), op('auth.unlock', { password: PW, code: '$totp', remember: true }), op('auth.lock')]
-
-  it('TypeScript writes (password, 2FA, remembered computer), Rust unlocks with password, with the remembered code skipped, and with recovery', async () => {
-    const dir = freshDir()
-    const first = await runTs(dir, { steps: rich })
-    const secret = (first[1]!.result as any).data.secret.replace(/ /g, '')
-    const recovery = (first[0]!.result as any).data.recoveryKey
-    const after = runRust(dir, { now: T0 + 90_000, vars: { recovery, totpSecret: secret }, steps: [op('auth.status'), op('auth.unlock', { password: PW }), op('auth.lock'), op('auth.unlockRecovery', { recoveryKey: '$recoveryLoose' }), op('auth.status')] })
-    expect(after.map((r) => r.result.ok)).toEqual([true, true, true, true, true])
-    expect((after[0]!.result as any).data.rememberedUntil).toBe(new Date(T0 + 90_000 + 30 * 86_400_000).toISOString())
-    expect((after[4]!.result as any).data.recovered).toBe(true)
-  })
-
-  it('Rust writes (same), TypeScript unlocks', async () => {
-    const dir = freshDir()
-    const first = runRust(dir, { steps: rich })
-    const secret = (first[1]!.result as any).data.secret.replace(/ /g, '')
-    const recovery = (first[0]!.result as any).data.recoveryKey
-    const after = await runTs(dir, { now: T0 + 90_000, vars: { recovery, totpSecret: secret }, steps: [op('auth.status'), op('auth.unlock', { password: PW }), op('auth.lock'), op('auth.unlockRecovery', { recoveryKey: '$recoveryLoose' }), op('auth.status')] })
-    expect(after.map((r) => r.result.ok)).toEqual([true, true, true, true, true])
-    expect((after[0]!.result as any).data.rememberedUntil).toBe(new Date(T0 + 90_000 + 30 * 86_400_000).toISOString())
-  })
-
-  it('passwordless account: each side unlocks the other\'s file, and a wrong seal key is other_device', async () => {
-    for (const [writer, reader] of [['ts', 'rust'], ['rust', 'ts']] as const) {
-      const dir = freshDir()
-      const script: Script = { device: touch, steps: [op('auth.setup', { mode: 'device' }), op('auth.lock')] }
-      if (writer === 'ts') await runTs(dir, script)
-      else runRust(dir, script)
-      const read: Script = { device: touch, steps: [op('auth.status'), op('auth.unlock', {}), op('auth.status')] }
-      const out = reader === 'ts' ? await runTs(dir, read) : runRust(dir, read)
-      expect(out.map((r) => r.result.ok)).toEqual([true, true, true])
-      expect((out[2]!.result as any).data.state).toBe('unlocked')
-    }
-  })
-
-  it('the legacy keystore.json is migrated by both sides at setup', async () => {
-    for (const side of ['ts', 'rust'] as const) {
-      const dir = freshDir()
-      // A database made by the TypeScript core with a known key, plus the Phase 1 key file.
-      const { openDatabase } = await import('@core/database')
-      const key = 'cd'.repeat(32)
-      openDatabase(join(dir, 'kasboek.db'), key).close()
-      const { writeFileSync } = await import('node:fs')
-      writeFileSync(join(dir, 'keystore.json'), JSON.stringify({ dbKey: `plain:${Buffer.from(key).toString('base64')}` }))
-      const script: Script = { steps: [op('auth.status'), SETUP, op('auth.lock'), op('auth.unlock', { password: PW })] }
-      const out = side === 'ts' ? await runTs(dir, script) : runRust(dir, script)
-      expect((out[0]!.result as any).data.legacyData).toBe(true)
-      expect(out.slice(1).every((r) => r.result.ok)).toBe(true)
-      expect(existsSync(join(dir, 'keystore.json'))).toBe(false)
-      const account = readAccount(dir)!
-      expect(openVault((await openSlot(account.slots.password!, PW, 'password'))!, account.vault).dbKey).toBe(key)
-    }
   })
 })

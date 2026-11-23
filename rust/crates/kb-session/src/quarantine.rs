@@ -1,5 +1,5 @@
 //! "Erase" does not delete: the database, the account file and the safety copies are moved into `erased/<time>/` inside
-//! the data folder and Kasboek starts fresh. Everything stays encrypted; the original password or recovery key brings
+//! the data folder and Finora starts fresh. Everything stays encrypted; the original password or recovery key brings
 //! it back. After 30 days the whole entry is removed for good. Port of src/main/quarantine.ts.
 use crate::error::{SessionError, SessionResult};
 use crate::paths::Paths;
@@ -24,7 +24,7 @@ fn parts(l: &Paths) -> [(&'static str, &Path); 4] {
     [
         ("account.json", &l.account_file),
         ("account.electron.json", &l.electron_backup_file),
-        ("kasboek.db", &l.db_file),
+        ("finora.db", &l.db_file),
         ("keystore.json", &l.legacy_keystore_file),
     ]
 }
@@ -49,7 +49,7 @@ fn entry_names(l: &Paths) -> Vec<ErasedEntry> {
 
 /// Data that can be opened again: a database together with its account file (or the old key file).
 fn restorable(dir: &Path) -> bool {
-    dir.join("kasboek.db").exists() && (dir.join("account.json").exists() || dir.join("keystore.json").exists())
+    dir.join("finora.db").exists() && (dir.join("account.json").exists() || dir.join("keystore.json").exists())
 }
 
 /// Quarantined copies that can be restored, newest first. Empty entry folders are removed on the way.
@@ -71,7 +71,7 @@ pub fn list_erased(l: &Paths) -> Vec<ErasedEntry> {
 /// fails, the ones already done are undone and the error is returned. Whatever can't be moved back is reported to `log`.
 /// Two erases in the same millisecond get different entries.
 pub fn quarantine_data(l: &Paths, now_ms: i64, log: &mut dyn FnMut(&str)) -> io::Result<Option<String>> {
-    // The account goes first: if this stops half-way, Kasboek sees "no account" and keeps the old database aside.
+    // The account goes first: if this stops half-way, Finora sees "no account" and keeps the old database aside.
     let mut items: Vec<(PathBuf, &str)> =
         parts(l).into_iter().filter(|(_, live)| live.exists()).map(|(name, live)| (live.to_path_buf(), name)).collect();
     if l.safety_dir.exists() {
@@ -137,7 +137,7 @@ pub fn restore_erased(l: &Paths, name: &str, now_ms: i64) -> SessionResult<()> {
     if l.account_file.exists() {
         return Err(SessionError::new(
             "auth.restore_blocked",
-            "Kasboek is already set up. Restoring erased data is only possible on the first screen.",
+            "Finora is already set up. Restoring erased data is only possible on the first screen.",
         ));
     }
     // The name decides which folder is read: only a plain timestamp, only directly under erased/.
@@ -165,7 +165,7 @@ pub fn restore_erased(l: &Paths, name: &str, now_ms: i64) -> SessionResult<()> {
         target.push(format!(".orphaned-{now_ms}"));
         fs::rename(live, PathBuf::from(target))
     };
-    if l.db_file.exists() && dir.join("kasboek.db").exists() {
+    if l.db_file.exists() && dir.join("finora.db").exists() {
         aside(&l.db_file).map_err(io_failed)?;
     }
     if l.legacy_keystore_file.exists() && dir.join("keystore.json").exists() {

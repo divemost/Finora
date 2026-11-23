@@ -60,7 +60,7 @@
     },
     "about": {
       "notices": "Licenties van derden",
-      "noticesHint": "De licenties van de bibliotheken die in Kasboek zitten.",
+      "noticesHint": "De licenties van de bibliotheken die in Finora zitten.",
       "noticesFailed": "De licenties konden niet worden geopend."
     }
   }

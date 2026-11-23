@@ -279,7 +279,7 @@ mod tests {
     fn every_way_to_read_a_page_gives_the_plain_answer() {
         let dir = tempfile::tempdir().unwrap();
         let key = DbKey::from_hex(&"a1".repeat(32)).unwrap();
-        let store = SqliteStore::open(&dir.path().join("kasboek.db"), &key, OpenOptions::default()).unwrap();
+        let store = SqliteStore::open(&dir.path().join("finora.db"), &key, OpenOptions::default()).unwrap();
         store
             .execute_script(
                 "INSERT INTO accounts (name) VALUES ('A'), ('B'), ('C');
@@ -336,7 +336,7 @@ mod tests {
     fn totals_are_worked_out_again_after_a_change_and_not_before() {
         let dir = tempfile::tempdir().unwrap();
         let key = DbKey::from_hex(&"a1".repeat(32)).unwrap();
-        let store = SqliteStore::open(&dir.path().join("kasboek.db"), &key, OpenOptions::default()).unwrap();
+        let store = SqliteStore::open(&dir.path().join("finora.db"), &key, OpenOptions::default()).unwrap();
         store
             .execute_script(
                 "INSERT INTO accounts (name) VALUES ('A');

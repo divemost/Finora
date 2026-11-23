@@ -138,7 +138,7 @@ fn command(file: &Path, args: &[String]) -> std::process::Command {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let is_cmd = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("cmd"));
         if is_cmd {
-            // A .cmd shim needs cmd.exe; the arguments are Kasboek's own paths, quoted (quotes inside are dropped).
+            // A .cmd shim needs cmd.exe; the arguments are Finora's own paths, quoted (quotes inside are dropped).
             let line: Vec<String> = std::iter::once(file.to_string_lossy().into_owned())
                 .chain(args.iter().cloned())
                 .map(|a| format!("\"{}\"", a.replace('"', "")))

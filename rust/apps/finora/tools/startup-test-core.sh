@@ -36,13 +36,13 @@ expect() { # log, text
 }
 
 echo "-- first start: creates the account (no account yet)"
-KASBOEK_DEMO_PASSWORD="$password" start create --demo-setup
+FINORA_DEMO_PASSWORD="$password" start create --demo-setup
 for m in "service: Core" "demo: auth.setup" "first frame painted" "first unlocked frame" "time-to-unlocked" "event loop ended"; do expect create "$m"; done
 grep "time-to-first-frame\|time-to-unlocked" "$dir/create.log"
-for f in account.json kasboek.db prefs.json; do [[ -s "$dir/data/$f" ]] || { echo "missing data file $f"; exit 1; }; done
+for f in account.json finora.db prefs.json; do [[ -s "$dir/data/$f" ]] || { echo "missing data file $f"; exit 1; }; done
 
 echo "-- second start: unlocks the account that exists"
-KASBOEK_DEMO_PASSWORD="$password" start unlock --demo-setup
+FINORA_DEMO_PASSWORD="$password" start unlock --demo-setup
 for m in "demo: auth.unlock" "first unlocked frame" "time-to-unlocked"; do expect unlock "$m"; done
 grep "time-to-unlocked" "$dir/unlock.log"
 

@@ -3,7 +3,7 @@
   "service": true,
   "dialogs": [
     "$tmp/missing.kasboek",
-    "$tmp/kasboek.db"
+    "$tmp/finora.db"
   ],
   "steps": [
     {

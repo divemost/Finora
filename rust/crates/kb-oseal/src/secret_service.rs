@@ -1,6 +1,6 @@
 //! Linux Secret Service (GNOME Keyring, KeePassXC, ...) through the pure-Rust `oo7` crate, blocking.
 //!
-//! - Ours: attributes `service=Kasboek`, `account=wrap-key`, label `Kasboek wrap key`, 32 raw bytes. Created only when
+//! - Ours: attributes `service=Finora`, `account=wrap-key`, label `Finora wrap key`, 32 raw bytes. Created only when
 //!   absent, never replaced.
 //! - Electron/Chromium's: the item labelled `Kasboek Safe Storage` (attribute `application=Kasboek`), read only. KWallet
 //!   is not supported (`Unavailable`, so a `v11` value from a KWallet user cannot be opened).
@@ -17,11 +17,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use zeroize::Zeroizing;
 
-const WRAP_SERVICE: &str = "Kasboek";
+const WRAP_SERVICE: &str = "Finora";
 const WRAP_ACCOUNT: &str = "wrap-key";
 const ELECTRON_ATTRS: [(&str, &str); 1] = [("application", "Kasboek")];
 const ELECTRON_LABEL: &str = "Kasboek Safe Storage";
-const WRAP_LABEL: &str = "Kasboek wrap key";
+const WRAP_LABEL: &str = "Finora wrap key";
 
 /// Serialises creation inside this process; another process is handled by [`create_wrap_key`]'s check afterwards.
 static CREATE: Mutex<()> = Mutex::new(());

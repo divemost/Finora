@@ -58,7 +58,7 @@ fn list_on_500k() {
         Err(_) => tempfile::tempdir().unwrap(),
     };
     let key = DbKey::from_hex(&"a1".repeat(32)).unwrap();
-    let store = SqliteStore::open(&dir.path().join("kasboek.db"), &key, OpenOptions::default()).unwrap();
+    let store = SqliteStore::open(&dir.path().join("finora.db"), &key, OpenOptions::default()).unwrap();
     let core = Core::new(
         Some(store),
         Box::new(FixedClock { ms: 1_794_650_400_000, utc_offset_minutes: 0 }),

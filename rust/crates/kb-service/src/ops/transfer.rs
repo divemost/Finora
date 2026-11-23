@@ -31,7 +31,7 @@ use std::time::{Duration, Instant, SystemTime};
 use zeroize::{Zeroize, Zeroizing};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-const FILTER: [(&str, &[&str]); 1] = [("Kasboek export", &[TRANSFER_EXTENSION])];
+const FILTER: [(&str, &[&str]); 1] = [("Finora export", &[TRANSFER_EXTENSION])];
 const WEAK_PASSWORD: &str = "This password doesn’t meet the requirements: at least 12 characters, three kinds of characters, and not a common or predictable password.";
 
 pub(super) fn register(table: &mut ServiceTable) {
@@ -103,7 +103,7 @@ impl Drop for ImportSlot {
 }
 
 fn too_large() -> AppError {
-    AppError::new("transfer.too_large", "This file is too large to be a Kasboek export.")
+    AppError::new("transfer.too_large", "This file is too large to be a Finora export.")
 }
 
 /// The error with the text of the TypeScript app (curly apostrophes, where kb-crypto writes straight ones).
@@ -115,9 +115,9 @@ fn session_error(e: kb_session::SessionError) -> AppError {
     AppError::new(&e.code, e.message)
 }
 
-/// The `kasboek-export-<stamp>.kasboek` of the save dialog.
+/// The `finora-export-<stamp>.kasboek` of the save dialog.
 pub(crate) fn export_file_name(now_ms: i64, zone: &dyn LocalZone) -> String {
-    format!("kasboek-export-{}.{TRANSFER_EXTENSION}", stamp(now_ms, zone))
+    format!("finora-export-{}.{TRANSFER_EXTENSION}", stamp(now_ms, zone))
 }
 
 pub(crate) fn json_string(p: &Path) -> Value {
@@ -132,7 +132,7 @@ pub(super) fn audit(ctx: &JobCtx, op: &'static str) -> Result<(), AppError> {
 /// Refuses on the lock screen: only at first setup, or once logged in, may the data be replaced.
 pub(super) fn refuse_when_locked(ctx: &JobCtx) -> Result<(), AppError> {
     if ctx.with_core(|w| w.session().status().state)? == "locked" {
-        return Err(AppError::new("auth.locked", "Unlock Kasboek first."));
+        return Err(AppError::new("auth.locked", "Unlock Finora first."));
     }
     Ok(())
 }
@@ -153,7 +153,7 @@ static WRITING: Mutex<()> = Mutex::new(());
 
 /// Writes `bytes` to `<file>.<random>.partial` and renames it over `file`, so a file is whole or not there. The name of the
 /// partial file is new every time (`create_new` does not follow a link that someone left there, and two writers never meet);
-/// one that a crash left behind is swept by the backups (`kasboek-backup-*.partial`).
+/// one that a crash left behind is swept by the backups (`finora-backup-*.partial`).
 pub(crate) fn write_atomic(file: &Path, bytes: &[u8]) -> Result<(), AppError> {
     let _one_at_a_time = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     let mut name = file.as_os_str().to_owned();
@@ -273,7 +273,7 @@ fn export(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     // The data must be readable: refuse before showing a dialog.
     ctx.with_core(|w| w.session().secrets().map(|_| ()).map_err(session_error))??;
     let default_name = export_file_name(ctx.with_core(|w| w.now_ms())?, ctx.backups().zone());
-    let Some(file) = ctx.desktop().save_file("Export Kasboek", &default_name, &FILTER) else {
+    let Some(file) = ctx.desktop().save_file("Export Finora", &default_name, &FILTER) else {
         audit(ctx, "transfer.export")?;
         return Ok(json!({ "file": null }));
     };
@@ -285,7 +285,7 @@ fn export(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 fn pick(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     no_input(input)?;
     refuse_when_locked(ctx)?;
-    match ctx.desktop().open_file("Import a Kasboek export", &FILTER) {
+    match ctx.desktop().open_file("Import a Finora export", &FILTER) {
         Some(file) => describe(ctx, &file),
         None => Ok(Value::Null),
     }
@@ -462,7 +462,7 @@ fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), AppError> {
     conn.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false).map_err(|_| AppError::failed())?;
     check.execute_script("PRAGMA trusted_schema = OFF")?;
     if check.schema_version()? > SCHEMA_VERSION {
-        return Err(AppError::new("transfer.too_new", "This file was made by a newer version of Kasboek. Update the app first."));
+        return Err(AppError::new("transfer.too_new", "This file was made by a newer version of Finora. Update the app first."));
     }
     let expected = {
         let probe = Staged(data_dir.join(format!("import-schema-{}.db", uuid())));
@@ -527,7 +527,7 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     drop(bytes);
     ctx.cancel().check()?;
     if contents.header.schema_version > SCHEMA_VERSION {
-        return Err(AppError::new("transfer.too_new", "This file was made by a newer version of Kasboek. Update the app first."));
+        return Err(AppError::new("transfer.too_new", "This file was made by a newer version of Finora. Update the app first."));
     }
 
     // Check the database inside before touching anything. The file may come from anywhere: its AI address, permissions, backup
@@ -652,7 +652,7 @@ mod tests {
 
     #[test]
     fn picks_expire_are_capped_and_cleared_per_folder() {
-        let (a, b) = (PathBuf::from("/kasboek-test/pick-a"), PathBuf::from("/kasboek-test/pick-b"));
+        let (a, b) = (PathBuf::from("/finora-test/pick-a"), PathBuf::from("/finora-test/pick-b"));
         remember("expired".into(), pick_of(&a, PICK_TTL + Duration::from_secs(1)));
         remember("fresh-b".into(), pick_of(&b, Duration::ZERO));
         // Remembering the next one sweeps the expired one, and a read of an expired token says so.
@@ -673,10 +673,10 @@ mod tests {
 
     #[test]
     fn a_second_import_in_a_folder_is_refused_until_the_first_is_done() {
-        let dir = PathBuf::from("/kasboek-test/import-slot");
+        let dir = PathBuf::from("/finora-test/import-slot");
         let first = ImportSlot::take(&dir).unwrap();
         assert_eq!(ImportSlot::take(&dir).err().unwrap().code, "transfer.busy");
-        assert!(ImportSlot::take(Path::new("/kasboek-test/other")).is_ok());
+        assert!(ImportSlot::take(Path::new("/finora-test/other")).is_ok());
         drop(first);
         assert!(ImportSlot::take(&dir).is_ok());
     }
@@ -684,9 +684,9 @@ mod tests {
     #[test]
     fn writers_use_their_own_partial_file_and_leave_none() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("kasboek-backup-x.kasboek");
+        let file = dir.path().join("finora-backup-x.kasboek");
         // A planted file with the old fixed name is not in the way, and is not followed.
-        std::fs::write(dir.path().join("kasboek-backup-x.kasboek.partial"), b"planted").unwrap();
+        std::fs::write(dir.path().join("finora-backup-x.kasboek.partial"), b"planted").unwrap();
         std::thread::scope(|s| {
             for i in 0..4u8 {
                 let file = &file;

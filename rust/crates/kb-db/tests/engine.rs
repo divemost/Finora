@@ -11,7 +11,7 @@ fn key(hex: &str) -> DbKey {
 
 fn fresh() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("kasboek.db");
+    let file = dir.path().join("finora.db");
     (dir, file)
 }
 

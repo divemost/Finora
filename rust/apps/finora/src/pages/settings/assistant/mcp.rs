@@ -1,9 +1,9 @@
 //! The Claude apps of Settings -> Assistant (McpRows of SettingsClaude.tsx, ClaudeApps.tsx): the switch for Claude Desktop and Claude
-//! Code connected over MCP, whether Kasboek is added to each of them, and the buttons that add or remove it (`mcp.setupStatus`,
+//! Code connected over MCP, whether Finora is added to each of them, and the buttons that add or remove it (`mcp.setupStatus`,
 //! `mcp.desktopRunning/desktopAdd/desktopRemove`, `mcp.codeAdd/codeRemove`). Adding to Claude Desktop asks first, and says so while
 //! Claude Desktop is still open (it would undo the change when it quits).
 //!
-//! Not here yet (batch M2): when each app last reached Kasboek (`mcp.clients`) and the approval of the changes they ask for
+//! Not here yet (batch M2): when each app last reached Finora (`mcp.clients`) and the approval of the changes they ask for
 //! (`mcp.respond`, the request dialog); the card says so with the "not available" text. "Copy" of the manual setup is the text
 //! selected by hand (Slint has no clipboard here).
 use super::state as super_state;
@@ -16,7 +16,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-/// How often Claude Desktop is looked for while the question to add Kasboek is open.
+/// How often Claude Desktop is looked for while the question to add Finora is open.
 const POLL: Duration = Duration::from_millis(2500);
 
 struct St {
@@ -109,10 +109,10 @@ fn quote(part: &str) -> String {
 
 /// The entry for the settings file of Claude Desktop, and the command for Claude Code, as the manual setup shows them.
 pub(super) fn manual(entry: &Value) -> (String, String) {
-    let json = serde_json::to_string_pretty(&json!({ "mcpServers": { "kasboek": entry } })).unwrap_or_default();
+    let json = serde_json::to_string_pretty(&json!({ "mcpServers": { "finora": entry } })).unwrap_or_default();
     let parts = std::iter::once(entry["command"].as_str().unwrap_or(""))
         .chain(entry["args"].as_array().into_iter().flatten().filter_map(Value::as_str));
-    let command = format!("claude mcp add --scope user kasboek -- {}", parts.map(quote).collect::<Vec<_>>().join(" "));
+    let command = format!("claude mcp add --scope user finora -- {}", parts.map(quote).collect::<Vec<_>>().join(" "));
     (json, command)
 }
 
@@ -187,7 +187,7 @@ impl Ctl {
         });
     }
 
-    /// The question before Kasboek is added to Claude Desktop or taken out.
+    /// The question before Finora is added to Claude Desktop or taken out.
     fn mcp_desktop_ask(self: &Rc<Self>, which: &str) {
         let Some(ui) = self.ui.upgrade() else { return };
         let status = state(|st| st.status.clone());
@@ -198,7 +198,7 @@ impl Ctl {
         st.set_desktop_body(s(cat.t(if add { "mcp.addBody" } else { "mcp.removeBody" })));
         st.set_desktop_path(s(status["desktop"]["configPath"].as_str().unwrap_or("")));
         st.set_desktop_entry(s(if add {
-            serde_json::to_string_pretty(&json!({ "kasboek": status["entry"] })).unwrap_or_default()
+            serde_json::to_string_pretty(&json!({ "finora": status["entry"] })).unwrap_or_default()
         } else {
             String::new()
         }));

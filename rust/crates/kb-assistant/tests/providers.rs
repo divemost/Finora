@@ -156,7 +156,7 @@ fn the_list_of_models_is_asked_at_the_providers_own_address_with_its_key() {
     let sent = &net.requests()[0];
     assert_eq!((sent.method, sent.url.as_str()), ("GET", "https://openrouter.ai/api/v1/models"));
     assert!(sent.headers.contains(&("authorization".into(), "Bearer sk-or-secret-key".into())));
-    assert!(sent.headers.contains(&("x-title".into(), "Kasboek".into())));
+    assert!(sent.headers.contains(&("x-title".into(), "Finora".into())));
     // A key is never printed, not even by the debug output of the request.
     assert!(!format!("{sent:?}").contains("secret-key"));
     assert!(!format!("{p:?}").contains("secret-key"));

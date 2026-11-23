@@ -21,11 +21,11 @@ const CHECK_RETRIES: usize = 1;
 /// The longest reply body read from the check.
 const MAX_BODY: usize = 1024 * 1024;
 
-/// `baseURL` of claude.ts: dev and test only, a local mock of the API (`KASBOEK_ANTHROPIC_BASE_URL`); ignored in release
+/// `baseURL` of claude.ts: dev and test only, a local mock of the API (`FINORA_ANTHROPIC_BASE_URL`); ignored in release
 /// builds, and ignored when it is not an address a key may be sent to (https, or http on this computer or network).
 pub fn base_url() -> String {
     if cfg!(debug_assertions) {
-        if let Ok(url) = std::env::var("KASBOEK_ANTHROPIC_BASE_URL") {
+        if let Ok(url) = std::env::var("FINORA_ANTHROPIC_BASE_URL") {
             if !url.is_empty() && check_base_url(&url).is_none() {
                 return url;
             }

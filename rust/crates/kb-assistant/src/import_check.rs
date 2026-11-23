@@ -192,7 +192,7 @@ pub fn check_payload(data: &CheckData, batch: &Batch, language: &str) -> String 
             }
             if let Some(found) = &r.matched {
                 m.insert(
-                    "inKasboek".into(),
+                    "inFinora".into(),
                     json!({
                         "date": found.booking_date,
                         "counterparty": found.counterparty_name.as_deref().map(mask),
@@ -282,7 +282,7 @@ pub fn check_payload(data: &CheckData, batch: &Batch, language: &str) -> String 
     body.insert("flaggedRows".into(), Value::Array(flagged));
     body.insert(
         "groups".into(),
-        json!({ "format": "group | new rows | already in Kasboek | in/out | example amountCents | total amountCents | category now | counterparty | bank text", "groups": lines }),
+        json!({ "format": "group | new rows | already in Finora | in/out | example amountCents | total amountCents | category now | counterparty | bank text", "groups": lines }),
     );
     body.insert("categories".into(), json!(categories));
     body.insert("rules".into(), json!(rules));

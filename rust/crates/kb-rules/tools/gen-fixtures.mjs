@@ -1,6 +1,8 @@
 // Writes tests/fixtures/rules.json: the answers of the TypeScript rules (src/shared/password.ts, iban.ts) for the inputs
 // below, from the release TypeScript. Run: KB_TS_ROOT=/path/to/release/checkout node --experimental-strip-types
-// rust/crates/kb-rules/tools/gen-fixtures.mjs (Node 22.6+). All data is invented.
+// rust/crates/kb-rules/tools/gen-fixtures.mjs (Node 22.6+). All data is invented. The release TypeScript refuses the old app name
+// where this app refuses its own: a pair is [what Rust gets, what the TypeScript gets], of the same length and kind, so that the
+// strength of the two is the same.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,7 +15,7 @@ const { findIbans, maskIban, maskNumbers, validIban } = await import(pathToFileU
 const passwords = [
   '', 'a', 'password', 'Password1!', 'P@ssw0rd123', 'Welkom2026!', 'summersummer', 'correct horse battery 12',
   'kraan-tulp-Ober-7-fiets-mist', 'aaaaBBBB1111!!!!', 'abcdEFGH5678$%', 'qwertyuiop12AB', 'Xk9#mP2$vL7@nQ4!', '123123123123Ab',
-  'ababababab12CD', 'Kasboek-is-leuk-2026', 'k@sb0ek-Zebra-77', 'Zebra-Maan-Tafel-91', 'ééééé-Ünï-çödé-12', 'only lowercase words here',
+  'ababababab12CD', ['Finora1-is-leuk-2026', 'Kasboek-is-leuk-2026'], ['f1norax-Zebra-77', 'k@sb0ek-Zebra-77'], 'Zebra-Maan-Tafel-91', 'ééééé-Ünï-çödé-12', 'only lowercase words here',
   'ONLYUPPERCASEWORDS', 'tulp\nkraan\nober 12AB', 'emoji-😀😀😀-Abc-123', 'zyxw-Vuts-Rqpo-1', 'Bank2026budget!', 'Leuven-Gent-1999', 'a1B2c3D4e5F6g7H8',
   'lenteLENTE12!!', 'Mm3$Nn4%Oo5^Pp6&', 'wxcvbn-Abc-1234-zz', 'Tr0ub4dor&3', 'correct-horse-battery-staple'
 ]
@@ -27,7 +29,7 @@ const ibanTexts = [
   '12 digits 123456789012 only', '13 digits 1234567890123', '1234-5678-9012-3456 and 1234 5678 9012 3', 'café €12,50 BE68 5390 0754 7034 ünï'
 ]
 const out = {
-  passwords: passwords.map((p) => ({ input: p, ...checkPassword(p) })),
+  passwords: passwords.map((p) => (Array.isArray(p) ? { input: p[0], ...checkPassword(p[1]) } : { input: p, ...checkPassword(p) })),
   iban: ibanTexts.map((t) => ({ input: t, mask: maskIban(t), found: findIbans(t), numbers: maskNumbers(t) })),
   valid: ['BE68539007547034', 'NL91ABNA0417164300', 'DE89370400440532013000', 'BE68539007547035', 'GB82WEST12345698765432', 'XX', ''].map((i) => ({ input: i, valid: validIban(i) }))
 }

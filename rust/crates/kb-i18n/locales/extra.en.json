@@ -72,7 +72,7 @@
     },
     "about": {
       "notices": "Third-party notices",
-      "noticesHint": "The licences of the libraries Kasboek contains.",
+      "noticesHint": "The licences of the libraries Finora contains.",
       "noticesFailed": "The notices could not be opened."
     }
   }

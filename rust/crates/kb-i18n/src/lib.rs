@@ -1,10 +1,10 @@
-//! The renderer's texts (`src/renderer/src/i18n/locales/*.json`) for the native app, looked up the way i18next does it for
-//! the settings of `src/renderer/src/i18n/index.ts`: dotted keys into nested JSON, `{{name}}` interpolation without
+//! The app's texts (`locales/<lang>.json`, a copy of the Electron renderer's files with the app's own name) for the native app,
+//! looked up the way i18next does it for the settings of `src/renderer/src/i18n/index.ts`: dotted keys into nested JSON, `{{name}}` interpolation without
 //! escaping (a variable nobody gave stays as written, `ai` and `aiCompany` always known), plural suffixes from `count`, the
 //! regional variants falling back to their base language and then to English, a missing key answering with the key.
 //!
-//! Keys the native app adds (the loading steps) live in `locales/extra.<lang>.json` here and are merged over the
-//! renderer's files at load, so the Electron renderer's files stay untouched.
+//! Keys the native app adds (the loading steps) live in `locales/extra.<lang>.json` and are merged over the main files at
+//! load. The Electron renderer's own files stay untouched.
 use serde_json::Value;
 use std::sync::RwLock;
 
@@ -12,7 +12,7 @@ pub const LANGUAGES: [&str; 8] = ["en", "nl", "fr", "de", "es", "es-419", "pt-PT
 
 macro_rules! bundle {
     ($file:literal, $extra:literal) => {
-        (include_str!(concat!("../../../../src/renderer/src/i18n/locales/", $file)), include_str!(concat!("../locales/", $extra)))
+        (include_str!(concat!("../locales/", $file)), include_str!(concat!("../locales/", $extra)))
     };
 }
 

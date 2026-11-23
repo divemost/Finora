@@ -2,7 +2,7 @@
 //!   - a few seconds after an important change (import, undo, restore, bulk edits),
 //!   - at most once an hour after other changes,
 //!   - once a day regardless,
-//!   - and right before Kasboek locks or quits, if anything changed since the last backup.
+//!   - and right before Finora locks or quits, if anything changed since the last backup.
 //!
 //! One thread per login does the waiting; it ends when the app locks (the generation counter moves on), and the backup it
 //! runs is a job, so the lock cancels it too. The service tells the scheduler about changes, unlocks and locks.

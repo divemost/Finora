@@ -76,7 +76,7 @@ impl Prefs {
     }
 }
 
-/// The folder of the fixtures' own files: `--data-dir`, else a folder of its own (never the data of the Electron app).
+/// The folder of the fixtures' own files: `--data-dir`, else a folder of its own (never the data of the real service).
 /// An error when the system does not say where the user's config folder is (no fall back to the temporary folder).
 pub fn dev_data_dir(arg: Option<String>) -> Result<PathBuf, String> {
     if let Some(d) = arg {
@@ -86,8 +86,8 @@ pub fn dev_data_dir(arg: Option<String>) -> Result<PathBuf, String> {
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .ok_or_else(|| "Kasboek could not find a config folder for its development files. Give --data-dir.".to_owned())?;
-    Ok(base.join("kasboek-native-dev"))
+        .ok_or_else(|| "Finora could not find a config folder for its development files. Give --data-dir.".to_owned())?;
+    Ok(base.join("finora-dev"))
 }
 
 #[cfg(test)]

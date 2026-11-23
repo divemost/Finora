@@ -57,10 +57,10 @@ mod tests {
     #[test]
     fn seal_roundtrip_and_label_binding() {
         let key = [7u8; 32];
-        let sealed = seal(&key, b"invented secret", "kasboek:test");
-        assert_eq!(unseal(&key, &sealed, "kasboek:test").unwrap().as_slice(), b"invented secret");
-        assert!(unseal(&key, &sealed, "kasboek:other").is_none());
-        assert!(unseal(&[8u8; 32], &sealed, "kasboek:test").is_none());
+        let sealed = seal(&key, b"invented secret", "finora:test");
+        assert_eq!(unseal(&key, &sealed, "finora:test").unwrap().as_slice(), b"invented secret");
+        assert!(unseal(&key, &sealed, "finora:other").is_none());
+        assert!(unseal(&[8u8; 32], &sealed, "finora:test").is_none());
     }
 
     #[test]

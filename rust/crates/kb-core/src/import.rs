@@ -1,7 +1,7 @@
 //! Import sessions for CSV files and XML (CAMT) statements (src/core/import.ts and the session part of src/core/camt/open.ts).
 //! Nothing is written until commit; the person (or the assistant, with confirmation) can change the mapping, skip rows and set
 //! categories first. The reading itself (encodings, columns, dates, amounts, CAMT) is in `kb-import`; this module holds the open
-//! session, reaches the transactions already in Kasboek, and writes the batch.
+//! session, reaches the transactions already in Finora, and writes the batch.
 //!
 //! PDF statements open a session from their grid through `import_pdf.rs`. The assistant's check (batch B8) lives in the child
 //! module `check`: what a check changed (so each part can be undone), the notes of the session, and the check's own reading of
@@ -884,7 +884,7 @@ pub fn commit<S: Store>(core: &Core<S>, id: &str, save_profile: bool) -> AppResu
     let dates = sorted(built.iter().map(|b| b.row.booking_date.as_deref().filter(|d| !d.is_empty())).filter(Option::is_some).collect());
     let last_date = dates.last().copied().flatten().map(str::to_owned);
     // A balance column: the balance after the last transaction of the file is what the bank showed that day, so it is recorded
-    // (and compared with what Kasboek expected).
+    // (and compared with what Finora expected).
     let mut bank_balance = None;
     let mut balance_note = None;
     let from_file = session.as_ref().and_then(|s| bank_closing(s, &built, last_date.as_deref()));

@@ -32,7 +32,7 @@ fn shows_a_difference_when_a_transaction_is_missing_and_none_once_it_is_there() 
     f.tx(acc, "2026-10-01", -1000, "a");
     set(&f, acc, "2026-10-01", 20_000);
     f.tx(acc, "2026-10-20", -5000, "b");
-    // The bank also booked a 40.00 payment Kasboek doesn't have.
+    // The bank also booked a 40.00 payment Finora doesn't have.
     let r = set(&f, acc, "2026-10-31", 11_000);
     assert_eq!((r["expectedCents"].as_i64(), r["differenceCents"].as_i64()), (Some(15_000), Some(-4000)));
     let first = &f.ok("balances.list", json!({"accountId": acc}))[0];

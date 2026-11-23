@@ -1,5 +1,5 @@
 {
-  "name": "mcp.desktopRemove takes only kasboek out, keeps the rest in order, adds an empty mcpServers when there was none",
+  "name": "mcp.desktopRemove takes only finora out, keeps the rest in order, adds an empty mcpServers when there was none",
   "service": true,
   "platform": "linux",
   "exec": [],
@@ -8,7 +8,7 @@
       "op": "@writeFile",
       "input": {
         "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
-        "text": "{\"z\":1,\"mcpServers\":{\"a\":{\"command\":\"x\"},\"kasboek\":{\"command\":\"old\",\"args\":[]},\"b\":2},\"y\":[]}"
+        "text": "{\"z\":1,\"mcpServers\":{\"a\":{\"command\":\"x\"},\"finora\":{\"command\":\"old\",\"args\":[]},\"b\":2},\"y\":[]}"
       }
     },
     {

@@ -85,7 +85,7 @@ pub fn delete_valuation<S: Store>(store: &S, account_id: i64, date: &str) -> App
     list_valuations(store, account_id)
 }
 
-/// Records what the bank showed on a day and compares it with what Kasboek expected from the other checkpoints, so a
+/// Records what the bank showed on a day and compares it with what Finora expected from the other checkpoints, so a
 /// missing or doubled transaction shows up as a difference.
 pub fn set_bank_balance<S: Store>(
     store: &S,

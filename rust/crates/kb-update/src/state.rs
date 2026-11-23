@@ -7,7 +7,7 @@ use std::time::Duration;
 /// The helper's own verdicts: `ok`, `reboot`, `cancelled`, `busy`, `blocked`, `failed`, `not_closed`, `checksum`.
 const OUTCOMES: [&str; 8] = ["ok", "reboot", "cancelled", "busy", "blocked", "failed", "not_closed", "checksum"];
 
-/// `msiOutcomeMessage`: the message for an update that didn't go in (shown after Kasboek opens again).
+/// `msiOutcomeMessage`: the message for an update that didn't go in (shown after Finora opens again).
 pub fn msi_outcome_message(outcome: &str, version: &str) -> String {
     let retry = "Try again, or install it from the release page.";
     match outcome {
@@ -16,7 +16,7 @@ pub fn msi_outcome_message(outcome: &str, version: &str) -> String {
         "blocked" => format!(
             "Windows doesn’t allow this computer to install the update to {version} (a policy blocks it). Ask whoever manages this computer."
         ),
-        "not_closed" => format!("Kasboek didn’t close in time, so the update to {version} was not installed and Kasboek was opened again. {retry}"),
+        "not_closed" => format!("Finora didn’t close in time, so the update to {version} was not installed and Finora was opened again. {retry}"),
         "checksum" => format!("The update file for {version} didn’t match its checksum, so it was not installed. {retry}"),
         "reboot" => format!("The update to {version} needs Windows to restart before it is complete."),
         _ => format!("The update to {version} didn’t install. {retry}"),
@@ -80,7 +80,7 @@ pub enum Pending {
 
 /// `afterRestart` without the files: `pending` is the note (`pending.json`), `result` the helper's result.json, if any. The
 /// update may still be running when it isn't the running version yet, the helper has written no result, and the note is
-/// younger than five minutes (Kasboek was started by hand after the old process ended but before the installer finished).
+/// younger than five minutes (Finora was started by hand after the old process ended but before the installer finished).
 pub fn judge_pending(pending: &Value, result: Option<&Value>, current: &str, now_ms: i64) -> Pending {
     let Some(version) = pending.get("version").and_then(Value::as_str) else { return Pending::Clean };
     if newer(version, current) && result.is_none() {
@@ -95,7 +95,7 @@ pub fn judge_pending(pending: &Value, result: Option<&Value>, current: &str, now
     }
 }
 
-/// The update helper writes `started` once its plan is checked; Kasboek only quits after seeing it.
+/// The update helper writes `started` once its plan is checked; Finora only quits after seeing it.
 pub const HELPER_START_LIMIT: Duration = Duration::from_millis(8000);
 pub const HELPER_START_POLL: Duration = Duration::from_millis(100);
 

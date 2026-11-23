@@ -70,7 +70,7 @@ fn salt_bytes(salt: &str) -> Result<Vec<u8>, CryptoError> {
     base64_decode(salt).ok_or_else(|| CryptoError::Kdf("the salt is not base64".into()))
 }
 
-/// What a file from elsewhere may ask of this computer: Kasboek's own cost (128 MiB, 3 passes, 4 lanes) fits, a hostile
+/// What a file from elsewhere may ask of this computer: Finora's own cost (128 MiB, 3 passes, 4 lanes) fits, a hostile
 /// file's 1 GiB and 10 passes does not (the caps of `derive_slot_key` are the format's, these are for untrusted input).
 pub const IMPORT_MAX_COST: Argon2Cost = Argon2Cost { m: 256 * 1024, t: 4, p: 4 };
 

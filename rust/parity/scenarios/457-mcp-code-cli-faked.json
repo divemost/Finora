@@ -5,22 +5,22 @@
   "exec": [
     {
       "ok": false,
-      "err": "No MCP server found with name: kasboek"
+      "err": "No MCP server found with name: finora"
     },
     {
       "ok": true,
-      "out": "kasboek:\n  Scope: User config\n  Command: C:/OTHER/kasboek-mcp.exe\n"
+      "out": "finora:\n  Scope: User config\n  Command: C:/OTHER/finora-mcp.exe\n"
     },
     {
       "ok": true,
-      "out": "kasboek:\n  Command: $tmp/resources/KASBOEK-MCP --data-dir $tmp\n"
+      "out": "finora:\n  Command: $tmp/resources/FINORA-MCP --data-dir $tmp\n"
     },
     {
       "ok": true
     },
     {
       "ok": true,
-      "out": "Added stdio MCP server kasboek"
+      "out": "Added stdio MCP server finora"
     },
     {
       "ok": true

@@ -7,8 +7,8 @@ Usage: make-app-icon.py <folder with playfair-display/files/, see crates/kb-ui/t
 Writes into the out folder:
   icon-<dark|light>.svg, icon-small-<dark|light>.svg   the sources (weight 800 and 900)
   icon-<size>.png, icon-light-<size>.png               16 24 32 48 64 128 256 512 1024 (dark and light plate)
-  kasboek.ico                                          dark plate, 16 24 32 48 64 128 256 (PNG-compressed entries)
-  kasboek.icns                                         dark plate, 16 to 1024 (PNG elements)
+  finora.ico                                           dark plate, 16 24 32 48 64 128 256 (PNG-compressed entries)
+  finora.icns                                          dark plate, 16 to 1024 (PNG elements)
 The glyph is drawn from the font's outlines (the K only), so the SVGs need no font.
 """
 import struct
@@ -93,8 +93,8 @@ def main() -> None:
         pngs[theme] = {px: png(sources["small-" if px <= SMALL else ""], px) for px in SIZES}
         for px, data in pngs[theme].items():
             (out / (f"icon-{px}.png" if theme == "dark" else f"icon-light-{px}.png")).write_bytes(data)
-    (out / "kasboek.ico").write_bytes(ico({px: pngs["dark"][px] for px in ICO_SIZES}))
-    (out / "kasboek.icns").write_bytes(icns(pngs["dark"]))
+    (out / "finora.ico").write_bytes(ico({px: pngs["dark"][px] for px in ICO_SIZES}))
+    (out / "finora.icns").write_bytes(icns(pngs["dark"]))
 
 
 if __name__ == "__main__":

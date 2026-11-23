@@ -80,7 +80,7 @@ pub fn list<S: Store>(core: &Core<S>, raw: Value) -> AppResult<Done> {
             let main_cents = db.fx_convert(balance, &r.currency, &today, &main)?;
             balances.insert(r.id, (balance, main_cents, r.count));
         }
-        // The latest recorded bank balance, and whether it matches what Kasboek counted.
+        // The latest recorded bank balance, and whether it matches what Finora counted.
         let mut last = std::collections::HashMap::new();
         for id in db.accounts_with_valuations()? {
             if let Some(b) = list_bank_balances(db, id)?.into_iter().next() {

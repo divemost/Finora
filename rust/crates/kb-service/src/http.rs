@@ -150,7 +150,7 @@ impl UreqHttp {
         let agent = ureq::Agent::config_builder()
             .tls_config(tls)
             .http_status_as_error(false)
-            .user_agent("Kasboek")
+            .user_agent("Finora")
             .timeout_global(Some(Duration::from_secs(60)))
             // Redirects are followed by `call`, which drops secret headers when the origin changes.
             .max_redirects(0)

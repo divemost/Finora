@@ -1,7 +1,7 @@
 [package]
 name = "kb-core"
 version = "0.0.0"
-description = "Kasboek core: the operation registry, dispatch, validation and the business logic of the operations"
+description = "Finora core: the operation registry, dispatch, validation and the business logic of the operations"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

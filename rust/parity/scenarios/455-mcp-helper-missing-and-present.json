@@ -18,7 +18,7 @@
     {
       "op": "@writeFile",
       "input": {
-        "path": "$tmp/resources/kasboek-mcp",
+        "path": "$tmp/resources/finora-mcp",
         "text": ""
       }
     },
@@ -29,7 +29,7 @@
     {
       "op": "@writeFile",
       "input": {
-        "path": "$tmp/resources/kasboek-mcp",
+        "path": "$tmp/resources/finora-mcp",
         "text": null
       }
     },

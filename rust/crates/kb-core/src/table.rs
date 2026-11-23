@@ -160,7 +160,7 @@ pub const OPS: &[(&str, bool, bool)] = &[
     ("summary.month", false, true),
 ];
 
-/// Operations that work while Kasboek is locked (`PUBLIC_OPS` in src/shared/contract.ts).
+/// Operations that work while Finora is locked (`PUBLIC_OPS` in src/shared/contract.ts).
 pub const PUBLIC_OPS: &[&str] = &[
     "app.info",
     "app.ready",

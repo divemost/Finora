@@ -1,4 +1,4 @@
-//! `AppService`: what the native screens talk to. It mirrors the renderer's bridge (`KasboekBridge` in
+//! `AppService`: what the native screens talk to. It mirrors the renderer's bridge (`FinoraBridge` in
 //! src/shared/contract.ts): `invoke(op, input)` answers with the operation's JSON output or an [`AppError`], and
 //! listeners get [`AppEvent`]s. [`FixtureService`] answers from JSON fixtures (the invented household of the release
 //! screenshots), [`CoreService`] owns a `kb-session` `Session` and a `kb-core` `Core` on the real data folder: the

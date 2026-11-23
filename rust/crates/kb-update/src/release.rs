@@ -1,7 +1,7 @@
 //! Releases and their files: version order, the release JSON of GitHub, which file is this computer's, and SHA256SUMS.
 use serde_json::Value;
 
-/// How this copy of Kasboek was installed, and so which release file it needs (`UpdateKind`).
+/// How this copy of Finora was installed, and so which release file it needs (`UpdateKind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Msi,
@@ -72,9 +72,15 @@ pub fn newer(a: &str, b: &str) -> bool {
 }
 
 /// Whether `name` is the release file of `kind` for this processor (`arch` is `std::env::consts::ARCH` or Node's name), by the
-/// names the build gives them: `-win-x64.msi`, `-mac-arm64.dmg`, `-x86_64.AppImage`, `_amd64.deb`, case does not matter.
+/// names the build gives them: `Finora-<version>-win-x64.msi`, `Finora-<version>-mac-arm64.dmg`,
+/// `Finora-<version>-x86_64.AppImage`, `finora_<version>_amd64.deb`, case does not matter. A file of another program in the same
+/// release (the converter `finora-migrate-...`) or of another app has another name and is never taken.
 pub fn asset_name_matches(name: &str, kind: Kind, arch: &str) -> bool {
     let lower = name.to_ascii_lowercase();
+    let prefix = if kind == Kind::Deb { "finora_" } else { "finora-" };
+    if !lower.starts_with(prefix) || lower.starts_with("finora-migrate") {
+        return false;
+    }
     let arm = arch == "arm64" || arch == "aarch64";
     let tokens: &[&str] = if arm { &["arm64", "aarch64"] } else { &["x64", "x86_64", "amd64"] };
     let (before, after): (&[&str], &str) = match kind {
@@ -227,43 +233,63 @@ mod tests {
     #[test]
     fn each_target_picks_its_own_file() {
         let names = [
-            "Kasboek-0.30.0-win-x64.msi",
-            "Kasboek-0.30.0-win-arm64.msi",
-            "Kasboek-0.30.0-mac-x64.dmg",
-            "Kasboek-0.30.0-mac-arm64.dmg",
-            "Kasboek-0.30.0-x86_64.AppImage",
-            "Kasboek-0.30.0-arm64.AppImage",
-            "kasboek_0.30.0_amd64.deb",
-            "kasboek_0.30.0_arm64.deb",
+            "Finora-0.30.0-win-x64.msi",
+            "Finora-0.30.0-win-arm64.msi",
+            "Finora-0.30.0-mac-x64.dmg",
+            "Finora-0.30.0-mac-arm64.dmg",
+            "Finora-0.30.0-x86_64.AppImage",
+            "Finora-0.30.0-arm64.AppImage",
+            "finora_0.30.0_amd64.deb",
+            "finora_0.30.0_arm64.deb",
             "SHA256SUMS.txt",
         ];
         let pick = |kind, arch| pick_asset(&names, |n| n, kind, arch).copied();
-        assert_eq!(pick(Kind::Msi, "x86_64"), Some("Kasboek-0.30.0-win-x64.msi"));
-        assert_eq!(pick(Kind::Msi, "aarch64"), Some("Kasboek-0.30.0-win-arm64.msi"));
-        assert_eq!(pick(Kind::Dmg, "x64"), Some("Kasboek-0.30.0-mac-x64.dmg"));
-        assert_eq!(pick(Kind::Dmg, "arm64"), Some("Kasboek-0.30.0-mac-arm64.dmg"));
-        assert_eq!(pick(Kind::Appimage, "x86_64"), Some("Kasboek-0.30.0-x86_64.AppImage"));
-        assert_eq!(pick(Kind::Appimage, "aarch64"), Some("Kasboek-0.30.0-arm64.AppImage"));
-        assert_eq!(pick(Kind::Deb, "x86_64"), Some("kasboek_0.30.0_amd64.deb"));
-        assert_eq!(pick(Kind::Deb, "arm64"), Some("kasboek_0.30.0_arm64.deb"));
+        assert_eq!(pick(Kind::Msi, "x86_64"), Some("Finora-0.30.0-win-x64.msi"));
+        assert_eq!(pick(Kind::Msi, "aarch64"), Some("Finora-0.30.0-win-arm64.msi"));
+        assert_eq!(pick(Kind::Dmg, "x64"), Some("Finora-0.30.0-mac-x64.dmg"));
+        assert_eq!(pick(Kind::Dmg, "arm64"), Some("Finora-0.30.0-mac-arm64.dmg"));
+        assert_eq!(pick(Kind::Appimage, "x86_64"), Some("Finora-0.30.0-x86_64.AppImage"));
+        assert_eq!(pick(Kind::Appimage, "aarch64"), Some("Finora-0.30.0-arm64.AppImage"));
+        assert_eq!(pick(Kind::Deb, "x86_64"), Some("finora_0.30.0_amd64.deb"));
+        assert_eq!(pick(Kind::Deb, "arm64"), Some("finora_0.30.0_arm64.deb"));
         assert_eq!(pick_asset(&names[..2], |n| n, Kind::Dmg, "x86_64"), None);
         // Other processors count as x64, as in the TypeScript.
-        assert_eq!(pick(Kind::Msi, "riscv64"), Some("Kasboek-0.30.0-win-x64.msi"));
+        assert_eq!(pick(Kind::Msi, "riscv64"), Some("Finora-0.30.0-win-x64.msi"));
     }
 
     #[test]
     fn names_must_end_the_way_the_build_names_them() {
-        assert!(asset_name_matches("K-WIN-X64.MSI", Kind::Msi, "x86_64"));
-        assert!(!asset_name_matches("K-win-x64.msi.exe", Kind::Msi, "x86_64"));
-        assert!(!asset_name_matches("K-win-x64.msi", Kind::Msi, "aarch64"));
-        assert!(!asset_name_matches("Kx64.AppImage", Kind::Appimage, "x86_64"));
-        assert!(asset_name_matches("k_amd64.deb", Kind::Deb, "x86_64"));
-        assert!(!asset_name_matches("k_amd64.deb", Kind::Appimage, "x86_64"));
+        assert!(asset_name_matches("FINORA-1-WIN-X64.MSI", Kind::Msi, "x86_64"));
+        assert!(!asset_name_matches("Finora-1-win-x64.msi.exe", Kind::Msi, "x86_64"));
+        assert!(!asset_name_matches("Finora-1-win-x64.msi", Kind::Msi, "aarch64"));
+        assert!(!asset_name_matches("Finora-1x64.AppImage", Kind::Appimage, "x86_64"));
+        assert!(asset_name_matches("finora_1_amd64.deb", Kind::Deb, "x86_64"));
+        assert!(!asset_name_matches("finora_1_amd64.deb", Kind::Appimage, "x86_64"));
+    }
+
+    #[test]
+    fn only_files_named_for_this_app_are_taken() {
+        let right = ["Finora-1.0.0-win-x64.msi", "Finora-1.0.0-mac-x64.dmg", "Finora-1.0.0-x86_64.AppImage", "finora_1.0.0_amd64.deb"];
+        let kinds = [Kind::Msi, Kind::Dmg, Kind::Appimage, Kind::Deb];
+        for (name, kind) in right.iter().zip(kinds) {
+            assert!(asset_name_matches(name, kind, "x86_64"), "{name}");
+        }
+        for other in
+            ["Other-1.0.0-win-x64.msi", "K-win-x64.msi", "win-x64.msi", "finora-migrate-1.0.0-win-x64.msi", "Finora_1.0.0_win-x64.msi"]
+        {
+            assert!(!asset_name_matches(other, Kind::Msi, "x86_64"), "{other}");
+        }
+        assert!(!asset_name_matches("finora-1.0.0-amd64.deb", Kind::Deb, "x86_64"));
+        assert!(!asset_name_matches("Finora_1.0.0_amd64.deb", Kind::Appimage, "x86_64"));
+        let migrate = ["finora-migrate-1.0.0-win-x64.exe", "finora-migrate-1.0.0-mac-arm64", "finora-migrate-1.0.0-linux-x86_64.zip"];
+        for kind in kinds {
+            assert_eq!(pick_asset(&migrate, |n| n, kind, "x86_64"), None);
+        }
     }
 
     #[test]
     fn only_plain_names_are_safe() {
-        assert!(safe_asset_name("Kasboek-0.30.0-win-x64.msi"));
+        assert!(safe_asset_name("Finora-0.30.0-win-x64.msi"));
         for bad in ["", ".", "..", "a/b.msi", "a\\b.msi", "a b.msi", "../x.msi", "é.msi", "a\0.msi", "a:b.msi"] {
             assert!(!safe_asset_name(bad), "{bad:?}");
         }

@@ -46,7 +46,7 @@ fn a_second_computer_joins_through_a_folder_and_edits_travel_both_ways() {
     a.call("accounts.create", json!({ "name": "Everyday", "kind": "current", "currency": "EUR", "openingBalanceCents": 100 })).unwrap();
     let status = a.call("sync.start", json!({})).unwrap();
     assert_eq!((status["state"].as_str(), status["kind"].as_str(), status["error"].is_null()), (Some("on"), Some("folder"), true));
-    assert!(folder.join("Kasboek sync").join("group.json").is_file());
+    assert!(folder.join("Finora sync").join("group.json").is_file());
     // The secrets are not in what the screens get.
     assert!(!status.to_string().contains("syncKey"));
 
