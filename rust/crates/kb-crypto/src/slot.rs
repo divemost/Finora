@@ -1,10 +1,11 @@
 //! Key slots: the master key wrapped by a key derived from one credential. Port of the slot part of src/core/crypto.ts.
 //!
 //! Password slots use Argon2id (legacy ones scrypt, opened and then re-made by the caller). The recovery key is a
-//! high-entropy secret, so its slot uses HKDF-SHA256 with the info string `kasboek:slot`.
+//! high-entropy secret, so its slot uses HKDF-SHA256 with the `slot_hkdf` info string of the [`FormatIds`].
 use crate::aead::{hkdf, seal, seal_with_iv, unseal, Sealed};
 use crate::encoding::base64_decode;
 use crate::error::CryptoError;
+use crate::format::{FormatIds, FINORA};
 use crate::{random_bytes, Key, Master};
 use argon2::{Algorithm, Argon2, Params, Version};
 use serde::{Deserialize, Serialize};
@@ -43,10 +44,10 @@ pub enum SlotKind {
 
 impl SlotKind {
     /// The associated data of the sealed master key.
-    pub fn label(self) -> &'static str {
+    pub fn label(self, ids: &FormatIds) -> &'static str {
         match self {
-            Self::Password => "kasboek:slot:password",
-            Self::Recovery => "kasboek:slot:recovery",
+            Self::Password => ids.slot_password,
+            Self::Recovery => ids.slot_recovery,
         }
     }
 }
@@ -62,7 +63,6 @@ pub struct Argon2Cost {
 /// 128 MiB, 3 passes, 4 lanes (`PASSWORD_KDF` in crypto.ts).
 pub const PASSWORD_KDF: Argon2Cost = Argon2Cost { m: 128 * 1024, t: 3, p: 4 };
 
-const HKDF_SLOT_INFO: &str = "kasboek:slot";
 /// Node's `maxmem` for scrypt in deriveSlotKey.
 const SCRYPT_MAXMEM: u128 = 256 * 1024 * 1024;
 
@@ -82,9 +82,14 @@ pub fn exceeds_import_cost(kdf: &Kdf) -> bool {
 
 /// The key that wraps the master key. Costs are capped so a crafted file can't make the app hang or run out of memory.
 pub fn derive_slot_key(secret: &str, kdf: &Kdf) -> Result<Key, CryptoError> {
+    derive_slot_key_with_ids(&FINORA, secret, kdf)
+}
+
+/// `derive_slot_key` for the format `ids`.
+pub fn derive_slot_key_with_ids(ids: &FormatIds, secret: &str, kdf: &Kdf) -> Result<Key, CryptoError> {
     let mut out = Zeroizing::new([0u8; 32]);
     match kdf {
-        Kdf::Hkdf { salt } => return Ok(hkdf(secret.as_bytes(), &salt_bytes(salt)?, HKDF_SLOT_INFO)),
+        Kdf::Hkdf { salt } => return Ok(hkdf(secret.as_bytes(), &salt_bytes(salt)?, ids.slot_hkdf)),
         Kdf::Argon2id { m, t, p, salt } => {
             if *m > 1024 * 1024 || *t > 10 || *p > 16 || *m < 8 * *p {
                 return Err(CryptoError::Unsupported);
@@ -115,13 +120,18 @@ pub fn derive_slot_key(secret: &str, kdf: &Kdf) -> Result<Key, CryptoError> {
 
 /// Wraps the master key with a password (Argon2id, `cost`) or a high-entropy secret such as the recovery key (HKDF).
 pub fn make_slot_with(master: &[u8; 32], secret: &str, kind: SlotKind, cost: Argon2Cost) -> Result<Slot, CryptoError> {
+    make_slot_with_ids(&FINORA, master, secret, kind, cost)
+}
+
+/// `make_slot_with` for the format `ids`.
+pub fn make_slot_with_ids(ids: &FormatIds, master: &[u8; 32], secret: &str, kind: SlotKind, cost: Argon2Cost) -> Result<Slot, CryptoError> {
     let salt = crate::encoding::base64_encode(&random_bytes::<16>());
     let kdf = match kind {
         SlotKind::Password => Kdf::Argon2id { m: cost.m, t: cost.t, p: cost.p, salt },
         SlotKind::Recovery => Kdf::Hkdf { salt },
     };
-    let key = derive_slot_key(secret, &kdf)?;
-    Ok(Slot { sealed: seal(&key, master, kind.label()), kdf })
+    let key = derive_slot_key_with_ids(ids, secret, &kdf)?;
+    Ok(Slot { sealed: seal(&key, master, kind.label(ids)), kdf })
 }
 
 pub fn make_slot(master: &[u8; 32], secret: &str, kind: SlotKind) -> Result<Slot, CryptoError> {
@@ -143,7 +153,7 @@ pub fn make_slot_fixed(
         SlotKind::Recovery => Kdf::Hkdf { salt },
     };
     let key = derive_slot_key(secret, &kdf)?;
-    Ok(Slot { sealed: seal_with_iv(&key, master, kind.label(), iv), kdf })
+    Ok(Slot { sealed: seal_with_iv(&key, master, kind.label(&FINORA), iv), kdf })
 }
 
 /// True for slots made with an older, weaker setting; they are re-made after the next unlock.
@@ -153,8 +163,13 @@ pub fn slot_needs_upgrade(slot: &Slot) -> bool {
 
 /// `Ok(None)` if the secret is wrong. `Err` if the slot's KDF settings are refused or the master key has a wrong size.
 pub fn open_slot(slot: &Slot, secret: &str, kind: SlotKind) -> Result<Option<Master>, CryptoError> {
-    let key = derive_slot_key(secret, &slot.kdf)?;
-    let Some(plain) = unseal(&key, &slot.sealed, kind.label()) else {
+    open_slot_with_ids(&FINORA, slot, secret, kind)
+}
+
+/// `open_slot` for the format `ids`.
+pub fn open_slot_with_ids(ids: &FormatIds, slot: &Slot, secret: &str, kind: SlotKind) -> Result<Option<Master>, CryptoError> {
+    let key = derive_slot_key_with_ids(ids, secret, &slot.kdf)?;
+    let Some(plain) = unseal(&key, &slot.sealed, kind.label(ids)) else {
         return Ok(None);
     };
     let master: [u8; 32] = plain.as_slice().try_into().map_err(|_| CryptoError::Corrupt)?;
@@ -218,7 +233,7 @@ mod tests {
     fn scrypt_slot_opens_and_is_flagged_for_upgrade() {
         let kdf = Kdf::Scrypt { n: 1024, r: 8, p: 1, salt: "AAECAwQFBgcICQoLDA0ODw==".into() };
         let key = derive_slot_key("pässword", &kdf).unwrap();
-        let slot = Slot { sealed: seal(&key, &[9u8; 32], SlotKind::Password.label()), kdf };
+        let slot = Slot { sealed: seal(&key, &[9u8; 32], SlotKind::Password.label(&FINORA)), kdf };
         assert!(slot_needs_upgrade(&slot));
         assert_eq!(*open_slot(&slot, "pässword", SlotKind::Password).unwrap().unwrap(), [9u8; 32]);
     }
