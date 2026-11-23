@@ -819,7 +819,7 @@ fn parse_batches(v: &Value) -> Vec<Batch> {
 fn done_texts(cat: &Catalog, fmt: &crate::format::Formats, d: &Done) -> (String, Vec<String>, String) {
     let r = &d.result;
     let mut lines = Vec::new();
-    if let (Some(date), Some(kasboek)) = (r["lastDate"].as_str(), r["balanceOnLastDate"].as_i64()) {
+    if let (Some(date), Some(finora)) = (r["lastDate"].as_str(), r["balanceOnLastDate"].as_i64()) {
         let day = fmt.date(date);
         let bank = &r["bankBalance"];
         if let Some(cents) = bank["balanceCents"].as_i64() {
@@ -839,7 +839,7 @@ fn done_texts(cat: &Catalog, fmt: &crate::format::Formats, d: &Done) -> (String,
                 });
             }
         } else {
-            lines.push(cat.tv("balance.kasboekOn", &[("date", &day), ("amount", &fmt.money(kasboek, &d.currency))]));
+            lines.push(cat.tv("balance.finoraOn", &[("date", &day), ("amount", &fmt.money(finora, &d.currency))]));
         }
         let (paired, suggested) = (r["transfersPaired"].as_i64().unwrap_or(0), r["transfersSuggested"].as_i64().unwrap_or(0));
         let mut transfers = Vec::new();

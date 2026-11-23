@@ -1,7 +1,7 @@
 [package]
 name = "kb-session"
 version = "0.0.0"
-description = "Kasboek account and session: unlock, lock, throttle, 2FA, recovery, account.json, erase/restore, Electron safeStorage decoder"
+description = "Finora account and session: unlock, lock, throttle, 2FA, recovery, account.json, erase/restore, Electron safeStorage decoder"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

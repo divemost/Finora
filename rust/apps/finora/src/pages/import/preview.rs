@@ -161,7 +161,7 @@ impl Preview {
         })
     }
 
-    /// Every row of the file is already in Kasboek: there is nothing to import.
+    /// Every row of the file is already in Finora: there is nothing to import.
     pub fn all_known(&self) -> bool {
         let s = &self.stats;
         self.mapping.is_some()

@@ -1,7 +1,7 @@
 [package]
 name = "kb-import"
 version = "0.0.0"
-description = "Kasboek import engine without storage: CSV decoding, column mapping and normalising, the CAMT.052/053/054 reader, fingerprints, duplicate detection, reconciliation"
+description = "Finora import engine without storage: CSV decoding, column mapping and normalising, the CAMT.052/053/054 reader, fingerprints, duplicate detection, reconciliation"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

@@ -17,7 +17,7 @@ use zeroize::Zeroizing;
 pub const WRAP_MAGIC: &[u8; 4] = b"KBK1";
 const WRAP_LABEL: &str = "kasboek:oseal:wrap:v1";
 
-/// The two secrets Kasboek keeps in the store.
+/// The two secrets Finora keeps in the store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
     /// Our random 32-byte wrap key.

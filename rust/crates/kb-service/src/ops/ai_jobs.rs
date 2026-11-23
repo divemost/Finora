@@ -330,7 +330,7 @@ fn check(ctx: &JobCtx, job: &Job, stopped: &(dyn Fn() -> bool + Sync), sid: &str
     {
         return Err(AppError::new(
             "assistant.nothing_to_check",
-            format!("There is nothing for {name} to check: every row is already in Kasboek and no transactions of this account are uncategorised."),
+            format!("There is nothing for {name} to check: every row is already in Finora and no transactions of this account are uncategorised."),
         ));
     }
     // Shown in the assistant panel too: the reasoning as it comes, and the notes at the end.
@@ -584,7 +584,7 @@ fn read_pdf(ctx: &JobCtx, job: &Job, stopped: &(dyn Fn() -> bool + Sync), sid: &
         if outcome.accepted == 0 {
             return Err(no_rows(&name));
         }
-        // The balances Kasboek read from the statement itself come first.
+        // The balances Finora read from the statement itself come first.
         let balances = kb_pdf::statement::StatementBalances {
             opening: data.balances.opening.or(outcome.balances.opening),
             closing: data.balances.closing.or(outcome.balances.closing),

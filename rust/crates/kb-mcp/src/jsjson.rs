@@ -1,4 +1,4 @@
-//! `JSON.stringify` of JavaScript, for the config file of Claude Desktop: the text Kasboek writes must be the text the
+//! `JSON.stringify` of JavaScript, for the config file of Claude Desktop: the text Finora writes must be the text the
 //! TypeScript app writes. The differences to `serde_json` that matter are the order of keys (integer-like keys come first,
 //! ascending, as in a JavaScript object) and the form of numbers (`1.0` is `1`, `1e21` is `1e+21`). Strings escape the same
 //! characters in both.

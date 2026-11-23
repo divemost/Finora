@@ -1,4 +1,4 @@
-//! Component gallery of the Kasboek design system.
+//! Component gallery of the Finora design system.
 //!
 //!   kb-ui-gallery [--case NAME] [--theme light|dark] [--scale N] [--open modal] [--exit-after-ms N]   real window
 //!   kb-ui-gallery --shot CASE light|dark OUT.png [--scale N] [--tab N] [--keys "Tab,Down,Space"]

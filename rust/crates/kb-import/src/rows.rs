@@ -1,6 +1,6 @@
 //! The rows of an import (the pure part of `buildRows` in src/core/import.ts): each row's status (ready, duplicate, possible
 //! duplicate, problem, skipped), the fingerprint it is recognised by, the category a rule gives, and the bank balance the file
-//! ends with. The transactions already in Kasboek are reached through [`Ledger`].
+//! ends with. The transactions already in Finora are reached through [`Ledger`].
 use crate::csv::normalize::{CleanRow, RowIssue};
 use crate::error::ImportError;
 use crate::fingerprint::fingerprint;
@@ -70,7 +70,7 @@ pub struct Learned {
     pub description: String,
 }
 
-/// A transaction already in Kasboek, as far as duplicate detection looks at it.
+/// A transaction already in Finora, as far as duplicate detection looks at it.
 #[derive(Debug, Clone)]
 pub struct Existing {
     pub id: i64,
@@ -83,7 +83,7 @@ pub struct Existing {
     pub fingerprint: Option<String>,
 }
 
-/// The transactions of one account already in Kasboek, each list by id.
+/// The transactions of one account already in Finora, each list by id.
 pub trait Ledger {
     type Error: From<ImportError>;
     fn by_fingerprint(&self, account_id: i64, fingerprint: &str) -> Result<Vec<Existing>, Self::Error>;

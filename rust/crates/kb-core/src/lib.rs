@@ -1,4 +1,4 @@
-//! Kasboek core (milestone M2, first slice): the operation registry and `dispatch`, input validation like the zod
+//! Finora core (milestone M2, first slice): the operation registry and `dispatch`, input validation like the zod
 //! schemas of the app, and the business logic of the first operations (accounts, categories, settings, preferences,
 //! transactions, balances, exchange rates), ported one to one from `src/core`. Storage is behind the `kb-db` traits:
 //! this crate contains no SQL.

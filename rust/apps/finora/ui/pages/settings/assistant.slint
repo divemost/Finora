@@ -1,6 +1,6 @@
 // Settings -> Assistant (SettingsClaude.tsx, ModelPicker.tsx, ClaudeApps.tsx): the switch for the whole assistant, the provider with
 // its key and models, what the assistant may do by itself, and the Claude apps (MCP). The lists of rows are made by Rust
-// (pages/settings/assistant.rs); this file draws them. The dialogs (the key, a new provider, removing one, adding Kasboek to Claude
+// (pages/settings/assistant.rs); this file draws them. The dialogs (the key, a new provider, removing one, adding Finora to Claude
 // Desktop) are drawn over the whole window by `AssistantDialogs`, which `SettingsDialogs` (accounts.slint) places at the root.
 import { Theme, Icons, Label, Button, IconButton, Badge, Select, Switch, Input, PasswordInput, Field, FormDialog, ConfirmDialog, TextArea } from "@kb-ui";
 import { Tx } from "../../tx.slint";
@@ -36,7 +36,7 @@ export struct AiRow {
     action: string,
 }
 
-// What Claude Desktop or Claude Code say of Kasboek: its place, whether it is added and the buttons.
+// What Claude Desktop or Claude Code say of Finora: its place, whether it is added and the buttons.
 export struct McpApp {
     label: string,
     hint: string,
@@ -91,7 +91,7 @@ export global AssistantSettingsState {
     // Removing a provider.
     in-out property <bool> remove-open: false;
     in property <string> remove-title;
-    // Adding Kasboek to Claude Desktop, or taking it out ("" | "add" | "remove").
+    // Adding Finora to Claude Desktop, or taking it out ("" | "add" | "remove").
     in property <string> desktop-dialog: "";
     in property <string> desktop-title;
     in property <string> desktop-body;

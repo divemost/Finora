@@ -1,7 +1,7 @@
 //! Reads and writes account.json, sealed by the operating system. The seal binds the data to this computer and user:
 //! a copied file can't be opened elsewhere, even with the password. Port of src/main/security/account-store.ts.
 //!
-//! File: `{"format":"kasboek-account","version":2,"seal":"os"|"os-native"|"none","data":"<base64>"}`; `data` is the
+//! File: `{"format":"finora-account","version":2,"seal":"os"|"os-native"|"none","data":"<base64>"}`; `data` is the
 //! OS-sealed (or, for `none`, plain) JSON of the account. `os` and `os-native` are both opened with the configured
 //! [`OsSeal`], which refuses a blob it did not make (an Electron `v10`/`v11` value is `auth.other_device` here; the
 //! migration in `kb-oseal` turns it into `os-native`). A seal writes the value it reports in [`OsSeal::seal_value`].
@@ -39,7 +39,7 @@ pub struct AccountStore {
 fn other_device() -> SessionError {
     SessionError::new(
         "auth.other_device",
-        "This Kasboek data belongs to another computer or user account and can’t be opened here. Use Export on the old computer and Import here.",
+        "This Finora data belongs to another computer or user account and can’t be opened here. Use Export on the old computer and Import here.",
     )
 }
 
@@ -102,7 +102,7 @@ impl AccountStore {
         }
         let bytes = read_capped(&self.paths.account_file, MAX_ACCOUNT_FILE)?;
         let mut file: Value = serde_json::from_slice(&bytes).map_err(|e| SessionError::corrupt(e.to_string()))?;
-        if file.get("format").and_then(Value::as_str) != Some("kasboek-account") {
+        if file.get("format").and_then(Value::as_str) != Some("finora-account") {
             return Err(SessionError::corrupt("The account file is damaged."));
         }
         // Moved out of the parsed value, so the only copy of a plain (`none`) account text is one that is wiped.
@@ -126,7 +126,7 @@ impl AccountStore {
         serde_json::from_slice(&json).map_err(|_| {
             SessionError::new(
                 "auth.other_device",
-                "This Kasboek data can’t be opened here. It may come from another computer or user account: use Export on the old computer and Import here.",
+                "This Finora data can’t be opened here. It may come from another computer or user account: use Export on the old computer and Import here.",
             )
         })
     }
@@ -142,7 +142,7 @@ impl AccountStore {
             // Without the seal the master key of a passwordless account would be written as readable text.
             return Err(SessionError::new(
                 "auth.device_unprotected",
-                "Kasboek’s key can’t be protected on this computer right now, so the account was not saved.",
+                "Finora’s key can’t be protected on this computer right now, so the account was not saved.",
             ));
         }
         let json = Zeroizing::new(serde_json::to_vec(account).map_err(|_| SessionError::failed())?);
@@ -153,7 +153,7 @@ impl AccountStore {
         });
         // Base64 needs no escaping, so the text is built directly: no parsed copy of a plain account is left behind.
         let file = Zeroizing::new(format!(
-            r#"{{"format":"kasboek-account","version":2,"seal":"{}","data":"{}"}}"#,
+            r#"{{"format":"finora-account","version":2,"seal":"{}","data":"{}"}}"#,
             if os { self.seal.seal_value() } else { SEAL_NONE },
             *data
         ));

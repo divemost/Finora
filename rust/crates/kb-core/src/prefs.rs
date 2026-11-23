@@ -163,7 +163,7 @@ impl PrefsFile {
             }
         }
         prefs.insert("formats".into(), Value::Object(formats));
-        // First start: follow the system language when Kasboek has it.
+        // First start: follow the system language when Finora has it.
         let stored = raw.get("language");
         let known = stored.and_then(Value::as_str).is_some_and(|l| LANGUAGES.contains(&l));
         if !truthy(stored) || !known {

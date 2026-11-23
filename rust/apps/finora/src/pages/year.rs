@@ -153,7 +153,7 @@ impl Page {
         let input = json!({
             "filter": { "from": format!("{year}-01-01"), "to": format!("{year}-12-31") },
             "labels": labels,
-            "defaultName": format!("Kasboek {year}.csv"),
+            "defaultName": format!("Finora {year}.csv"),
         });
         ui.global::<YearState>().set_exporting(true);
         self.op("export.csv", input, |p, res| {

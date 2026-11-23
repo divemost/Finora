@@ -132,7 +132,7 @@ pub fn local_to_utc(wall: i64, zone: &dyn LocalZone) -> i64 {
     }
 }
 
-/// `timeFromName`: the time in a name like `kasboek-backup-2026-11-13_092130.kasboek` (local time), or `None`.
+/// `timeFromName`: the time in a name like `finora-backup-2026-11-13_092130.kasboek` (local time), or `None`.
 pub fn time_from_name(name: &str, zone: &dyn LocalZone) -> Option<i64> {
     let b = name.as_bytes();
     let digits = |at: usize, n: usize| b.get(at..at + n).filter(|p| p.iter().all(u8::is_ascii_digit));
@@ -159,9 +159,9 @@ pub fn stamp(utc_ms: i64, zone: &dyn LocalZone) -> String {
     format!("{y}-{m:02}-{d:02}_{:02}{:02}{:02}", rem / HOUR, rem / 60_000 % 60, rem / 1000 % 60)
 }
 
-/// `^kasboek-backup-[0-9_-]+\.kasboek$`: the names of the automatic backups, and nothing else is touched.
+/// `^finora-backup-[0-9_-]+\.kasboek$`: the names of the automatic backups, and nothing else is touched.
 pub fn is_auto_backup_name(name: &str) -> bool {
-    let Some(rest) = name.strip_prefix("kasboek-backup-") else { return false };
+    let Some(rest) = name.strip_prefix("finora-backup-") else { return false };
     let Some(middle) = rest.strip_suffix(".kasboek") else { return false };
     !middle.is_empty() && middle.bytes().all(|c| c.is_ascii_digit() || c == b'_' || c == b'-')
 }
@@ -221,11 +221,11 @@ mod tests {
     #[test]
     fn names_are_read_as_local_time() {
         let utc = FixedZone(0);
-        assert_eq!(time_from_name("kasboek-backup-2026-11-13_092130.kasboek", &utc), Some(1_794_561_690_000));
+        assert_eq!(time_from_name("finora-backup-2026-11-13_092130.kasboek", &utc), Some(1_794_561_690_000));
         // Amsterdam in November is one hour ahead: the same name is an hour earlier in UTC.
-        assert_eq!(time_from_name("kasboek-backup-2026-11-13_092130.kasboek", &FixedZone(60)), Some(1_794_561_690_000 - H));
+        assert_eq!(time_from_name("finora-backup-2026-11-13_092130.kasboek", &FixedZone(60)), Some(1_794_561_690_000 - H));
         assert_eq!(time_from_name("other.kasboek", &utc), None);
-        assert_eq!(time_from_name("kasboek-backup-2026-11-13_0921.kasboek", &utc), None);
+        assert_eq!(time_from_name("finora-backup-2026-11-13_0921.kasboek", &utc), None);
         // The pattern is searched anywhere in the name, the first fit wins.
         assert_eq!(time_from_name("x1999-01-01_000000-2026-11-13_092130", &utc), Some(915_148_800_000));
         // `new Date` rolls an impossible date over, and reads a year below 100 as 19xx.
@@ -275,12 +275,12 @@ mod tests {
     }
 
     #[test]
-    fn only_the_names_kasboek_gave_are_backups() {
-        assert!(is_auto_backup_name("kasboek-backup-2026-11-13_092130.kasboek"));
-        assert!(!is_auto_backup_name("kasboek-backup-.kasboek"));
-        assert!(!is_auto_backup_name("kasboek-export-2026-11-13_092130.kasboek"));
-        assert!(!is_auto_backup_name("kasboek-backup-../x.kasboek"));
-        assert!(!is_auto_backup_name("kasboek-backup-1.kasboek\n"));
-        assert!(!is_auto_backup_name("kasboek-backup-1.kasboek.partial"));
+    fn only_the_names_finora_gave_are_backups() {
+        assert!(is_auto_backup_name("finora-backup-2026-11-13_092130.kasboek"));
+        assert!(!is_auto_backup_name("finora-backup-.kasboek"));
+        assert!(!is_auto_backup_name("finora-export-2026-11-13_092130.kasboek"));
+        assert!(!is_auto_backup_name("finora-backup-../x.kasboek"));
+        assert!(!is_auto_backup_name("finora-backup-1.kasboek\n"));
+        assert!(!is_auto_backup_name("finora-backup-1.kasboek.partial"));
     }
 }

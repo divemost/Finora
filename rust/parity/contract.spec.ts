@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { MockState } from './electron-mock'
+import { fromTs } from './brand'
 import { dumpContract } from './dump-contract'
 
 const state = vi.hoisted((): MockState => ({ userData: '', db: null, unlocked: false, languages: ['en'] }))
@@ -18,7 +19,7 @@ const FILE = resolve(import.meta.dirname, '../crates/kb-core/contract.json')
 describe('contract.json', () => {
   it('matches the contract of the app (154 operations)', async () => {
     const { allOps } = await import('../../src/main/ipc')
-    const dumped = dumpContract(allOps) as { opCount: number; enums: { currencies: string[] } }
+    const dumped = fromTs(dumpContract(allOps)) as { opCount: number; enums: { currencies: string[] } }
     expect(dumped.opCount).toBe(154)
     const text = JSON.stringify(dumped, null, 2) + '\n'
     if (process.env.KB_WRITE_CONTRACT === '1') writeFileSync(FILE, text)

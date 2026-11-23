@@ -15,11 +15,11 @@ pub const TIME_LIMIT: Duration = Duration::from_secs(4 * 60);
 /// Model calls at the same time: a big file is handled in parts.
 pub const PARALLEL: usize = 3;
 
-/// The longest one model call may take (`limitMs`). Debug builds only: `KASBOEK_CHECK_LIMIT_MS` makes it shorter, to test what
+/// The longest one model call may take (`limitMs`). Debug builds only: `FINORA_CHECK_LIMIT_MS` makes it shorter, to test what
 /// happens when a part runs out of time.
 pub fn limit() -> Duration {
     if cfg!(debug_assertions) {
-        if let Some(ms) = std::env::var("KASBOEK_CHECK_LIMIT_MS").ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|ms| *ms > 0) {
+        if let Some(ms) = std::env::var("FINORA_CHECK_LIMIT_MS").ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|ms| *ms > 0) {
             return Duration::from_millis(ms);
         }
     }

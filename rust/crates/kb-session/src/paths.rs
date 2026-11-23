@@ -17,7 +17,7 @@ impl Paths {
     pub fn in_dir(dir: &Path) -> Self {
         Self {
             data_dir: dir.to_path_buf(),
-            db_file: dir.join("kasboek.db"),
+            db_file: dir.join("finora.db"),
             account_file: dir.join("account.json"),
             electron_backup_file: dir.join("account.electron.json"),
             legacy_keystore_file: dir.join("keystore.json"),

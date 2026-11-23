@@ -24,7 +24,7 @@ impl Harness {
         kb_ui::wire_rules!(&ui);
         let prefs = Prefs { theme: theme.into(), language: lang.into(), ..Prefs::default() };
         let cfg = Config {
-            data_dir: std::env::temp_dir().join("kasboek-p6-test"),
+            data_dir: std::env::temp_dir().join("finora-p6-test"),
             today: (2026, 11, 14),
             #[cfg(feature = "dev-start")]
             fake_device: false,

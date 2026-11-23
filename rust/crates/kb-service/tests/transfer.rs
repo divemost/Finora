@@ -340,25 +340,25 @@ fn the_page_names_a_backup_never_a_path() {
     std::fs::create_dir(&folder).unwrap();
     let b = rig(PASSWORD_B, vec![Some(folder.clone())]);
     b.account("Checking");
-    assert_eq!(b.call("backup.pick", json!({ "name": "kasboek-backup-1.kasboek" })).unwrap_err().code, "backup.not_found");
+    assert_eq!(b.call("backup.pick", json!({ "name": "finora-backup-1.kasboek" })).unwrap_err().code, "backup.not_found");
     b.call("backup.chooseFolder", json!({})).unwrap();
     // A backup that is there can be picked, and imported.
     let made = b.call("backup.runNow", json!({})).unwrap();
     let name = Path::new(made["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap().to_owned();
-    assert_eq!(name, "kasboek-backup-2026-11-14_100000.kasboek");
-    std::fs::create_dir(folder.join("kasboek-backup-9.kasboek")).unwrap();
-    std::fs::write(out.path().join("kasboek-backup-8.kasboek"), b"outside").unwrap();
+    assert_eq!(name, "finora-backup-2026-11-14_100000.kasboek");
+    std::fs::create_dir(folder.join("finora-backup-9.kasboek")).unwrap();
+    std::fs::write(out.path().join("finora-backup-8.kasboek"), b"outside").unwrap();
     for bad in [
-        "../kasboek-backup-8.kasboek",
-        "..\\kasboek-backup-8.kasboek",
+        "../finora-backup-8.kasboek",
+        "..\\finora-backup-8.kasboek",
         "/etc/passwd",
-        "kasboek-backup-8.kasboek/../kasboek-backup-8.kasboek",
-        "kasboek-backup-1.kasboek",
-        "kasboek-backup-9.kasboek",
-        "kasboek-backup-.kasboek",
-        "kasboek-export-2026-11-14_100000.kasboek",
-        "kasboek-backup-2026-11-14_100000.kasboek.partial",
-        "kasboek-backup-2026-11-14_100000.kasboek\n",
+        "finora-backup-8.kasboek/../finora-backup-8.kasboek",
+        "finora-backup-1.kasboek",
+        "finora-backup-9.kasboek",
+        "finora-backup-.kasboek",
+        "finora-export-2026-11-14_100000.kasboek",
+        "finora-backup-2026-11-14_100000.kasboek.partial",
+        "finora-backup-2026-11-14_100000.kasboek\n",
     ] {
         assert_eq!(b.call("backup.pick", json!({ "name": bad })).unwrap_err().code, "backup.not_found", "{bad:?}");
     }
@@ -384,7 +384,7 @@ fn backups_are_thinned_out_by_tier_on_a_fixed_clock() {
     const D: i64 = 24 * H;
     let zone = FixedZone(0);
     let seed = |ago: i64| {
-        let name = format!("kasboek-backup-{}.kasboek", stamp(T0 - ago, &zone));
+        let name = format!("finora-backup-{}.kasboek", stamp(T0 - ago, &zone));
         std::fs::write(folder.join(&name), b"x").unwrap();
         name
     };
@@ -396,11 +396,11 @@ fn backups_are_thinned_out_by_tier_on_a_fixed_clock() {
     let ancient = seed(400 * D);
     // Someone else's files are never touched, listed, or counted.
     std::fs::write(folder.join("notes.txt"), b"mine").unwrap();
-    std::fs::write(folder.join("kasboek-export-2026-01-01_000000.kasboek"), b"mine").unwrap();
+    std::fs::write(folder.join("finora-export-2026-01-01_000000.kasboek"), b"mine").unwrap();
 
     let made = b.call("backup.runNow", json!({})).unwrap();
     let new = Path::new(made["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap().to_owned();
-    assert_eq!(new, "kasboek-backup-2026-11-14_100000.kasboek");
+    assert_eq!(new, "finora-backup-2026-11-14_100000.kasboek");
     let list = b.call("backup.list", json!({})).unwrap();
     let rows: Vec<(String, String)> =
         list.as_array().unwrap().iter().map(|e| (e["name"].as_str().unwrap().to_owned(), e["tier"].as_str().unwrap().to_owned())).collect();
@@ -420,7 +420,7 @@ fn backups_are_thinned_out_by_tier_on_a_fixed_clock() {
     for gone in [daily_drop, monthly_drop, ancient] {
         assert!(!folder.join(gone).exists());
     }
-    assert!(folder.join("notes.txt").exists() && folder.join("kasboek-export-2026-01-01_000000.kasboek").exists());
+    assert!(folder.join("notes.txt").exists() && folder.join("finora-export-2026-01-01_000000.kasboek").exists());
     // The status remembers the backup.
     let status = b.call("backup.status", json!({})).unwrap();
     assert_eq!(status["lastBackupAt"], "2026-11-14T10:00:00.000Z");
@@ -450,9 +450,9 @@ fn file_names_follow_the_local_clock_through_a_daylight_saving_change() {
     let name_of = |made: Value| Path::new(made["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap().to_owned();
     // 2026-03-29T00:59:59Z is 01:59:59 in Amsterdam, a second later it is 03:00:00.
     b.clock.set(1_774_746_000_000 - 1000);
-    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "kasboek-backup-2026-03-29_015959.kasboek");
+    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "finora-backup-2026-03-29_015959.kasboek");
     b.clock.set(1_774_746_000_000);
-    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "kasboek-backup-2026-03-29_030000.kasboek");
+    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "finora-backup-2026-03-29_030000.kasboek");
     // Listing reads the names back as local time: both are exactly the instants they were made.
     let list = b.call("backup.list", json!({})).unwrap();
     assert_eq!(list[0]["createdAt"], "2026-03-29T01:00:00.000Z");
@@ -517,7 +517,7 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     b.call("backup.configureAuto", json!({ "enabled": true })).unwrap();
     wait_for("the first backup", || b.events().iter().any(|e| matches!(e, AppEvent::BackupCompleted { .. })));
     let first = names_in(&folder);
-    assert_eq!(first, ["kasboek-backup-2026-11-14_100000.kasboek"]);
+    assert_eq!(first, ["finora-backup-2026-11-14_100000.kasboek"]);
     assert!(b.events().contains(&AppEvent::BackupCompleted { file: folder.join(&first[0]).to_string_lossy().into_owned() }));
     // The timers of the changes made so far (choosing the folder) run out first.
     std::thread::sleep(Duration::from_millis(300));
@@ -526,7 +526,7 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     b.clock.advance(5000);
     b.account("Checking");
     b.call("transactions.delete", json!({ "ids": [999] })).unwrap();
-    let second = folder.join("kasboek-backup-2026-11-14_100005.kasboek").to_string_lossy().into_owned();
+    let second = folder.join("finora-backup-2026-11-14_100005.kasboek").to_string_lossy().into_owned();
     wait_for("the backup after a change", || b.events().contains(&AppEvent::BackupCompleted { file: second.clone() }));
     assert_eq!(names_in(&folder).len(), 2);
 
@@ -612,7 +612,7 @@ fn export_and_import_need_a_login_and_a_cancelled_dialog_does_nothing() {
         assert_eq!(b.call(op, json!({})).unwrap_err().code, "auth.locked", "{op}");
     }
     let e = b.call("transfer.pick", json!({})).unwrap_err();
-    assert_eq!((e.code.as_str(), e.message.as_str()), ("auth.locked", "Unlock Kasboek first."));
+    assert_eq!((e.code.as_str(), e.message.as_str()), ("auth.locked", "Unlock Finora first."));
     assert_eq!(b.call("transfer.import", json!({ "token": "t" })).unwrap_err().code, "auth.locked");
     drop(out);
 }
@@ -810,20 +810,17 @@ fn the_backup_folder_lists_only_plain_files_and_sweeps_old_partial_files() {
     std::fs::create_dir(&folder).unwrap();
     let b = rig(PASSWORD_B, vec![Some(folder.clone())]);
     b.call("backup.chooseFolder", json!({})).unwrap();
-    std::fs::write(folder.join("kasboek-backup-2026-11-13_100000.kasboek"), b"x").unwrap();
-    std::os::unix::fs::symlink("/etc/hostname", folder.join("kasboek-backup-2026-11-12_100000.kasboek")).unwrap();
-    std::fs::create_dir(folder.join("kasboek-backup-2026-11-11_100000.kasboek")).unwrap();
+    std::fs::write(folder.join("finora-backup-2026-11-13_100000.kasboek"), b"x").unwrap();
+    std::os::unix::fs::symlink("/etc/hostname", folder.join("finora-backup-2026-11-12_100000.kasboek")).unwrap();
+    std::fs::create_dir(folder.join("finora-backup-2026-11-11_100000.kasboek")).unwrap();
     let listed: Vec<String> =
         b.call("backup.list", json!({})).unwrap().as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap().to_owned()).collect();
-    assert_eq!(listed, ["kasboek-backup-2026-11-13_100000.kasboek"]);
+    assert_eq!(listed, ["finora-backup-2026-11-13_100000.kasboek"]);
     // A link is no backup to pick either.
-    assert_eq!(b.call("backup.pick", json!({ "name": "kasboek-backup-2026-11-12_100000.kasboek" })).unwrap_err().code, "backup.not_found");
+    assert_eq!(b.call("backup.pick", json!({ "name": "finora-backup-2026-11-12_100000.kasboek" })).unwrap_err().code, "backup.not_found");
     // Partial files: the old one goes with the next backup, the young one (a write in progress) and other names stay.
-    let (old, young, other) = (
-        folder.join("kasboek-backup-x.kasboek.1.partial"),
-        folder.join("kasboek-backup-y.kasboek.2.partial"),
-        folder.join("notes.partial"),
-    );
+    let (old, young, other) =
+        (folder.join("finora-backup-x.kasboek.1.partial"), folder.join("finora-backup-y.kasboek.2.partial"), folder.join("notes.partial"));
     for f in [&old, &young, &other] {
         std::fs::write(f, b"x").unwrap();
     }

@@ -1,7 +1,7 @@
 [package]
 name = "finora"
 version = "0.22.0"
-description = "Kasboek, the native app: window, start-up, Lock, Setup and Overview on the design system, over the AppService seam"
+description = "Finora, the native app: window, start-up, Lock, Setup and Overview on the design system, over the AppService seam"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

@@ -155,7 +155,7 @@ pub fn check_password(pw: &str) -> PasswordCheck {
         issues.push(PasswordIssue::Common);
     }
     let lower = pw.to_lowercase();
-    if ["kasboek", "k@sb0ek", "kasb0ek"].iter().any(|n| lower.contains(n)) {
+    if ["finora", "f1nora", "fin0ra"].iter().any(|n| lower.contains(n)) {
         issues.push(PasswordIssue::AppName);
     }
     if !pw.is_empty() && has_pattern(pw) {

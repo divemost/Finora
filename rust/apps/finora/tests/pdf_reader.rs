@@ -1,4 +1,4 @@
-//! The PDF reader process of the app: `kasboek --pdf-reader`, run as the real binary. It must be the very first thing `main` does (no
+//! The PDF reader process of the app: `finora --pdf-reader`, run as the real binary. It must be the very first thing `main` does (no
 //! window, no log, no preferences, no data folder), read the PDF from stdin and answer in JSON lines; and the service that starts
 //! it (`import.analyzePdf`) must come to the same previews and error codes with it. The memory cap (1 GiB, the allocator is
 //! installed in this binary only) is reached with a decompression bomb. Everything here is invented; no PDF text is printed.

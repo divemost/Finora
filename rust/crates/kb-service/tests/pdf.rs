@@ -122,7 +122,7 @@ fn a_statement_is_read_in_the_reader_process_and_opens_a_session_that_commits() 
     assert_eq!(preview["fileKind"], "pdf");
     assert_eq!(preview["encoding"], "pdf");
     assert_eq!(preview["pdf"]["pages"], 3);
-    assert_eq!(preview["pdf"]["readBy"], "kasboek");
+    assert_eq!(preview["pdf"]["readBy"], "finora");
     assert_eq!(preview["pdf"]["tableFound"], true);
     assert_eq!(preview["pdf"]["reconciliation"]["differenceCents"], 0.0);
     assert_eq!(preview["stats"]["ready"], 4);

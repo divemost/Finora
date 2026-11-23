@@ -54,7 +54,7 @@ fn headers(p: &ActiveProvider, with_key: bool) -> Vec<(String, String)> {
     }
     // OpenRouter asks apps to identify themselves; only the app's name is sent.
     if p.preset().id == "openrouter" {
-        h.push(("x-title".to_owned(), "Kasboek".to_owned()));
+        h.push(("x-title".to_owned(), "Finora".to_owned()));
     }
     h
 }
@@ -315,7 +315,7 @@ pub fn explain_provider_error(err: &ProviderFailure, name: &str) -> String {
                 s => format!("{name} returned an error ({s}){detail}. Try again."),
             }
         }
-        ProviderFailure::ToolArguments => format!("{name} sent a reply Kasboek couldn’t read. Try again, or try another model."),
+        ProviderFailure::ToolArguments => format!("{name} sent a reply Finora couldn’t read. Try again, or try another model."),
         ProviderFailure::Unreadable | ProviderFailure::Cancelled => format!("Something went wrong talking to {name}."),
     }
 }

@@ -380,7 +380,7 @@ pub fn read_camt(bytes: &[u8], max_rows: usize) -> Result<Vec<CamtStatement>, Im
     let doc = parse_xml(&text).map_err(|e| match e.failure {
         XmlFailure::Dtd => ImportError::new(
             "import.xml_dtd",
-            "This XML file contains a DTD or entity definitions, which Kasboek does not read. Bank statements do not need them.",
+            "This XML file contains a DTD or entity definitions, which Finora does not read. Bank statements do not need them.",
         ),
         XmlFailure::TooLarge => too_large(),
         XmlFailure::Broken => broken(),

@@ -1,12 +1,12 @@
 //! Where sync files live: a folder that a cloud app keeps in step, or a WebDAV server (Nextcloud, ownCloud, Synology, QNAP, Koofr,
 //! pCloud, a NAS, ...). Only encrypted files go there either way. Port of src/core/sync-store.ts and sync-store-folder.ts.
-//! Paths are relative to the "Kasboek sync" folder, with "/" between parts.
+//! Paths are relative to the "Finora sync" folder, with "/" between parts.
 use crate::error::{SyncError, SyncResult};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-pub const SYNC_DIR: &str = "Kasboek sync";
+pub const SYNC_DIR: &str = "Finora sync";
 
 /// One entry of a folder listing.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,9 +33,9 @@ pub trait SyncStore {
     fn remove(&self, path: &str) -> SyncResult<()>;
 }
 
-/// A failure that is not one of the store's own codes: told as `Sync failed: ..., Kasboek will try again`.
+/// A failure that is not one of the store's own codes: told as `Sync failed: ..., Finora will try again`.
 pub(crate) fn io_failure(e: impl std::fmt::Display) -> SyncError {
-    SyncError::new("sync.failed", format!("Sync failed: {e}. Kasboek will try again."))
+    SyncError::new("sync.failed", format!("Sync failed: {e}. Finora will try again."))
 }
 
 /// Eight random lowercase hex digits, for the names of partial files.
@@ -50,7 +50,7 @@ pub struct FolderStore {
 }
 
 impl FolderStore {
-    /// `folder` is the folder the person chose; the files go into "Kasboek sync" inside it.
+    /// `folder` is the folder the person chose; the files go into "Finora sync" inside it.
     pub fn new(folder: &Path) -> Self {
         Self { label: folder.to_string_lossy().into_owned(), root: folder.join(SYNC_DIR) }
     }

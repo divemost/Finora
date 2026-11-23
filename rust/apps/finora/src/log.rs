@@ -47,8 +47,8 @@ pub fn mark(what: &str) {
     }
     let ms = l.t0.elapsed().as_secs_f64() * 1000.0 + l.before_main_ms.unwrap_or(0.0);
     let line = format!("{ms:6.0} ms  {what}");
-    // KASBOEK_STARTUP_TRACE=1: print each milestone as it happens (also shows where a start hangs).
-    if std::env::var_os("KASBOEK_STARTUP_TRACE").is_some() {
+    // FINORA_STARTUP_TRACE=1: print each milestone as it happens (also shows where a start hangs).
+    if std::env::var_os("FINORA_STARTUP_TRACE").is_some() {
         eprintln!("{line}");
     }
     l.lines.push(line);

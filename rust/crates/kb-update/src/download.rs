@@ -194,7 +194,7 @@ mod tests {
     }
 
     fn job<'a>(dir: &'a Path, sha256: &'a str, size: Option<u64>) -> Download<'a> {
-        Download { dir, name: "Kasboek-1.0.0-win-x64.msi", sha256, size }
+        Download { dir, name: "Finora-1.0.0-win-x64.msi", sha256, size }
     }
 
     fn files(dir: &Path) -> Vec<String> {
@@ -215,10 +215,10 @@ mod tests {
             &|| false,
         )
         .unwrap();
-        assert_eq!(path, dir.path().join("Kasboek-1.0.0-win-x64.msi"));
+        assert_eq!(path, dir.path().join("Finora-1.0.0-win-x64.msi"));
         assert_eq!(fs::read(&path).unwrap(), data);
         assert_eq!(seen.get(), (10_000, Some(10_000)));
-        assert_eq!(files(dir.path()), ["Kasboek-1.0.0-win-x64.msi"]);
+        assert_eq!(files(dir.path()), ["Finora-1.0.0-win-x64.msi"]);
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&path).unwrap().permissions()) & 0o777, 0o600);
         assert_eq!(verify_file(&path, &sha(&data)), Ok(()));
@@ -234,12 +234,12 @@ mod tests {
     #[test]
     fn a_wrong_checksum_deletes_the_file_and_the_old_one_stays() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join("Kasboek-1.0.0-win-x64.msi"), b"old").unwrap();
+        fs::write(dir.path().join("Finora-1.0.0-win-x64.msi"), b"old").unwrap();
         let data = b"tampered".to_vec();
         let r = download(&job(dir.path(), &sha(b"genuine"), None), &mut pieces(&data, 100, true), &mut |_, _| {}, &|| false);
         assert_eq!(r, Err(DownloadError::Checksum));
-        assert_eq!(files(dir.path()), ["Kasboek-1.0.0-win-x64.msi"]);
-        assert_eq!(fs::read(dir.path().join("Kasboek-1.0.0-win-x64.msi")).unwrap(), b"old");
+        assert_eq!(files(dir.path()), ["Finora-1.0.0-win-x64.msi"]);
+        assert_eq!(fs::read(dir.path().join("Finora-1.0.0-win-x64.msi")).unwrap(), b"old");
     }
 
     #[test]
@@ -312,23 +312,23 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("updates");
         fs::create_dir_all(dir.join("sub")).unwrap();
-        let good = dir.join("Kasboek-1.0.0-win-x64.msi");
+        let good = dir.join("Finora-1.0.0-win-x64.msi");
         fs::write(&good, b"x").unwrap();
         fs::write(dir.join("evil.msi"), b"x").unwrap();
-        fs::write(dir.join("sub").join("Kasboek-1.0.0-win-x64.msi"), b"x").unwrap();
-        fs::write(root.path().join("Kasboek-1.0.0-win-x64.msi"), b"x").unwrap();
+        fs::write(dir.join("sub").join("Finora-1.0.0-win-x64.msi"), b"x").unwrap();
+        fs::write(root.path().join("Finora-1.0.0-win-x64.msi"), b"x").unwrap();
         assert!(is_update_file(&dir, &good, Kind::Msi, "x86_64"));
         assert!(!is_update_file(&dir, &good, Kind::Msi, "aarch64"));
         assert!(!is_update_file(&dir, &good, Kind::Dmg, "x86_64"));
         assert!(!is_update_file(&dir, &dir.join("evil.msi"), Kind::Msi, "x86_64"));
-        assert!(!is_update_file(&dir, &dir.join("sub").join("Kasboek-1.0.0-win-x64.msi"), Kind::Msi, "x86_64"));
-        assert!(!is_update_file(&dir, &root.path().join("Kasboek-1.0.0-win-x64.msi"), Kind::Msi, "x86_64"));
-        assert!(!is_update_file(&dir, &dir.join("..").join("updates").join("Kasboek-1.0.0-win-x64.msi"), Kind::Msi, "x86_64"));
+        assert!(!is_update_file(&dir, &dir.join("sub").join("Finora-1.0.0-win-x64.msi"), Kind::Msi, "x86_64"));
+        assert!(!is_update_file(&dir, &root.path().join("Finora-1.0.0-win-x64.msi"), Kind::Msi, "x86_64"));
+        assert!(!is_update_file(&dir, &dir.join("..").join("updates").join("Finora-1.0.0-win-x64.msi"), Kind::Msi, "x86_64"));
         assert!(!is_update_file(&dir, &dir.join("missing-win-x64.msi"), Kind::Msi, "x86_64"));
         #[cfg(unix)]
         {
-            let link = dir.join("Kasboek-2.0.0-win-x64.msi");
-            std::os::unix::fs::symlink(root.path().join("Kasboek-1.0.0-win-x64.msi"), &link).unwrap();
+            let link = dir.join("Finora-2.0.0-win-x64.msi");
+            std::os::unix::fs::symlink(root.path().join("Finora-1.0.0-win-x64.msi"), &link).unwrap();
             assert!(!is_update_file(&dir, &link, Kind::Msi, "x86_64"));
         }
     }

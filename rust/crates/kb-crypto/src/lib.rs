@@ -1,4 +1,4 @@
-//! Kasboek crypto, a byte-compatible port of src/core/{crypto,totp,account,transfer-format,sync-file}.ts.
+//! Finora crypto, a byte-compatible port of src/core/{crypto,totp,account,transfer-format,sync-file}.ts.
 //!
 //! - [`aead`]: AES-256-GCM with a label as associated data, HKDF-SHA256.
 //! - [`slot`]: key slots (password Argon2id, legacy scrypt, recovery HKDF); [`recovery`]: the recovery key format.

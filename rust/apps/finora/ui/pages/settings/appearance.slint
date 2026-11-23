@@ -92,7 +92,7 @@ export global AppearanceState {
     in-out property <int> graphics-index: 0;
     // What the graphics row says: the status and "a restart is needed".
     in property <string> graphics-hint;
-    // The locale key of "Kasboek now draws ..." from `app.info` ("" until it is known); Rust puts it before the hint.
+    // The locale key of "Finora now draws ..." from `app.info` ("" until it is known); Rust puts it before the hint.
     in property <string> graphics-now-key;
     in property <bool> restart-needed: false;
     callback theme-chosen(int);

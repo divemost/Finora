@@ -371,10 +371,10 @@ fn checked_key(input: SetKeyIn) -> Result<(Secret, Option<ProviderId>), AppError
     Ok((key, provider))
 }
 
-/// Dev and test only: skip the online check of a key (`KASBOEK_SKIP_KEY_CHECK=1`). Ignored in release builds, which are the
+/// Dev and test only: skip the online check of a key (`FINORA_SKIP_KEY_CHECK=1`). Ignored in release builds, which are the
 /// packaged ones.
 fn skip_key_check() -> bool {
-    cfg!(debug_assertions) && std::env::var("KASBOEK_SKIP_KEY_CHECK").is_ok_and(|v| v == "1")
+    cfg!(debug_assertions) && std::env::var("FINORA_SKIP_KEY_CHECK").is_ok_and(|v| v == "1")
 }
 
 /* ----- the operations ----- */

@@ -6,6 +6,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, vi } from 'vitest'
+import { fromTs, toTs } from './brand'
 import type { MockState } from './electron-mock'
 import { cliText } from './helpers'
 import { runScenario, type Outcome, type Scenario } from './scenario-runner'
@@ -36,6 +37,19 @@ export function canonical(value: unknown, path = ''): unknown {
   return value
 }
 
+/** The assistant's token estimate counts the characters of the whole prompt, and the app's name is a letter shorter in Finora's
+ *  texts than in the reference's. Estimates that are a few tokens apart are made equal; further apart they stay different. */
+const TOKEN_SLACK = 8
+export function levelTokenEstimates(ts: unknown, rust: unknown): void {
+  if (!ts || !rust || typeof ts !== 'object' || typeof rust !== 'object') return
+  const a = ts as Record<string, unknown>
+  const b = rust as Record<string, unknown>
+  for (const k of Object.keys(a)) {
+    if (k === 'approxTokens' && typeof a[k] === 'number' && typeof b[k] === 'number' && Math.abs(a[k] - b[k]) <= TOKEN_SLACK) b[k] = a[k]
+    else levelTokenEstimates(a[k], b[k])
+  }
+}
+
 /** The first difference, as text a person can read. */
 export function firstDifference(a: unknown, b: unknown, path = ''): string | null {
   if (JSON.stringify(a) === JSON.stringify(b)) return null
@@ -62,9 +76,10 @@ export function comparer(state: MockState, tmpDir: string) {
     const rust = JSON.parse(cliText(['scenario', file])) as Outcome
     const rustMs = performance.now() - rustStart
     const tsStart = performance.now()
-    const ts = await runScenario(scenario, { state, load })
+    const ts = fromTs(await runScenario(toTs(scenario), { state, load }))
     const tsMs = performance.now() - tsStart
     expect(rust.results.length).toBe(ts.results.length)
+    levelTokenEstimates(ts.results, rust.results)
     ts.results.forEach((r, i) => {
       const d = firstDifference(canonical(r), canonical(rust.results[i]))
       if (d) {

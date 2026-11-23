@@ -1,5 +1,5 @@
 //! The bank balance dialog (`BankBalanceModal` of `BankBalance.tsx`): the balances recorded from the bank for an account with what
-//! Kasboek expected at each (`balances.list`), a new one (`balances.set`) and deleting one (asked first; the renderer too uses
+//! Finora expected at each (`balances.list`), a new one (`balances.set`) and deleting one (asked first; the renderer too uses
 //! `valuations.delete` for it, the two are rows of the same table). Opened with `Page::open_balance(account id)`.
 use super::{Delete, Page};
 use crate::app::s;
@@ -17,7 +17,7 @@ pub(super) fn wire(state: &NetworthState<'_>) {
     state.on_balance_delete(|i| super::with_page(|p| p.ask_delete_balance(i as usize)));
 }
 
-/// `BalanceVerdict`: "Matches what Kasboek counted." (true), or what Kasboek expected, the difference, since when and which way it
+/// `BalanceVerdict`: "Matches what Finora counted." (true), or what Finora expected, the difference, since when and which way it
 /// goes (false); nothing when there was nothing to compare with.
 pub(super) fn verdict(
     cat: &Catalog,

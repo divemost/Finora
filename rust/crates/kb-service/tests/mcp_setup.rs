@@ -30,7 +30,7 @@ fn rig(answers: Vec<ExecOutput>) -> Rig {
         os: "linux",
         home: dir.path().join("home"),
         vars: Default::default(),
-        helper: dir.path().join("resources").join("kasboek-mcp"),
+        helper: dir.path().join("resources").join("finora-mcp"),
         dev_build: false,
     };
     let mut options = CoreOptions::new(dir.path().join("data"));
@@ -69,7 +69,7 @@ impl Rig {
 #[test]
 fn the_status_names_what_claude_is_told_and_what_is_there() {
     let r = rig(vec![]);
-    let helper = r.dir.path().join("resources").join("kasboek-mcp").to_string_lossy().into_owned();
+    let helper = r.dir.path().join("resources").join("finora-mcp").to_string_lossy().into_owned();
     let data = r.dir.path().join("data").to_string_lossy().into_owned();
     let s = r.call("mcp.setupStatus").unwrap();
     assert_eq!(
@@ -85,7 +85,7 @@ fn the_status_names_what_claude_is_told_and_what_is_there() {
     );
     std::fs::create_dir_all(r.config_dir()).unwrap();
     std::fs::create_dir_all(r.dir.path().join("resources")).unwrap();
-    std::fs::write(r.dir.path().join("resources").join("kasboek-mcp"), "").unwrap();
+    std::fs::write(r.dir.path().join("resources").join("finora-mcp"), "").unwrap();
     let s = r.call("mcp.setupStatus").unwrap();
     assert_eq!(s["helperFound"], true);
     assert_eq!(s["desktop"], json!({ "configPath": r.config().to_string_lossy(), "state": "absent" }));
@@ -102,12 +102,12 @@ fn claude_desktop_is_added_with_a_backup_and_removed_again() {
     let first = r.call("mcp.desktopAdd").unwrap();
     assert_eq!(first, json!({ "path": r.config().to_string_lossy(), "backup": null }));
     let second = r.call("mcp.desktopAdd").unwrap();
-    let backup = format!("{}.before-kasboek-2026-11-14_100000", r.config().to_string_lossy());
+    let backup = format!("{}.before-finora-2026-11-14_100000", r.config().to_string_lossy());
     assert_eq!(second["backup"], json!(backup));
     assert_eq!(r.call("mcp.setupStatus").unwrap()["desktop"]["state"], "current");
-    assert!(Rig::text(&r.config()).contains("\"kasboek\""));
+    assert!(Rig::text(&r.config()).contains("\"finora\""));
     r.call("mcp.desktopRemove").unwrap();
-    assert!(!Rig::text(&r.config()).contains("\"kasboek\""));
+    assert!(!Rig::text(&r.config()).contains("\"finora\""));
     assert_eq!(r.call("mcp.setupStatus").unwrap()["desktop"]["state"], "absent");
     assert_eq!(r.call("mcp.desktopRunning").unwrap(), json!({ "running": false }));
 }
@@ -133,10 +133,10 @@ fn claude_code_is_run_with_the_arguments_of_the_typescript_app() {
     let runs = r.exec.calls();
     assert_eq!(runs.len(), 3);
     assert!(runs.iter().all(|c| c.file == exe));
-    assert_eq!(runs[0].args, ["mcp", "remove", "--scope", "user", "kasboek"]);
-    assert_eq!(&runs[1].args[..6], ["mcp", "add", "--scope", "user", "kasboek", "--"]);
+    assert_eq!(runs[0].args, ["mcp", "remove", "--scope", "user", "finora"]);
+    assert_eq!(&runs[1].args[..6], ["mcp", "add", "--scope", "user", "finora", "--"]);
     assert_eq!(runs[1].args[7], "--data-dir");
-    assert_eq!(runs[2].args, ["mcp", "remove", "--scope", "user", "kasboek"]);
+    assert_eq!(runs[2].args, ["mcp", "remove", "--scope", "user", "finora"]);
     let failed = r.call("mcp.codeRemove").unwrap_err();
     assert_eq!(failed.code, "mcp.code_failed");
 }

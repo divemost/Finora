@@ -1,8 +1,8 @@
-//! The data folder: the same as Electron's `userData`, so that the native app opens the data of the Electron app.
+//! The data folder: `Finora` in the user's application-data folder. A folder of the old Electron app is never read or written.
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// `--data-dir`, else `KASBOEK_DATA_DIR`, else the folder Electron uses for the app named "Kasboek". When the system
+/// `--data-dir`, else `FINORA_DATA_DIR`, else the folder named "Finora" in the application-data folder of the system. When the system
 /// does not say where that is, the answer is an error: the account never goes to a temporary folder by accident.
 pub fn resolve_data_dir(arg: Option<&str>) -> Result<PathBuf, String> {
     resolve(arg, |name| std::env::var_os(name), std::env::consts::OS)
@@ -13,7 +13,7 @@ fn resolve(arg: Option<&str>, env: impl Fn(&str) -> Option<OsString>, os: &str) 
     if let Some(dir) = arg.filter(|a| !a.is_empty()) {
         return Ok(dir.into());
     }
-    if let Some(dir) = set("KASBOEK_DATA_DIR") {
+    if let Some(dir) = set("FINORA_DATA_DIR") {
         return Ok(dir.into());
     }
     let home = || set("HOME").map(PathBuf::from);
@@ -22,8 +22,8 @@ fn resolve(arg: Option<&str>, env: impl Fn(&str) -> Option<OsString>, os: &str) 
         "macos" => home().map(|h| h.join("Library").join("Application Support")),
         _ => set("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| home().map(|h| h.join(".config"))),
     };
-    base.map(|b| b.join("Kasboek")).ok_or_else(|| {
-        "Kasboek could not find its data folder: the system does not say where it is. Give --data-dir or set KASBOEK_DATA_DIR.".to_owned()
+    base.map(|b| b.join("Finora")).ok_or_else(|| {
+        "Finora could not find its data folder: the system does not say where it is. Give --data-dir or set FINORA_DATA_DIR.".to_owned()
     })
 }
 
@@ -47,20 +47,33 @@ mod tests {
 
     #[test]
     fn the_flag_beats_the_variable_beats_the_default() {
-        let vars = env(&[("KASBOEK_DATA_DIR", "/from/env"), ("HOME", "/home/a")]);
+        let vars = env(&[("FINORA_DATA_DIR", "/from/env"), ("HOME", "/home/a")]);
         assert_eq!(resolve(Some("/from/flag"), &vars, "linux"), Ok(PathBuf::from("/from/flag")));
         assert_eq!(resolve(None, &vars, "linux"), Ok(PathBuf::from("/from/env")));
-        assert_eq!(resolve(None, env(&[("HOME", "/home/a")]), "linux"), Ok(PathBuf::from("/home/a/.config/Kasboek")));
+        assert_eq!(resolve(None, env(&[("HOME", "/home/a")]), "linux"), Ok(PathBuf::from("/home/a/.config/Finora")));
     }
 
     #[test]
-    fn each_system_uses_the_folder_of_electron() {
+    fn each_system_uses_the_finora_folder_of_its_application_data() {
         assert_eq!(
             resolve(None, env(&[("APPDATA", "C:\\Users\\a\\AppData\\Roaming")]), "windows"),
-            Ok(PathBuf::from("C:\\Users\\a\\AppData\\Roaming").join("Kasboek"))
+            Ok(PathBuf::from("C:\\Users\\a\\AppData\\Roaming").join("Finora"))
         );
-        assert_eq!(resolve(None, env(&[("HOME", "/Users/a")]), "macos"), Ok(PathBuf::from("/Users/a/Library/Application Support/Kasboek")));
-        assert_eq!(resolve(None, env(&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/home/a")]), "linux"), Ok(PathBuf::from("/x/Kasboek")));
+        assert_eq!(resolve(None, env(&[("HOME", "/Users/a")]), "macos"), Ok(PathBuf::from("/Users/a/Library/Application Support/Finora")));
+        assert_eq!(resolve(None, env(&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/home/a")]), "linux"), Ok(PathBuf::from("/x/Finora")));
+    }
+
+    #[test]
+    fn an_old_folder_of_the_other_app_is_not_the_data_folder() {
+        let home = tempfile::tempdir().unwrap();
+        // Written as pieces so that the old name stays out of the source.
+        let old = home.path().join(".config").join(["Kas", "boek"].concat());
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("account.json"), b"{}").unwrap();
+        let home_var = home.path().to_str().unwrap().to_owned();
+        let found = resolve(None, |name| (name == "HOME").then(|| OsString::from(&home_var)), "linux").unwrap();
+        assert_eq!(found, home.path().join(".config").join("Finora"));
+        assert!(!found.exists());
     }
 
     #[test]
@@ -75,7 +88,7 @@ mod tests {
     fn the_data_folder_is_private() {
         use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join("a").join("Kasboek");
+        let dir = root.path().join("a").join("Finora");
         create_private_dir(&dir).unwrap();
         assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
         create_private_dir(&dir).unwrap();

@@ -1,8 +1,8 @@
-//! One-click MCP setup: adds Kasboek to Claude Desktop's config file, or to Claude Code through its own `claude mcp` command
+//! One-click MCP setup: adds Finora to Claude Desktop's config file, or to Claude Code through its own `claude mcp` command
 //! (src/main/mcp/setup.ts). Only on a button press; the config file is backed up before it changes and replaced in one step.
 use crate::config::{
-    claude_desktop_config_paths, code_entry_state, desktop_entry_state, is_claude_desktop_process, with_kasboek, without_kasboek,
-    EntryState, McpError, ServerEntry,
+    claude_desktop_config_paths, code_entry_state, desktop_entry_state, is_claude_desktop_process, with_finora, without_finora, EntryState,
+    McpError, ServerEntry,
 };
 use crate::exec::{Exec, NoExec, SystemExec};
 use std::collections::HashMap;
@@ -14,12 +14,12 @@ use std::time::Duration;
 /// The variables of the environment the setup looks at; everything else is not its business.
 const VARS: [&str; 4] = ["APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "PATH"];
 
-/// Where the helper program `kasboek-mcp` (built from tools/kasboek-mcp) lives. Installed next to the app, in the resources
+/// Where the helper program `finora-mcp` (built from tools/finora-mcp) lives. Installed next to the app, in the resources
 /// folder of the installation the same way the Electron app has it (electron-builder.yml `extraResources`):
-/// `%LOCALAPPDATA%\Programs\Kasboek\resources\kasboek-mcp.exe` on Windows, `Kasboek.app/Contents/Resources/kasboek-mcp` on macOS,
-/// `/opt/Kasboek/resources/kasboek-mcp` for the deb. The installers put the helper there, relative to the app's own executable.
+/// `%LOCALAPPDATA%\Programs\Finora\resources\finora-mcp.exe` on Windows, `Finora.app/Contents/Resources/finora-mcp` on macOS,
+/// `/opt/Finora/resources/finora-mcp` for the deb. The installers put the helper there, relative to the app's own executable.
 pub fn helper_path() -> PathBuf {
-    let name = if cfg!(windows) { "kasboek-mcp.exe" } else { "kasboek-mcp" };
+    let name = if cfg!(windows) { "finora-mcp.exe" } else { "finora-mcp" };
     let exe = std::env::current_exe().ok();
     let dir = exe.as_deref().and_then(Path::parent).unwrap_or(Path::new("."));
     if cfg!(target_os = "macos") {
@@ -54,7 +54,7 @@ impl McpEnv {
     /// A computer that is `dir`: home, no variables, a helper that is not there. For tests and for a service whose app did not
     /// give its own.
     pub fn isolated(dir: &Path) -> Self {
-        Self { os: std::env::consts::OS, home: dir.join("home"), vars: HashMap::new(), helper: dir.join("kasboek-mcp"), dev_build: false }
+        Self { os: std::env::consts::OS, home: dir.join("home"), vars: HashMap::new(), helper: dir.join("finora-mcp"), dev_build: false }
     }
 
     fn var(&self, name: &str) -> Option<OsString> {
@@ -158,7 +158,7 @@ impl McpSetup {
         Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
     }
 
-    /// Writes `next` to `path` in one step, after copying the old file to `<path>.before-kasboek-<stamp>`. A copy of the same
+    /// Writes `next` to `path` in one step, after copying the old file to `<path>.before-finora-<stamp>`. A copy of the same
     /// second is kept, not replaced: it holds the older state.
     fn write_config(path: &Path, next: &str, stamp: &str) -> Result<Option<PathBuf>, McpError> {
         let failed = |_: std::io::Error| McpError::new("op.failed", "Something went wrong. Details are in the log.");
@@ -169,13 +169,13 @@ impl McpSetup {
         let sibling = |suffix: String| path.with_file_name(format!("{name}{suffix}"));
         let mut backup = None;
         if path.exists() {
-            let copy = sibling(format!(".before-kasboek-{stamp}"));
+            let copy = sibling(format!(".before-finora-{stamp}"));
             if !copy.exists() {
                 std::fs::copy(path, &copy).map_err(failed)?;
             }
             backup = Some(copy);
         }
-        let tmp = sibling(".kasboek-tmp".into());
+        let tmp = sibling(".finora-tmp".into());
         let _ = std::fs::remove_file(&tmp);
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
@@ -203,7 +203,7 @@ impl McpSetup {
         // Check every file first, so a broken one stops the change before anything is written.
         let updates: Vec<(PathBuf, String)> = all
             .iter()
-            .map(|path| Ok((path.clone(), with_kasboek(Self::read_config(path)?.as_deref(), &entry)?)))
+            .map(|path| Ok((path.clone(), with_finora(Self::read_config(path)?.as_deref(), &entry)?)))
             .collect::<Result<_, McpError>>()?;
         let mut backup = None;
         for (i, (path, next)) in updates.iter().enumerate() {
@@ -218,11 +218,11 @@ impl McpSetup {
     pub fn remove_from_desktop(&self, stamp: &str) -> Result<Changed, McpError> {
         let all: Vec<PathBuf> = self.desktop_config_paths().into_iter().filter(|p| p.exists()).collect();
         let Some(first) = all.first().cloned() else {
-            return Err(McpError::new("mcp.no_desktop", "Kasboek isn’t in Claude Desktop’s config."));
+            return Err(McpError::new("mcp.no_desktop", "Finora isn’t in Claude Desktop’s config."));
         };
         let mut backup = None;
         for (i, path) in all.iter().enumerate() {
-            let b = Self::write_config(path, &without_kasboek(Self::read_config(path)?.as_deref())?, stamp)?;
+            let b = Self::write_config(path, &without_finora(Self::read_config(path)?.as_deref())?, stamp)?;
             if i == 0 {
                 backup = b;
             }
@@ -231,7 +231,7 @@ impl McpSetup {
     }
 
     /// Whether Claude Desktop is running. It keeps its settings in memory and writes the whole file back when it quits, which
-    /// would undo Kasboek's change; so it has to be closed first. Linux has no Claude Desktop.
+    /// would undo Finora's change; so it has to be closed first. Linux has no Claude Desktop.
     pub fn claude_desktop_running(&self) -> bool {
         match self.env.os {
             "windows" => {
@@ -280,12 +280,12 @@ impl McpSetup {
     }
 
     fn code_state(&self, exe: &Path) -> EntryState {
-        let (ok, out) = self.run_claude(exe, &["mcp".into(), "get".into(), "kasboek".into()]);
+        let (ok, out) = self.run_claude(exe, &["mcp".into(), "get".into(), "finora".into()]);
         code_entry_state(ok, &out, &self.server_entry())
     }
 
     fn remove_args() -> Vec<String> {
-        ["mcp", "remove", "--scope", "user", "kasboek"].map(String::from).to_vec()
+        ["mcp", "remove", "--scope", "user", "finora"].map(String::from).to_vec()
     }
 
     pub fn add_to_code(&self) -> Result<(), McpError> {
@@ -295,7 +295,7 @@ impl McpSetup {
         let entry = self.server_entry();
         // An older entry goes first; it is fine when there was none.
         self.run_claude(&exe, &Self::remove_args());
-        let mut args: Vec<String> = ["mcp", "add", "--scope", "user", "kasboek", "--"].map(String::from).to_vec();
+        let mut args: Vec<String> = ["mcp", "add", "--scope", "user", "finora", "--"].map(String::from).to_vec();
         args.push(entry.command);
         args.extend(entry.args);
         let (ok, out) = self.run_claude(&exe, &args);
@@ -303,7 +303,7 @@ impl McpSetup {
             Ok(())
         } else {
             let why = if out.is_empty() { "unknown error" } else { &out };
-            Err(McpError::new("mcp.code_failed", format!("Claude Code couldn’t add Kasboek: {why}")))
+            Err(McpError::new("mcp.code_failed", format!("Claude Code couldn’t add Finora: {why}")))
         }
     }
 
@@ -316,7 +316,7 @@ impl McpSetup {
             Ok(())
         } else {
             let why = if out.is_empty() { "unknown error" } else { &out };
-            Err(McpError::new("mcp.code_failed", format!("Claude Code couldn’t remove Kasboek: {why}")))
+            Err(McpError::new("mcp.code_failed", format!("Claude Code couldn’t remove Finora: {why}")))
         }
     }
 
@@ -348,7 +348,7 @@ mod tests {
             os,
             home: dir.path().join("home"),
             vars: HashMap::new(),
-            helper: dir.path().join("resources").join("kasboek-mcp"),
+            helper: dir.path().join("resources").join("finora-mcp"),
             dev_build: false,
         };
         let exec = Arc::new(FakeExec::new(answers));
@@ -382,7 +382,7 @@ mod tests {
     fn the_entry_names_the_helper_and_the_data_folder() {
         let c = computer("linux", vec![]);
         let entry = c.setup.server_entry();
-        assert_eq!(entry.command, c.dir.path().join("resources").join("kasboek-mcp").to_string_lossy());
+        assert_eq!(entry.command, c.dir.path().join("resources").join("finora-mcp").to_string_lossy());
         assert_eq!(entry.args, ["--data-dir".to_owned(), c.dir.path().join("data").to_string_lossy().into_owned()]);
     }
 
@@ -403,14 +403,14 @@ mod tests {
         c.write_config(&(std::fs::read_to_string(c.config()).unwrap().replacen("{", "{\n  \"theme\": \"dark\",", 1)));
         let second = c.setup.add_to_desktop("2026-11-14_100001").unwrap();
         let backup = second.backup.unwrap();
-        assert_eq!(backup.file_name().unwrap(), "claude_desktop_config.json.before-kasboek-2026-11-14_100001");
+        assert_eq!(backup.file_name().unwrap(), "claude_desktop_config.json.before-finora-2026-11-14_100001");
         assert!(std::fs::read_to_string(backup).unwrap().contains("\"theme\""));
         let now = std::fs::read_to_string(c.config()).unwrap();
         assert!(now.contains("\"theme\": \"dark\"") && now.ends_with("}\n"));
-        assert!(!c.config().with_file_name("claude_desktop_config.json.kasboek-tmp").exists());
-        // Nothing but the helper and the data folder is written for Kasboek.
+        assert!(!c.config().with_file_name("claude_desktop_config.json.finora-tmp").exists());
+        // Nothing but the helper and the data folder is written for Finora.
         let config: serde_json::Value = serde_json::from_str(&now).unwrap();
-        assert_eq!(config["mcpServers"]["kasboek"], c.setup.server_entry().to_value());
+        assert_eq!(config["mcpServers"]["finora"], c.setup.server_entry().to_value());
     }
 
     #[test]
@@ -434,7 +434,7 @@ mod tests {
     }
 
     #[test]
-    fn removing_takes_only_kasboek_out() {
+    fn removing_takes_only_finora_out() {
         let c = computer("linux", vec![]);
         c.write_config("{\"mcpServers\":{\"a\":{\"command\":\"x\"}},\"theme\":\"dark\"}");
         c.setup.add_to_desktop("s1").unwrap();
@@ -459,13 +459,13 @@ mod tests {
     #[test]
     fn the_status_tells_a_missing_helper_and_an_entry_of_another_installation() {
         let c = computer("linux", vec![]);
-        c.write_config("{\"mcpServers\":{\"kasboek\":{\"command\":\"/elsewhere/kasboek-mcp\",\"args\":[]}}}");
+        c.write_config("{\"mcpServers\":{\"finora\":{\"command\":\"/elsewhere/finora-mcp\",\"args\":[]}}}");
         let s = c.setup.status();
         assert!(!s.helper_found);
         assert_eq!(s.desktop.unwrap().state, EntryState::Outdated);
         assert!(s.code.is_none());
         std::fs::create_dir_all(c.dir.path().join("resources")).unwrap();
-        std::fs::write(c.dir.path().join("resources").join("kasboek-mcp"), "").unwrap();
+        std::fs::write(c.dir.path().join("resources").join("finora-mcp"), "").unwrap();
         c.setup.add_to_desktop("s").unwrap();
         let s = c.setup.status();
         assert!(s.helper_found);
@@ -483,10 +483,10 @@ mod tests {
         assert_eq!(
             c.exec.calls(),
             [
-                ExecCall { file: exe.clone(), args: strings(&["mcp", "remove", "--scope", "user", "kasboek"]) },
+                ExecCall { file: exe.clone(), args: strings(&["mcp", "remove", "--scope", "user", "finora"]) },
                 ExecCall {
                     file: exe,
-                    args: [strings(&["mcp", "add", "--scope", "user", "kasboek", "--"]), vec![entry.command], entry.args].concat()
+                    args: [strings(&["mcp", "add", "--scope", "user", "finora", "--"]), vec![entry.command], entry.args].concat()
                 },
             ]
         );
@@ -500,9 +500,9 @@ mod tests {
         );
         c.install_claude_code();
         let e = c.setup.add_to_code().unwrap_err();
-        assert_eq!((e.code, e.message.as_str()), ("mcp.code_failed", "Claude Code couldn’t add Kasboek: out boom"));
+        assert_eq!((e.code, e.message.as_str()), ("mcp.code_failed", "Claude Code couldn’t add Finora: out boom"));
         let e = c.setup.remove_from_code().unwrap_err();
-        assert_eq!(e.message, "Claude Code couldn’t remove Kasboek: unknown error");
+        assert_eq!(e.message, "Claude Code couldn’t remove Finora: unknown error");
     }
 
     #[test]
@@ -511,7 +511,7 @@ mod tests {
         let exe = c.install_claude_code();
         assert_eq!(c.setup.status().code.map(|c| (c.path, c.state)), Some((exe, EntryState::Absent)));
         let entry = c.setup.server_entry();
-        let c2 = computer("linux", vec![said(true, &format!("kasboek:\n  Command: {} {}", entry.command, entry.args.join(" ")))]);
+        let c2 = computer("linux", vec![said(true, &format!("finora:\n  Command: {} {}", entry.command, entry.args.join(" ")))]);
         c2.install_claude_code();
         // Another computer's folder names, so this is another installation's entry.
         assert_eq!(c2.setup.status().code.unwrap().state, EntryState::Outdated);

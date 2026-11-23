@@ -1,4 +1,4 @@
-//! Kasboek export / backup file (.kasboek), format 2. Byte-compatible port of src/core/transfer-format.ts.
+//! Finora export / backup file (.kasboek), format 2. Byte-compatible port of src/core/transfer-format.ts.
 //!
 //! ```text
 //! "KASBOEK2" | uint32 BE header length | header JSON | ciphertext | 16-byte GCM tag
@@ -137,11 +137,11 @@ pub struct TransferContents {
 pub enum TransferError {
     #[error("This backup was made by an early test version and can't be imported.")]
     OldFormat,
-    #[error("This file is not a Kasboek export.")]
+    #[error("This file is not a Finora export.")]
     NotKasboek,
     #[error("This file is damaged.")]
     Corrupt,
-    #[error("This file was made by a newer version of Kasboek.")]
+    #[error("This file was made by a newer version of Finora.")]
     Unsupported,
     #[error("The login details don't match this file.")]
     WrongCredentials,

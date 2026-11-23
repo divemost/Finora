@@ -307,7 +307,7 @@ fn what_a_check_proposes_is_applied_when_the_person_says_so_and_undone_in_parts(
         "notes": ["Checked."]
     });
     let rig = rig(vec![plan(proposal)]);
-    // Two payments already in Kasboek without a category, the same payee as the row of the file.
+    // Two payments already in Finora without a category, the same payee as the row of the file.
     for (date, cents) in [("2026-10-03", -2500), ("2026-10-10", -1500)] {
         rig.call("transactions.create", json!({ "accountId": 1, "bookingDate": date, "amountCents": cents, "description": "Card payment Delhaize Brugge", "counterpartyName": "Delhaize" })).unwrap();
     }

@@ -2,7 +2,7 @@
 //!   - right after the person logs in,
 //!   - every minute,
 //!   - eight seconds after a change to the data (changes in a row go out together),
-//!   - and right before Kasboek locks or quits, what changed is written to the outbox (it goes up at the next sync).
+//!   - and right before Finora locks or quits, what changed is written to the outbox (it goes up at the next sync).
 //!
 //! One thread per login does the waiting; it ends when the app locks (the generation counter moves on), and the round it runs is a
 //! job, so the lock cancels it too. A round does nothing when this data does not sync.

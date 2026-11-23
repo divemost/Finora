@@ -1,4 +1,4 @@
-//! Kasboek storage. Only this crate talks to the database engine (sqlite3mc through rusqlite).
+//! Finora storage. Only this crate talks to the database engine (sqlite3mc through rusqlite).
 //!
 //! - [`Store`] is the boundary `kb-core` will depend on; [`SqliteStore`] implements it.
 //! - Opening follows src/core/database.ts exactly: `PRAGMA cipher='chacha20'`, `PRAGMA hexkey`, a probe read, the

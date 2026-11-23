@@ -60,7 +60,7 @@
     },
     "about": {
       "notices": "Mentions des tiers",
-      "noticesHint": "Les licences des bibliothèques que contient Kasboek.",
+      "noticesHint": "Les licences des bibliothèques que contient Finora.",
       "noticesFailed": "Impossible d’ouvrir les mentions."
     }
   }

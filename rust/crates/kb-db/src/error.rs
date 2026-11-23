@@ -6,10 +6,10 @@ pub enum DbError {
     /// The key is not 32 bytes of lower-case hex.
     #[error("Database key must be 32 bytes of hex.")]
     BadKey,
-    /// Wrong key, or the file is not a Kasboek database.
+    /// Wrong key, or the file is not a Finora database.
     #[error("The database could not be unlocked. The key does not match this file.")]
     Locked,
-    #[error("This database was made by a newer version of Kasboek (schema {found}). Update the app to open it.")]
+    #[error("This database was made by a newer version of Finora (schema {found}). Update the app to open it.")]
     NewerSchema { found: u32 },
     /// A UNIQUE or PRIMARY KEY constraint failed (the engine's message text holds `UNIQUE`, as TypeScript tests for).
     #[error("{0}")]

@@ -13,7 +13,7 @@ use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
-/// Who asks: the person, the assistant (in-app or MCP), or Kasboek itself. Stored in the audit log.
+/// Who asks: the person, the assistant (in-app or MCP), or Finora itself. Stored in the audit log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Actor {
     User,

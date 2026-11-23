@@ -10,6 +10,7 @@ import { basename, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AccountData, Vault } from '@core/account'
 import { totpAt } from '@core/totp'
+import { fromTs } from './brand'
 import { load } from './compare'
 import { cliText, tempDir } from './helpers'
 import type { MockState } from './electron-mock'
@@ -205,7 +206,7 @@ describe('TypeScript exports, Rust imports', () => {
       state.dialogs = [p]
       const r = await ts.dispatch('transfer.pick', {}, 'user')
       expect(r.ok).toBe(false)
-      expect(failed(out, i), p).toEqual(r.error)
+      expect(failed(out, i), p).toEqual(fromTs(r.error))
     }
     expect(good.subarray(0, 8).toString()).toBe('KASBOEK2')
   })
@@ -232,7 +233,7 @@ describe('TypeScript exports, Rust imports', () => {
     for (const [i, input] of inputs.entries()) {
       const r = await ts.dispatch('transfer.import', { token: picked.token, ...input }, 'user')
       expect(r.ok).toBe(false)
-      expect(failed(out, i + 1)).toEqual(r.error)
+      expect(failed(out, i + 1)).toEqual(fromTs(r.error))
     }
     // Nothing was replaced on the Rust side: it still holds its own (empty) data.
     expect(ok(out, inputs.length + 1)).toEqual([])

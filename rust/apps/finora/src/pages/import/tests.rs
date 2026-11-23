@@ -35,7 +35,7 @@ impl Harness {
         kb_ui::wire_rules!(&ui);
         let prefs = Prefs { theme: theme.into(), language: lang.into(), ..Prefs::default() };
         let cfg = Config {
-            data_dir: std::env::temp_dir().join("kasboek-p4-test"),
+            data_dir: std::env::temp_dir().join("finora-p4-test"),
             today: (2026, 11, 15),
             #[cfg(feature = "dev-start")]
             fake_device: false,
@@ -345,7 +345,7 @@ fn a_pdf_without_a_table_says_so_and_does_not_ask_for_columns() {
         assert_eq!(state.get_map_instance().row_count(), 0, "no columns to choose in a PDF without a table");
         assert!(!state.get_can_commit());
         let notes: Vec<String> = state.get_notes().iter().map(|n| n.to_string()).collect();
-        assert!(notes.iter().any(|n| n.starts_with("Kasboek couldn’t find the transactions table")), "{notes:?}");
+        assert!(notes.iter().any(|n| n.starts_with("Finora couldn’t find the transactions table")), "{notes:?}");
         assert!(notes.iter().any(|n| n.starts_with("No table was found. Pages read: 1")), "{notes:?}");
     });
 }

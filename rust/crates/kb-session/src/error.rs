@@ -15,7 +15,7 @@ impl SessionError {
     }
 
     pub fn locked() -> Self {
-        Self::new("auth.locked", "Kasboek is locked.")
+        Self::new("auth.locked", "Finora is locked.")
     }
 
     pub fn corrupt(message: impl Into<String>) -> Self {

@@ -54,7 +54,7 @@ enum Month {
     Poison,
 }
 
-/// Month names and abbreviations in Kasboek's languages (accents removed), January = 1.
+/// Month names and abbreviations in Finora's languages (accents removed), January = 1.
 fn month_of(word: &str) -> Option<Month> {
     const NAMES: [&[&str]; 12] = [
         &["jan", "january", "januari", "janvier", "januar", "jänner", "enero", "ene", "janeiro", "gennaio", "gen", "janv"],

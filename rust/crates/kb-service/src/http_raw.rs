@@ -256,7 +256,7 @@ pub(crate) fn request(
 
     let default_port = if https { 443 } else { 80 };
     let host_header = if port == default_port { host.clone() } else { format!("{host}:{port}") };
-    let mut head = format!("{method} {target} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: Kasboek\r\nConnection: close\r\n");
+    let mut head = format!("{method} {target} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: Finora\r\nConnection: close\r\n");
     for (name, value) in headers {
         let own = ["host", "content-length", "connection", "transfer-encoding", "user-agent"].iter().any(|n| name.eq_ignore_ascii_case(n));
         if own || !safe(name) || !safe(value) || name.contains(':') {

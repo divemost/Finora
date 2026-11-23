@@ -1,11 +1,11 @@
 // The bank balance dialog (BankBalance.tsx, `BankBalanceModal`): the balances recorded from the bank for one account, each compared
-// with what Kasboek expected, and the form to add one. It reads and writes `NetworthState` only, so that another page can open it
+// with what Finora expected, and the form to add one. It reads and writes `NetworthState` only, so that another page can open it
 // the same way (Settings → Accounts has the same button in the renderer).
 import { Theme, Icons, Icon, Label, IconButton, Badge, AmountInput, DateInput, Field, FormDialog, Scrollbar } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 import { NetworthState as S } from "state.slint";
 
-// "Matches what Kasboek counted." in the accent colour, or the difference in the warning colour.
+// "Matches what Finora counted." in the accent colour, or the difference in the warning colour.
 component Verdict inherits Rectangle {
     in property <string> text;
     in property <bool> ok;

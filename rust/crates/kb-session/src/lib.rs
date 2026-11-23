@@ -1,4 +1,4 @@
-//! Kasboek account and session (milestones M2/M5): a behaviour-for-behaviour port of src/core/account.ts,
+//! Finora account and session (milestones M2/M5): a behaviour-for-behaviour port of src/core/account.ts,
 //! src/main/session.ts, src/main/security/account-store.ts and src/main/quarantine.ts.
 //!
 //! - [`account`]: pure account logic (slots, vault, throttle, remember-2FA, unlock, changes). [`password`]: password rules.

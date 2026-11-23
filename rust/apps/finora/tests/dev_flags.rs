@@ -12,7 +12,7 @@ fn the_development_flags_exit_2_with_a_message() {
             .arg("--log")
             .arg(dir.path().join("startup.log"))
             .arg(flag)
-            .env_remove("KASBOEK_DEMO_PASSWORD")
+            .env_remove("FINORA_DEMO_PASSWORD")
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(2), "{flag}");

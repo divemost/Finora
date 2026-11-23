@@ -1,4 +1,4 @@
-//! Kasboek import engine without storage: ports of `src/core/csv`, `src/core/camt`, `src/core/fingerprint.ts` and the pure
+//! Finora import engine without storage: ports of `src/core/csv`, `src/core/camt`, `src/core/fingerprint.ts` and the pure
 //! parts of `src/core/import.ts` and `src/core/pdf/statement.ts` (reconciliation). The session, the SQL and the operations
 //! are in `kb-core`, which depends on this crate.
 //!

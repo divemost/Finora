@@ -2,7 +2,7 @@
 //!
 //! - Electron's item: service `Kasboek Safe Storage`, account `Kasboek` (what Chromium writes for an app named Kasboek).
 //!   Read only, to open the old account.json. The first read from a new signature shows the Keychain "allow" prompt.
-//! - Ours: service `Kasboek Wrap Key`, account `Kasboek`, 32 raw bytes, used by [`crate::wrap::WrapKeySeal`]. Created with
+//! - Ours: service `Finora Wrap Key`, account `Finora`, 32 raw bytes, used by [`crate::wrap::WrapKeySeal`]. Created with
 //!   `SecItemAdd` only (`set_generic_password` would update an existing item), so a second creator gets "duplicate" and
 //!   reads the first one's key.
 use crate::error::OsealError;
@@ -14,8 +14,8 @@ use security_framework::passwords::{delete_generic_password, get_generic_passwor
 use zeroize::Zeroizing;
 
 pub const ELECTRON_SERVICE: &str = "Kasboek Safe Storage";
-pub const WRAP_SERVICE: &str = "Kasboek Wrap Key";
-pub const ACCOUNT: &str = "Kasboek";
+pub const WRAP_SERVICE: &str = "Finora Wrap Key";
+pub const ACCOUNT: &str = "Finora";
 
 const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
 const ERR_SEC_DUPLICATE_ITEM: i32 = -25299;

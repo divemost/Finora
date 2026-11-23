@@ -1,21 +1,21 @@
-//! Kasboek, the native app (first screens: Lock, Setup, loading view, Overview).
+//! Finora, the native app (first screens: Lock, Setup, loading view, Overview).
 //!
-//!   kasboek [--service core|fixture|core-temp] [--state locked|setup|unlocked] [--mode password|device] [--device windows-hello|touch-id]
+//!   finora [--service core|fixture|core-temp] [--state locked|setup|unlocked] [--mode password|device] [--device windows-hello|touch-id]
 //!           [--theme light|dark|system] [--lang en|nl|...] [--scale N] [--today YYYY-MM-DD] [--data-dir DIR] [--log FILE]
 //!           [--slow-steps MS] [--exit-after-ms N] [--exit-after-first-frame] [--renderer software|femtovg|skia]
-//!   kasboek --pdf-reader   (the PDF reader process the app starts itself: PDF bytes on stdin, JSON lines on stdout)
-//!   kasboek shot <screen> <light|dark> <out.png> [--scale 2] [--width 1440] [--height 900] [--tab N] [--keys K,K] [--numbers] [--inset 148]
+//!   finora --pdf-reader   (the PDF reader process the app starts itself: PDF bytes on stdin, JSON lines on stdout)
+//!   finora shot <screen> <light|dark> <out.png> [--scale 2] [--width 1440] [--height 900] [--tab N] [--keys K,K] [--numbers] [--inset 148]
 //!           screens: lock-password, lock-device, lock-error, lock-busy, setup, setup-password, setup-recovery, loading, overview
 //!
 //! The real service (`core`: kb-session + kb-core on a data folder, sealed by the operating system) runs when a data folder
-//! is given (`--data-dir`, `KASBOEK_DATA_DIR`) or when the data folder of the Electron app exists and the operating system
+//! is given (`--data-dir`, `FINORA_DATA_DIR`) or when the data folder exists and the operating system
 //! can seal the account file (an Electron-sealed `account.json` is then moved to the native seal, the original kept as
 //! `account.electron.json`). If that folder exists but the key store is not available, the app says so and stops. Otherwise,
 //! and with any of the fixture flags (`--state`, `--mode`, `--device`, `--slow-steps`), the fixture service answers (the
 //! invented household; the password is `correct horse battery 12`). `core-temp` is the real core on a seeded temporary
 //! database (screens and tests).
 //! A build with the cargo feature `dev-start` also knows `--fake-device` (the device prompt answers "verified") and
-//! `--demo-setup` (create or unlock the account with `KASBOEK_DEMO_PASSWORD`, no screens); release builds do not.
+//! `--demo-setup` (create or unlock the account with `FINORA_DEMO_PASSWORD`, no screens); release builds do not.
 // A double-clicked Windows binary must not open a console window; its output is startup.log.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod app;
@@ -69,7 +69,7 @@ pub enum Kind {
 const FIXTURE_FLAGS: [&str; 4] = ["--state", "--mode", "--device", "--slow-steps"];
 
 /// `--service` says; else the real service when a data folder is given (`--data-dir`, or the variable: `env_dir`) or the
-/// folder of the Electron app can be opened (`default_dir_ready`: it exists and the system can seal its account file), else
+/// data folder can be opened (`default_dir_ready`: it exists and the system can seal its account file), else
 /// the fixtures.
 pub fn pick_service(args: &[String], env_dir: bool, default_dir_ready: bool) -> Result<Kind, String> {
     match arg(args, "--service").as_deref() {
@@ -152,7 +152,7 @@ fn main() {
     run(&args);
 }
 
-const NO_KEY_STORE: &str = "Kasboek found the data folder of the Electron app, but the key store of the operating system is not available (on Linux: no Secret Service such as GNOME Keyring or KWallet running), so the data was not opened and nothing was changed. Start the key store, or give another folder with --data-dir.";
+const NO_KEY_STORE: &str = "Finora found its data folder, but the key store of the operating system is not available (on Linux: no Secret Service such as GNOME Keyring or KWallet running), so the data was not opened and nothing was changed. Start the key store, or give another folder with --data-dir.";
 
 /// A start that can't go on: said on stderr and in the log (a Windows build has no console), exit code 2.
 fn fail(message: &str) -> ! {
@@ -174,23 +174,23 @@ fn run(args: &[String]) {
     if let Some(f) = ["--fake-device", "--demo-setup"].into_iter().find(|f| flag(args, f)) {
         fail(&format!("{f} is only in builds with the cargo feature dev-start"));
     }
-    let env_dir = std::env::var_os("KASBOEK_DATA_DIR").is_some_and(|v| !v.is_empty());
+    let env_dir = std::env::var_os("FINORA_DATA_DIR").is_some_and(|v| !v.is_empty());
     let named = arg(args, "--data-dir").is_some() || env_dir;
-    // The folder of the Electron app, when no folder was named and it exists: opened only if the system can seal its
+    // The default data folder, when no folder was named and it exists: opened only if the system can seal its
     // account file (no keyring on Linux: the app says so instead of showing the fixtures in place of the person's data).
-    let electron_dir = if named { None } else { kb_service::resolve_data_dir(None).ok().filter(|d| d.is_dir()) };
-    let electron_ready = electron_dir.as_deref().is_some_and(kb_service::os_seal_available);
-    let kind = pick_service(args, env_dir, electron_ready).unwrap_or_else(|e| fail(&e));
-    if electron_dir.is_some() && !electron_ready && arg(args, "--service").is_none() && !FIXTURE_FLAGS.iter().any(|f| flag(args, f)) {
+    let default_dir = if named { None } else { kb_service::resolve_data_dir(None).ok().filter(|d| d.is_dir()) };
+    let default_ready = default_dir.as_deref().is_some_and(kb_service::os_seal_available);
+    let kind = pick_service(args, env_dir, default_ready).unwrap_or_else(|e| fail(&e));
+    if default_dir.is_some() && !default_ready && arg(args, "--service").is_none() && !FIXTURE_FLAGS.iter().any(|f| flag(args, f)) {
         fail(NO_KEY_STORE);
     }
-    // The fixtures keep their own folder: they must never write into the data of the Electron app.
+    // The fixtures keep their own folder: they must never write into the data of the real service.
     let data_dir = match kind {
         Kind::Fixture | Kind::CoreTemp => prefs::dev_data_dir(arg(args, "--data-dir")),
         Kind::Core => kb_service::resolve_data_dir(arg(args, "--data-dir").as_deref()),
     }
     .unwrap_or_else(|e| fail(&e));
-    // `--service core` without a named folder is the Electron folder too: same condition.
+    // `--service core` without a named folder is the default folder too: same condition.
     if kind == Kind::Core && !named && !kb_service::os_seal_available(&data_dir) {
         fail(NO_KEY_STORE);
     }
@@ -240,8 +240,8 @@ fn run(args: &[String]) {
     // moved into a wiped-on-drop holder and handed to the controller, not kept in the configuration.
     #[cfg(feature = "dev-start")]
     let demo_password = flag(args, "--demo-setup").then(|| {
-        let password = std::env::var("KASBOEK_DEMO_PASSWORD").unwrap_or_else(|_| fail("--demo-setup needs KASBOEK_DEMO_PASSWORD"));
-        std::env::remove_var("KASBOEK_DEMO_PASSWORD");
+        let password = std::env::var("FINORA_DEMO_PASSWORD").unwrap_or_else(|_| fail("--demo-setup needs FINORA_DEMO_PASSWORD"));
+        std::env::remove_var("FINORA_DEMO_PASSWORD");
         zeroize::Zeroizing::new(password)
     });
     let window = Arc::new(Mutex::new(None));
@@ -363,7 +363,7 @@ mod tests {
     }
 
     #[test]
-    fn the_real_service_runs_when_a_data_folder_is_given_or_the_electron_folder_is_ready() {
+    fn the_real_service_runs_when_a_data_folder_is_given_or_the_default_folder_is_ready() {
         assert_eq!(pick_service(&args(&[]), false, false), Ok(Kind::Fixture));
         assert_eq!(pick_service(&args(&["--data-dir", "/x"]), false, false), Ok(Kind::Core));
         assert_eq!(pick_service(&args(&[]), true, false), Ok(Kind::Core));

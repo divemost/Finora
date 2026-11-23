@@ -2000,7 +2000,7 @@
       "mutates": false,
       "assistant": true,
       "public": false,
-      "description": "Balances the bank showed for an account (end of day), newest first, each compared with what Kasboek expected from the one before: a difference means a missing or doubled transaction.",
+      "description": "Balances the bank showed for an account (end of day), newest first, each compared with what Finora expected from the one before: a difference means a missing or doubled transaction.",
       "outputType": "BankBalance[]",
       "input": {
         "type": "object",
@@ -2022,7 +2022,7 @@
       "mutates": true,
       "assistant": true,
       "public": false,
-      "description": "Record the balance the bank shows for an account at the end of a day (today or earlier), in cents of the account currency. The account balance is then counted from it. Returns what Kasboek expected and the difference.",
+      "description": "Record the balance the bank shows for an account at the end of a day (today or earlier), in cents of the account currency. The account balance is then counted from it. Returns what Finora expected and the difference.",
       "outputType": "BankBalanceResult",
       "input": {
         "type": "object",
@@ -2306,7 +2306,7 @@
       "mutates": false,
       "assistant": true,
       "public": false,
-      "description": "Currencies in use and the exchange rates Kasboek has for them (units per 1 euro). Totals are shown in the main currency.",
+      "description": "Currencies in use and the exchange rates Finora has for them (units per 1 euro). Totals are shown in the main currency.",
       "outputType": "FxStatus",
       "input": {
         "type": "object",

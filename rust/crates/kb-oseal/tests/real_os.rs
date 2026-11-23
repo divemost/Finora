@@ -1,5 +1,5 @@
 //! The real operating system calls. Every test runs on the matching OS only (cfg) and is not `#[ignore]`d, so the CI
-//! runner of each OS exercises it. Nothing here touches the real `Kasboek` items except the Linux fallback check, which
+//! runner of each OS exercises it. Nothing here touches the real `Finora` items except the Linux fallback check, which
 //! only seals and opens in memory. Invented data only.
 #[cfg(target_os = "linux")]
 use kb_session::oscrypt::SealError;
@@ -83,7 +83,7 @@ mod macos {
 
     #[test]
     fn keychain_wrap_key_seal_roundtrips() {
-        let service = format!("Kasboek Wrap Key test {}", std::process::id());
+        let service = format!("Finora Wrap Key test {}", std::process::id());
         let keychain = MacKeychain::with_wrap_service(&service);
         if let Err(e) = keychain.create_wrap_key(&[5u8; 32]) {
             if skip(&e) {
@@ -106,7 +106,7 @@ mod macos {
 
     #[test]
     fn a_stale_wrap_key_is_replaced_when_no_native_account_exists() {
-        let service = format!("Kasboek Wrap Key stale test {}", std::process::id());
+        let service = format!("Finora Wrap Key stale test {}", std::process::id());
         let keychain = MacKeychain::with_wrap_service(&service);
         if let Err(e) = keychain.create_wrap_key(&[5u8; 32]) {
             if skip(&e) {
@@ -124,7 +124,7 @@ mod macos {
     fn electron_item_is_absent_here_and_read_only() {
         let keychain = MacKeychain::default();
         match keychain.get(Item::ElectronPassword) {
-            // A CI machine has no Kasboek: absent. A developer machine with Kasboek installed may prompt or hold it.
+            // A CI machine has no Finora: absent. A developer machine with Finora installed may prompt or hold it.
             Ok(_) => {}
             Err(e) => assert!(skip(&e), "unexpected error {e}"),
         }

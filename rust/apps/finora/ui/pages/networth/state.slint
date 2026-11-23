@@ -38,7 +38,7 @@ export struct ValueLine {
     label: string,
 }
 
-// A balance recorded from the bank (`balances.list`) and how it compared with what Kasboek expected.
+// A balance recorded from the bank (`balances.list`) and how it compared with what Finora expected.
 export struct BalanceLine {
     date: string,
     amount: string,
@@ -46,7 +46,7 @@ export struct BalanceLine {
     // "matches" / "€5,00 off"; empty for the first balance (nothing to compare with).
     status: string,
     status-ok: bool,
-    // The sentence under a line that is off: what Kasboek expected and which way the difference goes.
+    // The sentence under a line that is off: what Finora expected and which way the difference goes.
     verdict: string,
     label: string,
 }

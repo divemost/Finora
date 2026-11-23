@@ -16,7 +16,7 @@ pub const NOW_MS: i64 = 1_794_650_400_000;
 pub fn fresh() -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let key = DbKey::from_hex(&"a1".repeat(32)).unwrap();
-    let store = SqliteStore::open(&dir.path().join("kasboek.db"), &key, OpenOptions::default()).unwrap();
+    let store = SqliteStore::open(&dir.path().join("finora.db"), &key, OpenOptions::default()).unwrap();
     let core = Core::new(
         Some(store),
         Box::new(FixedClock { ms: NOW_MS, utc_offset_minutes: 0 }),

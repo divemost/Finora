@@ -189,7 +189,7 @@ fn transfer_category<S: Store>(store: &S, ids: &[i64]) -> AppResult<Option<i64>>
     }
 }
 
-/// The starting "Fees & taxes" category in each language Kasboek has.
+/// The starting "Fees & taxes" category in each language Finora has.
 const FEE_NAMES: [&str; 7] = [
     "fees & taxes",
     "kosten en belastingen",
@@ -209,7 +209,7 @@ pub fn cost_category<S: Store>(store: &S) -> AppResult<Option<i64>> {
     Ok(by_name.or_else(by_word).map(|(id, _)| *id))
 }
 
-/// Whether a transaction's split is the transfer-plus-exchange-cost one Kasboek made.
+/// Whether a transaction's split is the transfer-plus-exchange-cost one Finora made.
 fn is_cost_split<S: Store>(store: &S, id: i64) -> AppResult<bool> {
     let parts = list_splits(store, id)?;
     if parts.len() != 2 {

@@ -1,4 +1,4 @@
-# Starts the Kasboek design-system gallery, reads its window with Microsoft UI Automation (what Narrator, NVDA and JAWS read on Windows),
+# Starts the Finora design-system gallery, reads its window with Microsoft UI Automation (what Narrator, NVDA and JAWS read on Windows),
 # prints the tree, and checks that the controls a screen reader user needs are there, focusable and invokable.
 #
 #   & .\uia-dump.ps1 -Exe .\kb-ui-gallery.exe -Case button `
@@ -44,7 +44,7 @@ function IsActionable($element) {
         ($patterns -contains 'Invoke' -or $patterns -contains 'SelectionItem' -or $patterns -contains 'Toggle'))
 }
 
-Say "UI Automation dump of the Kasboek design-system gallery, case $Case"
+Say "UI Automation dump of the Finora design-system gallery, case $Case"
 Say ("Machine: {0}, {1}, session {2}, interactive={3}" -f $env:COMPUTERNAME, [Environment]::OSVersion.VersionString, $env:SESSIONNAME, [Environment]::UserInteractive)
 
 $proc = Start-Process -FilePath $Exe -ArgumentList @('--case', $Case, '--exit-after-ms', "$HoldMs") -PassThru

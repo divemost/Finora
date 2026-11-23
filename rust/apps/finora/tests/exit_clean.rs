@@ -27,7 +27,7 @@ fn run(dir: &Path, name: &str, extra: &[&str]) -> (Option<i32>, String) {
         .arg(&log)
         .args(["--exit-after-ms", "1500"])
         .args(extra)
-        .env_remove("KASBOEK_DATA_DIR")
+        .env_remove("FINORA_DATA_DIR")
         .stdout(Stdio::null())
         .stderr(Stdio::inherit())
         .spawn()

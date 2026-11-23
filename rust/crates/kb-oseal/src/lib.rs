@@ -5,8 +5,8 @@
 //! | OS | Seal | Blob | Where the key lives |
 //! |---|---|---|---|
 //! | Windows | [`dpapi::DpapiSeal`] | `KBD1 \|\| DPAPI blob` (user scope, entropy `kasboek:oseal:dpapi:v1`) | the user's DPAPI master key |
-//! | macOS | [`wrap::WrapKeySeal`] over [`keychain::MacKeychain`] | `KBK1 \|\| iv(12) \|\| ct \|\| tag(16)`, AES-256-GCM | Keychain item `Kasboek Wrap Key` / `Kasboek` |
-//! | Linux | [`wrap::WrapKeySeal`] over [`secret_service::SecretService`] | as macOS | Secret Service item `service=Kasboek`, `account=wrap-key` |
+//! | macOS | [`wrap::WrapKeySeal`] over [`keychain::MacKeychain`] | `KBK1 \|\| iv(12) \|\| ct \|\| tag(16)`, AES-256-GCM | Keychain item `Finora Wrap Key` / `Finora` |
+//! | Linux | [`wrap::WrapKeySeal`] over [`secret_service::SecretService`] | as macOS | Secret Service item `service=Finora`, `account=wrap-key` |
 //!
 //! Native seals write `seal:'os-native'` to account.json (`OsSeal::seal_value`); `seal:'os'` stays Electron's.
 //! **The app calls [`select_os_seal_for`]`(data_dir)`** and hands the result to `kb_session::Config::new`

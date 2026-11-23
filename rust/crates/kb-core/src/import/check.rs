@@ -25,7 +25,7 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 
-/// A rule the check suggests, checked against this file and what is already in Kasboek.
+/// A rule the check suggests, checked against this file and what is already in Finora.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProposedRule {
@@ -38,11 +38,11 @@ pub struct ProposedRule {
     pub category_name: String,
     /// Rows of this import it categorises.
     pub rows_here: usize,
-    /// Uncategorised transactions already in Kasboek it would categorise.
+    /// Uncategorised transactions already in Finora it would categorise.
     pub existing: usize,
 }
 
-/// Transactions already in Kasboek without a category that the check would categorise.
+/// Transactions already in Finora without a category that the check would categorise.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProposedCategorisation {
@@ -99,7 +99,7 @@ pub struct CheckState {
     pub summary: CheckSummary,
     pub before: Before,
     pub parts: Parts,
-    /// Proposed categorisations of transactions already in Kasboek: transaction ids per proposal id.
+    /// Proposed categorisations of transactions already in Finora: transaction ids per proposal id.
     pub existing_ids: HashMap<i64, Vec<i64>>,
 }
 
@@ -226,7 +226,7 @@ pub fn replace_grid<S: Store>(
 
 /* ----- applying and undoing a check ----- */
 
-/// Applies the Check proposals the person ticked: categorises transactions already in Kasboek and creates rules (which also
+/// Applies the Check proposals the person ticked: categorises transactions already in Finora and creates rules (which also
 /// categorise uncategorised transactions and this import's rows).
 pub fn apply_check<S: Store>(core: &Core<S>, id: &str, pick_rules: &[i64], pick_existing: &[i64]) -> AppResult<Value> {
     let store = core.db()?;
@@ -391,7 +391,7 @@ fn spread<T>(items: Vec<T>, n: usize) -> Vec<T> {
     (0..n).filter_map(|i| keep[i * len / n].take()).collect()
 }
 
-/// The rows the app couldn't read or isn't sure of; exact duplicates are already in Kasboek and not sent again.
+/// The rows the app couldn't read or isn't sure of; exact duplicates are already in Finora and not sent again.
 pub fn flagged_rows(rows: &[ImportRow]) -> Vec<&ImportRow> {
     let flagged: Vec<&ImportRow> = rows.iter().filter(|r| r.status != RowStatus::Ready && r.status != RowStatus::Duplicate).collect();
     spread(flagged, MAX_FLAGGED)
@@ -641,7 +641,7 @@ pub fn apply_plan<S: Store>(core: &Core<S>, id: &str, groups: &[RowGroup], mut p
         current = update_rows(core, id, changes)?.clone();
     }
 
-    // Transactions already in Kasboek: proposals only, applied when the person accepts them.
+    // Transactions already in Finora: proposals only, applied when the person accepts them.
     let mut existing: Vec<ProposedCategorisation> = Vec::new();
     let mut existing_ids: HashMap<i64, Vec<i64>> = HashMap::new();
     for g in &plan.groups {

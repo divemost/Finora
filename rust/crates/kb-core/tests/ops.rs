@@ -53,7 +53,7 @@ fn only_the_login_operations_run_while_locked() {
     f.core.set_unlocked(false);
     for name in ["accounts.list", "settings.get", "transactions.list", "no.such.op"] {
         let e = f.op(name, json!({})).unwrap_err();
-        assert_eq!((e.code.as_str(), e.message.as_str()), ("auth.locked", "Kasboek is locked."), "{name}");
+        assert_eq!((e.code.as_str(), e.message.as_str()), ("auth.locked", "Finora is locked."), "{name}");
     }
     // Public operations go ahead (prefs need no database).
     assert_eq!(f.ok("prefs.get", json!({}))["theme"], "system");

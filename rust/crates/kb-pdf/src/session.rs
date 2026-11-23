@@ -20,7 +20,7 @@ pub enum PdfNote {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ReadBy {
-    Kasboek,
+    Finora,
     Assistant,
 }
 
@@ -71,6 +71,6 @@ pub fn analyze_pdf(text: &PdfText, own_iban: Option<&str>) -> PdfAnalysis {
         notes.push(PdfNote::NoTable { pages: text.page_count, lines: lines.len() });
     }
     let pdf =
-        PdfSessionData { pages: text.page_count, read_by: ReadBy::Kasboek, balances: read.balances, period: read.period, notes, lines };
+        PdfSessionData { pages: text.page_count, read_by: ReadBy::Finora, balances: read.balances, period: read.period, notes, lines };
     PdfAnalysis { grid, pdf }
 }

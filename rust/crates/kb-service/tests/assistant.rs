@@ -438,5 +438,5 @@ fn the_operations_need_a_login_and_a_dev_rule_is_not_in_play() {
     for op in ASSISTANT_A1 {
         assert_eq!(rig.call(op, json!({})).unwrap_err().code, "auth.locked", "{op}");
     }
-    assert!(std::env::var("KASBOEK_SKIP_KEY_CHECK").is_err(), "this test run must check keys");
+    assert!(std::env::var("FINORA_SKIP_KEY_CHECK").is_err(), "this test run must check keys");
 }

@@ -264,7 +264,7 @@ fn the_bank_balance_of_an_account_is_set_compared_and_deleted() {
         assert_eq!(balances[0].date, "10/11/2026");
         assert_eq!((balances[0].status.to_string(), balances[0].status_ok), (format!("{} off", money(-4_970)), false));
         assert!(
-            balances[0].verdict.contains("Kasboek expected")
+            balances[0].verdict.contains("Finora expected")
                 && balances[0].verdict.contains("since 31/10/2026")
                 && balances[0].verdict.contains("Your bank has less"),
             "{}",
@@ -273,7 +273,7 @@ fn the_bank_balance_of_an_account_is_set_compared_and_deleted() {
         assert_eq!((balances[1].status.to_string(), balances[1].status_ok), ("matches".into(), true));
         assert_eq!(balances[2].status, "", "the first balance has nothing to compare with");
 
-        // Set a balance that matches what Kasboek expects, and one that does not.
+        // Set a balance that matches what Finora expects, and one that does not.
         let expected = h.call("balances.list", json!({ "accountId": 2 }))[0]["balanceCents"].as_i64().unwrap();
         assert_eq!(expected, 1_295_030);
         state.set_balance_amount("12.950,30".into());
@@ -281,7 +281,7 @@ fn the_bank_balance_of_an_account_is_set_compared_and_deleted() {
         state.invoke_balance_save();
         hook::pump();
         assert!(state.get_balance_error().is_empty() && !state.get_balance_busy(), "{}", state.get_balance_error());
-        assert_eq!(state.get_balance_result(), "Matches what Kasboek counted.");
+        assert_eq!(state.get_balance_result(), "Matches what Finora counted.");
         assert!(state.get_balance_result_ok());
         assert_eq!(state.get_balance_amount(), "", "the form is ready for the next one");
         assert_eq!(state.get_balances().row_count(), 4);
@@ -293,7 +293,7 @@ fn the_bank_balance_of_an_account_is_set_compared_and_deleted() {
         assert_eq!(
             state.get_balance_result().to_string(),
             format!(
-                "Kasboek expected {}: a difference of {}. Your bank has more: income may be missing, or a payment counted twice.",
+                "Finora expected {}: a difference of {}. Your bank has more: income may be missing, or a payment counted twice.",
                 money(1_295_030),
                 money(54_970)
             )

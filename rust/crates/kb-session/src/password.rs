@@ -1,5 +1,5 @@
 //! Password rules (src/shared/password.ts): at least 12 characters, three of four character classes, not a common
-//! password or built from one, no "kasboek", no runs like "aaaa" or "1234". The main process refuses anything that fails.
+//! password or built from one, no "finora", no runs like "aaaa" or "1234". The main process refuses anything that fails.
 
 pub const MIN_PASSWORD_LENGTH: usize = 12;
 
@@ -148,7 +148,7 @@ pub fn check_password(pw: &str) -> PasswordCheck {
         issues.push(PasswordIssue::Common);
     }
     let lower = pw.to_lowercase();
-    if ["kasboek", "k@sb0ek", "kasb0ek"].iter().any(|n| lower.contains(n)) {
+    if ["finora", "f1nora", "fin0ra"].iter().any(|n| lower.contains(n)) {
         issues.push(PasswordIssue::AppName);
     }
     if !pw.is_empty() && has_pattern(pw) {
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn accepts_a_passphrase_and_refuses_weak_ones() {
         assert!(check_password("violet-Harbor-83-lantern").ok);
-        for weak in ["short1A!", "alllowercaseletters", "Welkom2026!xx", "aaaaBBBB1111!!", "Kasboek-Secret-77x", "abcd-Efgh-Qwerty-1", ""] {
+        for weak in ["short1A!", "alllowercaseletters", "Welkom2026!xx", "aaaaBBBB1111!!", "Finora-Secret-77x", "abcd-Efgh-Qwerty-1", ""] {
             assert!(!check_password(weak).ok, "{weak}");
         }
     }

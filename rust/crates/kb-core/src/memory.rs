@@ -11,7 +11,7 @@ use serde_json::{json, Map, Value};
 
 pub const MEMORY_LIMIT: usize = 50;
 pub const MEMORY_MAX_LENGTH: usize = 300;
-pub const SENSITIVE_MESSAGE: &str = "Kasboek does not remember account or card numbers. Leave the number out.";
+pub const SENSITIVE_MESSAGE: &str = "Finora does not remember account or card numbers. Leave the number out.";
 
 /// `\w` of a JavaScript regular expression without the `u` flag.
 fn is_word(c: char) -> bool {

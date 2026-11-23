@@ -171,10 +171,10 @@ fn the_switch_hides_the_assistant_and_the_apps_are_added_with_a_question() {
         h.settle("on", |_| st.get_mcp_visible());
         assert!(st.get_desktop().label.contains("Claude"));
         assert!(st.get_mcp_pending().contains("mcp.respond"), "the approvals say they are not available yet");
-        assert!(st.get_manual_code().starts_with("claude mcp add --scope user kasboek -- "));
+        assert!(st.get_manual_code().starts_with("claude mcp add --scope user finora -- "));
         st.invoke_desktop_clicked("add".into());
         assert_eq!(st.get_desktop_dialog(), "add");
-        assert!(st.get_desktop_entry().contains("kasboek"));
+        assert!(st.get_desktop_entry().contains("finora"));
         st.invoke_desktop_cancel();
         assert_eq!(st.get_desktop_dialog(), "");
         st.invoke_mcp_toggled(false);
@@ -184,7 +184,7 @@ fn the_switch_hides_the_assistant_and_the_apps_are_added_with_a_question() {
 
 #[test]
 fn a_path_with_spaces_is_quoted_in_the_command() {
-    let (json, command) = mcp::manual(&json!({ "command": "/opt/Kas boek/kasboek-mcp", "args": ["--data", "/d"] }));
-    assert!(command.ends_with("-- \"/opt/Kas boek/kasboek-mcp\" --data /d"), "{command}");
+    let (json, command) = mcp::manual(&json!({ "command": "/opt/Kas boek/finora-mcp", "args": ["--data", "/d"] }));
+    assert!(command.ends_with("-- \"/opt/Kas boek/finora-mcp\" --data /d"), "{command}");
     assert!(json.contains("\"mcpServers\""));
 }

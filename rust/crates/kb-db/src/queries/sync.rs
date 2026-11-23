@@ -24,7 +24,7 @@ pub struct ConflictRow {
     pub summary: String,
 }
 
-/// A row of `sync_pending`: a change that waits for a row it refers to (or for a newer version of Kasboek). `change` is JSON text.
+/// A row of `sync_pending`: a change that waits for a row it refers to (or for a newer version of Finora). `change` is JSON text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingRow {
     pub device: String,

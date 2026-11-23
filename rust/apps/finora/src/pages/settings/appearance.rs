@@ -220,7 +220,7 @@ mod tests {
             kb_ui::wire_rules!(&ui);
             let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
             let cfg = Config {
-                data_dir: std::env::temp_dir().join("kasboek-z1-test"),
+                data_dir: std::env::temp_dir().join("finora-z1-test"),
                 today: (2026, 11, 15),
                 #[cfg(feature = "dev-start")]
                 fake_device: false,
