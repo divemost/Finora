@@ -98,7 +98,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
 
-      # Slint (the kasboek app crate) needs fontconfig to build; xvfb gives the window tests a display; libxkbcommon-x11 is loaded at run time.
+      # Slint (the finora app crate) needs fontconfig to build; xvfb gives the window tests a display; libxkbcommon-x11 is loaded at run time.
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
@@ -125,7 +125,7 @@ jobs:
       # Without the app crate (Slint, the slowest to build; rust-app.yml builds it in release): the parity suite needs kb-cli from here.
       - name: Build (release)
         timeout-minutes: 75
-        run: cargo build --workspace --exclude kasboek --release --locked --manifest-path rust/Cargo.toml
+        run: cargo build --workspace --exclude finora --release --locked --manifest-path rust/Cargo.toml
       # The dev drivers of the parity suite (feature parity; never shipped): kb-rules-cli, kb-pdf-cli, kb-session-cli.
       - name: Build the parity drivers (parity feature)
         timeout-minutes: 30
@@ -135,7 +135,7 @@ jobs:
       - name: Test the app crate, one test at a time (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 15
-        run: cargo test --no-fail-fast -p kasboek --locked --manifest-path rust/Cargo.toml -- --test-threads=1 --nocapture
+        run: cargo test --no-fail-fast -p finora --locked --manifest-path rust/Cargo.toml -- --test-threads=1 --nocapture
       - name: Test
         timeout-minutes: 75
         run: cargo test --no-fail-fast --workspace --locked --manifest-path rust/Cargo.toml
@@ -161,9 +161,9 @@ jobs:
         run: |
           # A keychain of its own, unlocked and without a timeout, as the default one: no prompt can appear on a runner.
           keychain="$RUNNER_TEMP/kasboek-ci.keychain-db"
-          security create-keychain -p kasboek-ci "$keychain"
+          security create-keychain -p finora-ci "$keychain"
           security set-keychain-settings "$keychain"
-          security unlock-keychain -p kasboek-ci "$keychain"
+          security unlock-keychain -p finora-ci "$keychain"
           security default-keychain -d user -s "$keychain"
           security list-keychains -d user -s "$keychain"
           cargo test --no-fail-fast -p kb-oseal --test real_os --locked --manifest-path rust/Cargo.toml -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/oseal.log"

@@ -1,5 +1,5 @@
 //! The Transactions page on the real core with a big household: what one page of the list costs on the database side.
-//! `cargo test --release -p kasboek --test transactions_scale -- --nocapture --ignored` seeds 500,000 transactions.
+//! `cargo test --release -p finora --test transactions_scale -- --nocapture --ignored` seeds 500,000 transactions.
 use kb_db::Store;
 use kb_service::{block_on, AppService, CoreService};
 use serde_json::json;

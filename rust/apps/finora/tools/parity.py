@@ -2,7 +2,7 @@
 """Compares screenshots of the native app with the Electron screenshots of the release branch, in the style of kb-ui's parity.py.
 
 Usage: python parity.py <dir> <ref-dir>
-  <dir>      holds <screen>-<theme>.png written by `kasboek shot <screen> <theme> ... --scale 2` (1440x900 at 2x)
+  <dir>      holds <screen>-<theme>.png written by `finora shot <screen> <theme> ... --scale 2` (1440x900 at 2x)
   <ref-dir>  holds the Electron stills `<case>-<theme>.png` (git show claude/focused-pasteur-oeugzy:docs/screenshots/<name>.png)
 Cases: overview (app: overview), lock (app: lock-password). Prints differing pixels (gate 3 %) and landmark offsets (gate 2 px, in
 the 2880x1800 stills, so 1 css px = 2 px here) per case and theme, writes side-<case>-<theme>.png and parity.txt.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # AT-SPI dump of the running app (as a Linux screen reader sees it), through kb-ui's a11y-dump.py.
-# Needs Xvfb, dbus-run-session, at-spi2-core, python3-pyatspi. Usage: tools/a11y-dump.sh [binary] [kasboek args...]
-#   tools/a11y-dump.sh target/release/kasboek                      the Lock screen
-#   tools/a11y-dump.sh target/release/kasboek --state unlocked     the Overview
+# Needs Xvfb, dbus-run-session, at-spi2-core, python3-pyatspi. Usage: tools/a11y-dump.sh [binary] [finora args...]
+#   tools/a11y-dump.sh target/release/finora                      the Lock screen
+#   tools/a11y-dump.sh target/release/finora --state unlocked     the Overview
 set -euo pipefail
 bin=$(realpath "${1:?binary}")
 shift
@@ -19,6 +19,6 @@ DISPLAY=:${A11Y_DISPLAY:-96} dbus-run-session -- bash -c "
   done
   $bin --data-dir \$(mktemp -d) --log /dev/null $* >/dev/null 2>&1 &
   app=\$!
-  ${PYATSPI_PYTHON:-/usr/bin/python3} $here/../../../crates/kb-ui/tools/a11y-dump.py kasboek 4
+  ${PYATSPI_PYTHON:-/usr/bin/python3} $here/../../../crates/kb-ui/tools/a11y-dump.py finora 4
   kill \$app
 "

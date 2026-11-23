@@ -19,7 +19,7 @@ impl AmountFormat {
 }
 
 /// An amount as typed ("12", "-12.50", "12,5") in cents. No thousands separators, at most two decimals.
-/// (Copied from `apps/kasboek/src/pages/settings/accounts.rs`; the app should call this one.)
+/// (Copied from `apps/finora/src/pages/settings/accounts.rs`; the app should call this one.)
 pub fn parse_cents(text: &str) -> Option<i64> {
     let text = text.trim();
     let (negative, digits) = match text.strip_prefix('-') {

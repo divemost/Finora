@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the app for a moment and checks that startup.log has the milestones of the plan (section 5) and that the process
 # exits cleanly. On Linux it needs a display (xvfb-run); on Windows and macOS run it from a normal session.
-# Usage: tools/startup-test.sh <binary> [kasboek args...]
+# Usage: tools/startup-test.sh <binary> [finora args...]
 set -euo pipefail
 [[ -n "${CI:-}" ]] && set -x
 # No realpath (not on every system); the folder of the binary is made absolute with cd and pwd.

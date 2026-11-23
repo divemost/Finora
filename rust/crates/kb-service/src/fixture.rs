@@ -1,4 +1,4 @@
-//! `FixtureService`: answers from JSON files (the invented household; see rust/apps/kasboek/fixtures) and keeps a small
+//! `FixtureService`: answers from JSON files (the invented household; see rust/apps/finora/fixtures) and keeps a small
 //! login state so that the Lock and Setup screens can be tried: the password is [`DEMO_PASSWORD`].
 use crate::{not_ported, AppError, AppEvent, AppService, Listener, Listeners, LoadStep, OpFuture};
 use serde_json::{json, Map, Value};
@@ -48,7 +48,7 @@ pub struct FixtureService {
 }
 
 impl FixtureService {
-    /// `answers`, `summaryMonth` and `budgets` as written by rust/apps/kasboek/tools/gen-fixtures.mjs.
+    /// `answers`, `summaryMonth` and `budgets` as written by rust/apps/finora/tools/gen-fixtures.mjs.
     pub fn from_json(fixtures: &str, config: FixtureConfig) -> Result<Self, serde_json::Error> {
         let mut root: Map<String, Value> = serde_json::from_str(fixtures)?;
         let mut take = |k: &str| match root.remove(k) {
@@ -72,7 +72,7 @@ impl FixtureService {
 
     /// The fixtures committed with the app.
     pub fn bundled(config: FixtureConfig) -> Self {
-        Self::from_json(include_str!("../../../apps/kasboek/fixtures/household.json"), config).expect("bundled fixtures")
+        Self::from_json(include_str!("../../../apps/finora/fixtures/household.json"), config).expect("bundled fixtures")
     }
 
     fn status(&self) -> Value {

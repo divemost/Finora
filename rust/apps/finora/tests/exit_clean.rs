@@ -14,10 +14,10 @@ fn have_xvfb() -> bool {
 fn run(dir: &Path, name: &str, extra: &[&str]) -> (Option<i32>, String) {
     let log = dir.join(format!("{name}.log"));
     let mut cmd = if std::env::var_os("DISPLAY").is_some() {
-        Command::new(env!("CARGO_BIN_EXE_kasboek"))
+        Command::new(env!("CARGO_BIN_EXE_finora"))
     } else {
         let mut c = Command::new("xvfb-run");
-        c.arg("-a").arg(env!("CARGO_BIN_EXE_kasboek"));
+        c.arg("-a").arg(env!("CARGO_BIN_EXE_finora"));
         c
     };
     let mut child = cmd

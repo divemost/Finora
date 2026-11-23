@@ -1,5 +1,5 @@
 [package]
-name = "kasboek"
+name = "finora"
 version = "0.22.0"
 description = "Kasboek, the native app: window, start-up, Lock, Setup and Overview on the design system, over the AppService seam"
 edition.workspace = true
@@ -51,5 +51,5 @@ kb-db.workspace = true
 tempfile.workspace = true
 
 [[bin]]
-name = "kasboek"
+name = "finora"
 path = "src/main.rs"

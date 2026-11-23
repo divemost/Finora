@@ -7,13 +7,13 @@ of `kb-service` so that they run on fixtures now and on `kb-core` / `kb-session`
 ## Run
 
 ```sh
-cargo run --release -p kasboek -- --data-dir DIR     # the real service: Setup on an empty folder, Lock when an account exists
-cargo run --release -p kasboek                       # the real service when the Electron data folder exists and the OS can seal it (else a message), else the fixtures
-cargo run --release -p kasboek -- --service fixture  # fixture service, Lock screen; password: correct horse battery 12
-cargo run --release -p kasboek -- --state unlocked   # straight to the Overview
-cargo run --release -p kasboek -- --state setup      # the Setup screen
-cargo run --release -p kasboek --features dev-start -- --mode device --fake-device   # the "Unlock with Windows Hello" button (answers "verified" without the OS)
-cargo run --release -p kasboek -- --service core-temp --state unlocked   # kb-core on a seeded temporary database
+cargo run --release -p finora -- --data-dir DIR     # the real service: Setup on an empty folder, Lock when an account exists
+cargo run --release -p finora                       # the real service when the Electron data folder exists and the OS can seal it (else a message), else the fixtures
+cargo run --release -p finora -- --service fixture  # fixture service, Lock screen; password: correct horse battery 12
+cargo run --release -p finora -- --state unlocked   # straight to the Overview
+cargo run --release -p finora -- --state setup      # the Setup screen
+cargo run --release -p finora --features dev-start -- --mode device --fake-device   # the "Unlock with Windows Hello" button (answers "verified" without the OS)
+cargo run --release -p finora -- --service core-temp --state unlocked   # kb-core on a seeded temporary database
 ```
 
 Options: `--theme light|dark|system`, `--lang en|nl|fr|de|es|es-419|pt-PT|pt-BR`, `--scale N`, `--today YYYY-MM-DD`,
@@ -36,10 +36,10 @@ can't be read is moved to `prefs.json.bad`, not overwritten; writes go through a
 kasboek shot overview light out.png --today 2026-11-15          # 1440x900 at scale 2, like the Electron stills
 kasboek shot lock-password|lock-device|lock-error|lock-busy|setup|setup-password|setup-recovery|loading|overview light|dark out.png
 python tools/parity.py <shots> <electron-stills>   # pixel diff and landmark offsets against docs/screenshots of the release branch
-tools/a11y-dump.sh target/release/kasboek [--state unlocked]    # AT-SPI tree (PYATSPI_PYTHON=/usr/bin/python3.12 where gi is for 3.12)
-tools/startup-test.sh target/release/kasboek                     # CI: window opens, milestones logged, clean exit
-tools/startup-test-core.sh target/release/kasboek                # CI: real service, account created in a temp folder, unlocked first frame logged
-tools/a11y-flow.sh target/release/kasboek                        # drives Setup, Lock, Security and the page stubs through AT-SPI (PYATSPI_PYTHON as above)
+tools/a11y-dump.sh target/release/finora   [--state unlocked]    # AT-SPI tree (PYATSPI_PYTHON=/usr/bin/python3.12 where gi is for 3.12)
+tools/startup-test.sh target/release/finora                       # CI: window opens, milestones logged, clean exit
+tools/startup-test-core.sh target/release/finora                  # CI: real service, account created in a temp folder, unlocked first frame logged
+tools/a11y-flow.sh target/release/finora                          # drives Setup, Lock, Security and the page stubs through AT-SPI (PYATSPI_PYTHON as above)
 node tools/gen-fixtures.mjs <data.mjs>             # fixtures/household.json from scripts/screenshots/data.mjs of the release branch
 ```
 

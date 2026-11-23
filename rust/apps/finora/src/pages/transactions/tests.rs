@@ -260,7 +260,7 @@ fn percentile(samples: &mut [std::time::Duration], p: f64) -> std::time::Duratio
 }
 
 /// 500,000 transactions in the core, the real page and `PagedModel`: scrolling the table frame by frame, with the answers of
-/// the background reads applied between frames as the event loop does. `cargo test --release -p kasboek -- --ignored scroll_500k --nocapture`.
+/// the background reads applied between frames as the event loop does. `cargo test --release -p finora -- --ignored scroll_500k --nocapture`.
 #[test]
 #[ignore = "seeds 500,000 transactions and measures frames: run in release"]
 fn scroll_500k() {

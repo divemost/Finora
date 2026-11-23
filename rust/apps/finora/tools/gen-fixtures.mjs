@@ -1,7 +1,7 @@
 // Writes fixtures/household.json from the invented household of the release screenshots (scripts/screenshots/data.mjs on
 // branch claude/focused-pasteur-oeugzy). Run:
 //   git show claude/focused-pasteur-oeugzy:scripts/screenshots/data.mjs > /tmp/data.mjs
-//   node rust/apps/kasboek/tools/gen-fixtures.mjs /tmp/data.mjs
+//   node rust/apps/finora/tools/gen-fixtures.mjs /tmp/data.mjs
 // The answers of operations the app uses, the month summaries and the budgets. Transactions are left out (no screen shows them yet).
 // Also writes fixtures/pages/<page>.json: the operations each page of the app reads (PAGES below), so that a page batch owns the
 // fixture answers of its page. household.json (the one file the fixture service loads) is written as before.
