@@ -7,6 +7,7 @@ import { HoldEye } from "../../parts.slint";
 import { SettingsCard, SettingsRow } from "appearance.slint";
 import { RateDialog, CurrenciesState } from "currencies.slint";
 import { DataDialogs } from "transfer.slint";
+import { AssistantDialogs } from "assistant.slint";
 
 export struct AccountItem {
     name: string,
@@ -457,6 +458,10 @@ export component SettingsDialogs inherits Rectangle {
         height: parent.height;
     }
     DataDialogs {
+        width: parent.width;
+        height: parent.height;
+    }
+    AssistantDialogs {
         width: parent.width;
         height: parent.height;
     }

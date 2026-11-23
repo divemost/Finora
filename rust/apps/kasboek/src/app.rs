@@ -198,7 +198,14 @@ impl Ctl {
         ov.on_toggle_tips(|| with(|c| c.toggle_tips()));
         ov.on_show_all(|| with(|c| c.show_all()));
         ov.on_get_tips(|| with(|c| c.not_ported_toast("insights.run")));
-        ov.on_review(|| with(|c| c.not_ported_toast("assistant.send")));
+        ov.on_review(|| {
+            with(|c| {
+                if let Some(ui) = c.ui.upgrade() {
+                    let ov = ui.global::<Ov>();
+                    pages::assistant::review(c, ov.get_year(), ov.get_month() as u32);
+                }
+            })
+        });
         ov.on_tip_feedback(|_, _| with(|c| c.not_ported_toast("insights.feedback")));
         let weak = ui.as_weak();
         ui.on_dismiss_toast(move |id| {
@@ -228,6 +235,7 @@ impl Ctl {
                     pages::on_data_changed(self, ui);
                 }
             }
+            AppEvent::Other(v) if v["type"] == "assistant.update" => pages::assistant::on_update(self, &v["status"]),
             AppEvent::Other(v) if v["type"] == "import.pdfProgress" => {
                 pages::import::on_pdf_progress(v["page"].as_u64().unwrap_or(0), v["pages"].as_u64().unwrap_or(0))
             }
@@ -848,7 +856,7 @@ impl Ctl {
         view::apply(&ui, &self.cat, &self.fmt.borrow(), &data, &opts);
     }
 
-    fn go(&self, page: &str) {
+    pub(crate) fn go(&self, page: &str) {
         self.service.activity();
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<ShellState>().set_page(s(page));

@@ -28,6 +28,12 @@ pub(super) fn use_desktop(desktop: Arc<dyn Desktop>) {
     DESKTOP.with(|d| *d.borrow_mut() = desktop);
 }
 
+/// Opens a web address in the browser; `true` when it worked.
+pub(crate) fn open_url(url: &str) -> bool {
+    let desktop = DESKTOP.with(|d| d.borrow().clone());
+    desktop.open_url(url)
+}
+
 pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
     ui.global::<AboutState>().on_open_notices(|| with(|c| c.open_notices()));
 }

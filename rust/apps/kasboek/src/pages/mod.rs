@@ -48,6 +48,7 @@ pub fn show(ctl: &Ctl, ui: &App, page: &str) {
         "welcome" => welcome::show(ctl, ui),
         _ => {}
     }
+    assistant::on_page(ctl, ui, page);
 }
 
 /// The data of the book changed (an operation wrote, a restore, a sync): every page refreshes what it shows.
@@ -67,6 +68,7 @@ pub fn on_data_changed(ctl: &Rc<Ctl>, ui: &App) {
 /// The app locks: what a page holds of the session (typed secrets, data) is dropped.
 pub fn on_lock(ctl: &Ctl, ui: &App) {
     settings::on_lock(ctl, ui);
+    assistant::on_lock(ctl, ui);
 }
 
 /// The heading of the placeholder of a page that is not ported yet.

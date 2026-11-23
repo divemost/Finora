@@ -1,7 +1,7 @@
 //! The Overview's data and how it reaches the screen: what `pages/Overview.tsx` and `Suggestions.tsx` ask the core for,
 //! and the texts, money and models the Slint globals get from it.
 use crate::format::{month_label, month_short, Formats, MONTHS};
-use crate::{AccountRow, AlertRow, App, Ov, TipRow};
+use crate::{AccountRow, AlertRow, App, Ov, ShellState, TipRow};
 use kb_i18n::Catalog;
 use kb_service::{AppError, AppService, LoadStep};
 use serde_json::{json, Value};
@@ -151,6 +151,9 @@ pub fn apply(ui: &App, cat: &Catalog, fallback: &Formats, d: &OverviewData, opts
     let accounts = d.accounts.as_ref().ok().and_then(Value::as_array);
     let has_tx = accounts.is_some_and(|l| l.iter().any(|a| a["transactionCount"].as_i64().unwrap_or(0) > 0));
     ov.set_show_review(configured && has_tx);
+    // Off: no assistant button, dialog or panel anywhere (`assistantEnabled`; the first setup has it on).
+    let enabled = d.settings.as_ref().ok().and_then(|s| s["assistantEnabled"].as_bool()).unwrap_or(true);
+    ui.global::<ShellState>().set_assistant_enabled(enabled);
     ov.set_review_text(cat.tv("overview.review", &[("ai", &ai)]).into());
 
     // Alerts.

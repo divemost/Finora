@@ -48,7 +48,7 @@ pub fn on_data_changed(_ctl: &Rc<Ctl>, _ui: &App) {}
 
 /// Runs an operation off the UI thread; `then` runs on it with the answer. A test has no event loop: its answers come back through
 /// a queue the test empties (`testkit::hook::pump`).
-pub(super) fn call(ctl: &Ctl, op: &'static str, input: Value, then: impl FnOnce(&Rc<Ctl>, &App, Res) + Send + 'static) {
+pub(crate) fn call(ctl: &Ctl, op: &'static str, input: Value, then: impl FnOnce(&Rc<Ctl>, &App, Res) + Send + 'static) {
     #[cfg(test)]
     if crate::testkit::hook::active() {
         crate::testkit::hook::run(

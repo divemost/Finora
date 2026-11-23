@@ -97,6 +97,35 @@ pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
     category::wire(ui);
 }
 
+/// What the assistant is told of this page when a message is sent (`usePublishPageContext` of Recurring.tsx): the fixed costs
+/// shown (the first 50).
+pub(crate) fn page_context() -> Option<Value> {
+    let mut context = None;
+    with_page(|p| {
+        let rows: Vec<Value> =
+            p.st.borrow()
+                .summary
+                .items
+                .iter()
+                .take(50)
+                .map(|i| {
+                    json!({
+                        "name": i.name,
+                        "direction": if i.incoming { "in" } else { "out" },
+                        "frequency": i.frequency,
+                        "typicalCents": i.typical,
+                        "status": i.status,
+                        "nextDate": i.next_date,
+                        "category": i.category,
+                        "account": i.account,
+                    })
+                })
+                .collect();
+        context = Some(json!({ "page": "recurring", "filters": {}, "selectedIds": [], "openId": null, "rows": rows }));
+    });
+    context
+}
+
 /// The page is opened: the words of the menus, then the settings and the list.
 pub fn show(ctl: &Ctl, ui: &App) {
     let state = ui.global::<RecurringState>();

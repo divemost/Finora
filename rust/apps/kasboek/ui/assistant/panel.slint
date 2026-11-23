@@ -1,39 +1,705 @@
-// The assistant panel at the right of the content (AssistantPanel.tsx): a stub until it is ported (the global is the panel's own).
-import { Theme, Label } from "@kb-ui";
+// The assistant panel at the right of the content (AssistantPanel.tsx): the conversation, the cards that ask for approval, the
+// composer with the model under it, and the two states without a conversation (nothing set up yet; still loading). Rust makes
+// every text and fills the rows (pages/assistant.rs); this file only draws them. The global is the panel's own.
+import { Theme, Icons, Icon, Label, Button, IconButton, Badge, Scrollbar, PressTarget, Select, TextArea } from "@kb-ui";
 import { Tx } from "../tx.slint";
 
+// One block of an answer: "p" (paragraph, lines joined by line breaks), "h" (heading, bold) or "li" (a bullet).
+export struct MdBlock {
+    kind: string,
+    text: string,
+}
+
+// One message of the conversation. `kind` is "user", "assistant", "confirm" (a change that asks, or was answered) or "auto" (a
+// change made without asking). Only the fields of its kind are filled.
+export struct ChatRow {
+    kind: string,
+    id: string,
+    // The person's own words.
+    text: string,
+    blocks: [MdBlock],
+    // The tools the assistant used ("Budgets · Transactions").
+    tools: string,
+    // The line of a CSV check that runs or ran (empty without one).
+    check: string,
+    check-live: bool,
+    error: string,
+    // The model's reasoning: its label, whether it is open, whether the model is still thinking, and the text.
+    has-thinking: bool,
+    thinking-label: string,
+    thinking-open: bool,
+    thinking-live: bool,
+    thinking: string,
+    // A change: what it says first ("Claude wants to", "Done without asking:"), the change itself and where it stands.
+    header: string,
+    summary: string,
+    // "pending" | "approved" | "declined" | "auto".
+    state: string,
+    state-label: string,
+    failed: bool,
+}
+
 export global AssistantPanelState {
-    in property <string> note;
+    // "loading" | "setup" (nothing configured) | "chat" | "error" (the status could not be read).
+    in property <string> mode: "loading";
+    in property <string> title;
+    in property <string> error;
+    // The state without a configured assistant.
+    in property <string> setup-body;
+    in property <string> privacy;
+    in property <string> setup-button;
+    // The conversation.
+    in property <[ChatRow]> rows;
+    in property <string> intro;
+    in property <[string]> examples;
+    in property <bool> busy: false;
+    // "Claude is working… (Budgets)" or "Waiting for your approval above."
+    in property <string> working;
+    in property <bool> waiting: false;
+    in property <string> placeholder;
+    in-out property <string> text;
+    // What the page shares with the message, and whether it is on.
+    in property <bool> share-visible: false;
+    in property <string> share-text;
+    in-out property <bool> share-on: true;
+    // The model under the message box: one or two lists (the second is the effort or the reasoning).
+    in property <bool> picker-visible: false;
+    in property <[string]> model-options;
+    in property <int> model-index: -1;
+    in property <[string]> extra-options;
+    in property <int> extra-index: -1;
+    in property <string> extra-label;
+    in property <string> extra-hint;
+    callback opened();
+    // Every second while the panel is open: what the page shares changes with the page.
+    callback refresh-share();
+    callback send(string);
+    callback example(int);
+    callback stop();
+    callback reset();
+    callback confirm(string, bool);
+    callback open-settings();
+    callback toggle-share();
+    callback toggle-thinking(string);
+    callback model-chosen(int);
+    callback extra-chosen(int);
+}
+
+// A flickable that follows its end while the person has not scrolled away from it (the conversation and the reasoning box).
+component FollowFlickable inherits Flickable {
+    property <bool> stuck: true;
+    interactive: false;
+    changed content-height => {
+        if (root.stuck) {
+            root.content-y = min(0px, root.height - root.content-height);
+        }
+    }
+    changed content-y => {
+        root.stuck = root.content-height + root.content-y - root.height <= 24px;
+    }
+}
+
+component UserBubble inherits Rectangle {
+    in property <ChatRow> msg;
+    height: bubble.height;
+    bubble := Rectangle {
+        property <length> room: root.width - 32px;
+        width: min(lbl.preferred-width + 28px, self.room);
+        height: lbl.preferred-height + 16px;
+        x: root.width - self.width;
+        border-radius: 16px;
+        background: Theme.surface-2;
+        lbl := Label {
+            x: 14px;
+            y: 8px;
+            width: parent.width - 28px;
+            text: root.msg.text;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+}
+
+// A change made without asking, as the person's permissions allow.
+component AutoNote inherits Rectangle {
+    in property <ChatRow> msg;
+    height: line.preferred-height + 12px;
+    border-radius: Theme.r-lg;
+    background: Theme.surface-2.with-alpha(0.6);
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Icon {
+                source: root.msg.failed ? Icons.x : Icons.check;
+                size: 13px;
+                tint: root.msg.failed ? Theme.negative : Theme.accent;
+            }
+        }
+        line := Label {
+            horizontal-stretch: 1;
+            text: root.msg.header + " " + root.msg.summary;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+}
+
+component ConfirmCard inherits Rectangle {
+    in property <ChatRow> msg;
+    height: col.preferred-height + 26px;
+    border-radius: Theme.r-xl;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    col := VerticalLayout {
+        x: 12px;
+        y: 12px;
+        width: parent.width - 24px;
+        spacing: 4px;
+        Label {
+            text: root.msg.header;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            font-weight: 500;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+        Label {
+            text: root.msg.summary;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            font-weight: 500;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+        if root.msg.state == "pending": HorizontalLayout {
+            padding-top: 8px;
+            spacing: 8px;
+            alignment: start;
+            Button {
+                small: true;
+                variant: "primary";
+                has-icon: true;
+                icon: Icons.check;
+                text: Tx.tr("assistant.approve");
+                description: root.msg.summary;
+                clicked => {
+                    AssistantPanelState.confirm(root.msg.id, true);
+                }
+            }
+            Button {
+                small: true;
+                has-icon: true;
+                icon: Icons.x;
+                text: Tx.tr("assistant.decline");
+                description: root.msg.summary;
+                clicked => {
+                    AssistantPanelState.confirm(root.msg.id, false);
+                }
+            }
+        }
+        if root.msg.state != "pending": HorizontalLayout {
+            padding-top: 4px;
+            alignment: start;
+            Badge {
+                text: root.msg.state-label;
+                tone: root.msg.state == "approved" ? "accent" : "neutral";
+            }
+        }
+    }
+}
+
+// The model's reasoning: closed until the person opens it; open, a box of at most 200 px that follows the newest text.
+component ThinkingView inherits Rectangle {
+    in property <ChatRow> msg;
+    height: col.preferred-height + 2px;
+    border-radius: Theme.r-lg;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface.with-alpha(0.6);
+    col := VerticalLayout {
+        padding: 1px;
+        Rectangle {
+            height: 30px;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 6px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: root.msg.thinking-open ? Icons.chevron-down : Icons.chevron-right;
+                        size: 13px;
+                        tint: Theme.muted;
+                    }
+                }
+                Label {
+                    text: root.msg.thinking-label;
+                    font-size: Theme.fs-xs;
+                    lh: Theme.lh-xs;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+                if root.msg.thinking-live: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.accent;
+                    }
+                }
+            }
+            PressTarget {
+                label: root.msg.thinking-label;
+                description: root.msg.thinking-open ? "expanded" : "collapsed";
+                ring-radius: 8px;
+                activated => {
+                    AssistantPanelState.toggle-thinking(root.msg.id);
+                }
+            }
+        }
+        if root.msg.thinking-open: FollowFlickable {
+            height: min(box.preferred-height + 10px, 200px);
+            content-height: box.preferred-height + 10px;
+            box := Label {
+                x: 12px;
+                y: 0px;
+                width: parent.width - 24px;
+                text: root.msg.thinking;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+    }
+}
+
+component AnswerView inherits Rectangle {
+    in property <ChatRow> msg;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        spacing: 4px;
+        if root.msg.check != "": HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Icon {
+                    source: Icons.file-check-2;
+                    size: 13px;
+                    tint: Theme.muted;
+                }
+            }
+            Label {
+                horizontal-stretch: 1;
+                text: root.msg.check;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+        if root.msg.has-thinking: ThinkingView {
+            msg: root.msg;
+        }
+        if root.msg.tools != "": Label {
+            text: root.msg.tools;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+        for block in root.msg.blocks: HorizontalLayout {
+            spacing: 8px;
+            if block.kind == "li": VerticalLayout {
+                alignment: start;
+                padding-left: 6px;
+                Label {
+                    text: "•";
+                    font-size: Theme.fs-ui;
+                    lh: 20px;
+                    vertical-alignment: top;
+                }
+            }
+            Label {
+                horizontal-stretch: 1;
+                text: block.text;
+                font-size: Theme.fs-ui;
+                lh: 20px;
+                font-weight: block.kind == "h" ? 700 : 400;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+        if root.msg.error != "": Label {
+            text: root.msg.error;
+            font-size: Theme.fs-ui;
+            lh: 20px;
+            color: Theme.negative;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+            accessible-live-region: assertive;
+        }
+    }
+}
+
+component ExampleButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: lbl.preferred-height + 20px;
+    border-radius: Theme.r-lg;
+    border-width: 1px;
+    border-color: tgt.hovered || tgt.focused ? Theme.accent : Theme.border;
+    background: Theme.surface;
+    lbl := Label {
+        x: 12px;
+        y: 10px;
+        width: parent.width - 24px;
+        text: root.text;
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        wrap: word-wrap;
+        vertical-alignment: top;
+    }
+    tgt := PressTarget {
+        label: root.text;
+        ring-radius: 8px;
+        activated => {
+            root.clicked();
+        }
+    }
+}
+
+// What the page shares with the message, and the switch to stop it.
+component ShareLine inherits Rectangle {
+    height: 24px;
+    HorizontalLayout {
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: AssistantPanelState.share-on ? Icons.eye : Icons.eye-off;
+                size: 13px;
+                tint: Theme.muted;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: AssistantPanelState.share-text;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            overflow: elide;
+            accessible-role: AccessibleRole.text;
+        }
+        IconButton {
+            size: 24px;
+            icon-size: 12px;
+            icon: AssistantPanelState.share-on ? Icons.x : Icons.eye;
+            label: AssistantPanelState.share-on ? Tx.tr("assistant.lookingOff") : Tx.tr("assistant.lookingOn");
+            clicked => {
+                AssistantPanelState.toggle-share();
+            }
+        }
+    }
+}
+
+component Conversation inherits Rectangle {
+    flick := FollowFlickable {
+        width: parent.width - 10px;
+        height: parent.height;
+        content-height: body.preferred-height + 16px;
+        body := VerticalLayout {
+            x: 20px;
+            y: 0px;
+            width: parent.width - 30px;
+            spacing: 16px;
+            accessible-role: list;
+            accessible-label: AssistantPanelState.title;
+            if AssistantPanelState.rows.length == 0: VerticalLayout {
+                spacing: 16px;
+                Label {
+                    text: AssistantPanelState.intro;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                    accessible-role: AccessibleRole.text;
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    for example[i] in AssistantPanelState.examples: ExampleButton {
+                        text: example;
+                        clicked => {
+                            AssistantPanelState.example(i);
+                        }
+                    }
+                }
+                Label {
+                    text: AssistantPanelState.privacy;
+                    font-size: Theme.fs-xs;
+                    lh: Theme.lh-xs;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                    accessible-role: AccessibleRole.text;
+                }
+            }
+            for entry in AssistantPanelState.rows: VerticalLayout {
+                if entry.kind == "user": UserBubble {
+                    msg: entry;
+                }
+                if entry.kind == "auto": AutoNote {
+                    msg: entry;
+                }
+                if entry.kind == "confirm": ConfirmCard {
+                    msg: entry;
+                }
+                if entry.kind == "assistant": AnswerView {
+                    msg: entry;
+                }
+            }
+            if AssistantPanelState.busy: Label {
+                text: AssistantPanelState.working;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: polite;
+            }
+        }
+    }
+    Scrollbar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content-height: flick.content-height;
+        visible-height: flick.height;
+        content-y <=> flick.content-y;
+    }
+}
+
+component Composer inherits VerticalLayout {
+    padding: 16px;
+    spacing: 6px;
+    if AssistantPanelState.share-visible: ShareLine { }
+    HorizontalLayout {
+        spacing: 8px;
+        FocusScope {
+            horizontal-stretch: 1;
+            // Enter sends; Shift+Enter makes a new line.
+            capture-key-pressed(e) => {
+                if (e.text == Key.Return && !e.modifiers.shift && !e.modifiers.control && !e.modifiers.meta) {
+                    AssistantPanelState.send(AssistantPanelState.text);
+                    return accept;
+                }
+                return reject;
+            }
+            TextArea {
+                width: parent.width;
+                height: self.preferred-height;
+                rows: 2;
+                text <=> AssistantPanelState.text;
+                placeholder: AssistantPanelState.placeholder;
+                label: AssistantPanelState.placeholder;
+            }
+        }
+        VerticalLayout {
+            alignment: end;
+            padding-bottom: 6px;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: Theme.r-lg;
+                background: AssistantPanelState.busy ? Theme.surface-2 : Theme.accent;
+                opacity: AssistantPanelState.busy || AssistantPanelState.text.character-count > 0 ? 1 : 0.4;
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: AssistantPanelState.busy ? Icons.square : Icons.arrow-up;
+                    size: AssistantPanelState.busy ? 12px : 15px;
+                    tint: AssistantPanelState.busy ? Theme.text : Theme.accent-fg;
+                }
+                PressTarget {
+                    label: AssistantPanelState.busy ? Tx.tr("assistant.stop") : Tx.tr("assistant.send");
+                    enabled: AssistantPanelState.busy || AssistantPanelState.text.character-count > 0;
+                    ring-radius: 8px;
+                    activated => {
+                        if (AssistantPanelState.busy) {
+                            AssistantPanelState.stop();
+                        } else {
+                            AssistantPanelState.send(AssistantPanelState.text);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if AssistantPanelState.picker-visible: HorizontalLayout {
+        spacing: 4px;
+        Select {
+            horizontal-stretch: 1;
+            model: AssistantPanelState.model-options;
+            label: Tx.tr("assistant.model");
+            enabled: !AssistantPanelState.busy;
+            current-index: AssistantPanelState.model-index;
+            selected(i) => {
+                AssistantPanelState.model-chosen(i);
+            }
+        }
+        if AssistantPanelState.extra-options.length > 0: Select {
+            width: 120px;
+            model: AssistantPanelState.extra-options;
+            label: AssistantPanelState.extra-label;
+            description: AssistantPanelState.extra-hint;
+            enabled: !AssistantPanelState.busy;
+            current-index: AssistantPanelState.extra-index;
+            selected(i) => {
+                AssistantPanelState.extra-chosen(i);
+            }
+        }
+    }
 }
 
 export component AssistantPanel inherits Rectangle {
-    min-width: 320px;
-    max-width: 320px;
-    preferred-width: 320px;
-    background: Theme.surface;
+    min-width: 340px;
+    max-width: 340px;
+    preferred-width: 340px;
+    background: Theme.bg;
+    accessible-role: groupbox;
+    accessible-label: AssistantPanelState.title;
+    init => {
+        AssistantPanelState.opened();
+    }
+    Timer {
+        interval: 1s;
+        running: true;
+        triggered => {
+            AssistantPanelState.refresh-share();
+        }
+    }
     Rectangle {
         x: 0px;
         width: 1px;
         background: Theme.border;
     }
     VerticalLayout {
-        padding: 20px;
-        alignment: start;
-        Label {
-            text: Tx.tr("nav.assistant");
-            font-family: Theme.serif;
-            font-size: Theme.fs-card-title;
-            font-weight: 600;
-            lh: Theme.lh-card-title;
-            accessible-role: AccessibleRole.text;
+        // `px-5 pt-3 pb-3`, the title at the left and "new conversation" at the right.
+        Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 14px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: Icons.sparkles;
+                        size: 15px;
+                        tint: Theme.accent;
+                    }
+                }
+                Label {
+                    horizontal-stretch: 1;
+                    text: AssistantPanelState.title;
+                    font-size: Theme.fs-body;
+                    font-weight: 600;
+                    lh: Theme.lh-body;
+                    accessible-role: AccessibleRole.text;
+                }
+                if AssistantPanelState.mode == "chat" && AssistantPanelState.rows.length > 0: VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        size: 28px;
+                        icon-size: 14px;
+                        icon: Icons.rotate-ccw;
+                        label: Tx.tr("assistant.newChat");
+                        clicked => {
+                            AssistantPanelState.reset();
+                        }
+                    }
+                }
+            }
         }
-        Label {
-            text: AssistantPanelState.note;
-            font-size: Theme.fs-ui;
-            lh: Theme.lh-ui;
-            color: Theme.muted;
-            wrap: word-wrap;
-            accessible-role: AccessibleRole.text;
+        if AssistantPanelState.mode == "setup": VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            alignment: start;
+            spacing: 16px;
+            Label {
+                text: AssistantPanelState.setup-body;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+            }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    variant: "primary";
+                    text: AssistantPanelState.setup-button;
+                    clicked => {
+                        AssistantPanelState.open-settings();
+                    }
+                }
+            }
+            Label {
+                text: AssistantPanelState.privacy;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+            }
         }
+        if AssistantPanelState.mode == "error": VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            alignment: start;
+            Label {
+                text: AssistantPanelState.error;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.negative;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: assertive;
+            }
+        }
+        if AssistantPanelState.mode == "chat": Conversation {
+            vertical-stretch: 1;
+        }
+        if AssistantPanelState.mode == "chat": Composer { }
     }
 }

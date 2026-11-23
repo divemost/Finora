@@ -92,6 +92,29 @@ pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
     rules::wire(ui);
 }
 
+/// What the assistant is told of this page when a message is sent (`usePublishPageContext` of Budgets.tsx): the month and the
+/// categories with their budget and what was spent (the first 50).
+pub(crate) fn page_context() -> Option<Value> {
+    let mut context = None;
+    with_page(|p| {
+        let st = p.st.borrow();
+        let rows: Vec<Value> = st
+            .lines
+            .iter()
+            .take(50)
+            .map(|l| json!({ "categoryId": l.category_id, "category": l.name, "budgetCents": l.budget, "spentCents": l.spent }))
+            .collect();
+        context = Some(json!({
+            "page": "budgets",
+            "filters": { "month": format!("{:04}-{:02}", st.year, st.month) },
+            "selectedIds": [],
+            "openId": null,
+            "rows": rows,
+        }));
+    });
+    context
+}
+
 /// The page is opened: the words, this month, then the settings and the rows.
 pub fn show(ctl: &Ctl, ui: &App) {
     {

@@ -24,7 +24,7 @@ import { BackupsState } from "pages/settings/backups.slint";
 import { TransferState } from "pages/settings/transfer.slint";
 import { SyncState } from "pages/settings/sync.slint";
 import { InsightsState } from "pages/settings/insights.slint";
-import { AssistantSettingsState } from "pages/settings/assistant.slint";
+import { AssistantSettingsState, AiRow, McpApp } from "pages/settings/assistant.slint";
 import { MemoryState } from "pages/settings/memory.slint";
 import { AboutState } from "pages/settings/about.slint";
 import { Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp } from "state.slint";
@@ -33,6 +33,8 @@ export { Theme, Session, UiText, Rules, DateCheck, Tx, ToastItem, Lock, SetupSta
 export { Sec, SettingsState, WelcomeState, AssistantPanelState, TransactionsState, BudgetsState, RecurringState, GoalsState, YearState, NetworthState, ImportState }
 export { AccountsState, AppearanceState, FormatsState, CurrenciesState, BackupsState, TransferState, SyncState, InsightsState, AssistantSettingsState, MemoryState, AboutState }
 export { AlertRow, TipRow, AccountRow, RuleRow, QrRun } from "state.slint";
+export { ChatRow, MdBlock } from "assistant/panel.slint";
+export { AiRow, McpApp } from "pages/settings/assistant.slint";
 export { CategoryBar, MonthDatum } from "@kb-ui";
 
 export component App inherits Window {
@@ -151,6 +153,7 @@ export component App inherits Window {
         height: parent.height;
         page <=> ShellState.page;
         assistant-open <=> ShellState.assistant-open;
+        assistant-enabled: ShellState.assistant-enabled;
         caption-inset: ShellState.caption-inset;
         sidebar-top: ShellState.sidebar-top;
         version-text: ShellState.version-text;

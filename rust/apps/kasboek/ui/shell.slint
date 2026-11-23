@@ -49,13 +49,15 @@ export component Shell inherits Rectangle {
     // The pages are children of the shell (app.slint).
     in-out property <string> page: "overview";
     in-out property <bool> assistant-open: false;
+    // Off: no toggle and no panel (assistantEnabled).
+    in property <bool> assistant-enabled: true;
     // Room the window controls take at the right of the top bar when they are drawn into it (Electron: 148px).
     in property <length> caption-inset: 12px;
     // Room above the sidebar mark for macOS traffic lights drawn into the window (0 with a standard title bar).
     in property <length> sidebar-top: 0px;
     in property <string> version-text;
     // The room of a page: what is left of the window beside the sidebar, under the top bar and beside the assistant panel.
-    out property <length> content-width: root.width - 224px - (root.assistant-open ? 320px : 0px);
+    out property <length> content-width: root.width - 224px - (root.assistant-open && root.assistant-enabled ? 340px : 0px);
     out property <length> content-height: root.height - 44px;
     callback lock();
     callback go(string);
@@ -231,7 +233,7 @@ export component Shell inherits Rectangle {
                 padding-right: root.caption-inset;
                 VerticalLayout {
                     alignment: center;
-                    tgl := Rectangle {
+                    if root.assistant-enabled: tgl := Rectangle {
                         height: 28px;
                         width: tg.preferred-width;
                         border-radius: Theme.r-md;
@@ -278,7 +280,7 @@ export component Shell inherits Rectangle {
                     clip: true;
                     @children
                 }
-                if root.assistant-open: AssistantPanel { }
+                if root.assistant-open && root.assistant-enabled: AssistantPanel { }
             }
         }
     }
