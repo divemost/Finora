@@ -1,0 +1,27 @@
+[package]
+name = "finora-migrate"
+version = "0.1.0"
+description = "One-way import tool: turns a Kasboek export or backup into a Finora export, with fresh keys"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Lets a test fix the clock of the 2FA check (`--now-ms`). Never part of a release build.
+test-clock = []
+
+[dependencies]
+kb-crypto.workspace = true
+kb-db.workspace = true
+kb-rules = { path = "../../crates/kb-rules" }
+rpassword = "7"
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+
+[[bin]]
+name = "finora-migrate"
+path = "src/main.rs"
