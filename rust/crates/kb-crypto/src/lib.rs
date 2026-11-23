@@ -14,6 +14,7 @@ use zeroize::Zeroizing;
 pub mod aead;
 pub mod encoding;
 pub mod error;
+pub mod format;
 pub mod recovery;
 pub mod slot;
 pub mod syncfile;

@@ -5,12 +5,13 @@
 //! ```
 //!
 //! The payload (u32 vault length, vault JSON, still-encrypted database) is sealed with
-//! HKDF(master, header.salt, "kasboek:file:v2"). The magic, length and header bytes are the associated data, so the
+//! HKDF(master, header.salt, "kasboek:file:v2"), the names being those of [`FormatIds`]. The magic, length and header bytes are the associated data, so the
 //! header cannot be changed. The reader uses the header bytes exactly as written.
 use crate::aead::{hkdf, TAG_LEN};
 use crate::encoding::base64_decode;
 use crate::error::CryptoError;
-use crate::slot::{open_slot, Slot, SlotKind};
+use crate::format::{FormatIds, FINORA};
+use crate::slot::{open_slot_with_ids, Slot, SlotKind};
 use crate::totp::verify_totp;
 use crate::vault::Vault;
 use crate::{random_bytes, recovery::normalize_recovery_key, Master};
@@ -22,9 +23,7 @@ use subtle::ConstantTimeEq;
 use thiserror::Error;
 use zeroize::Zeroizing;
 
-const MAGIC: &[u8; 8] = b"KASBOEK2";
 const MAX_HEADER: usize = 64 * 1024;
-const FILE_INFO: &str = "kasboek:file:v2";
 pub const TRANSFER_EXTENSION: &str = "kasboek";
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,11 +170,20 @@ impl TransferError {
 
 /// Encodes with a random salt and IV.
 pub fn encode_transfer(input: &TransferInput<'_>) -> Result<Vec<u8>, TransferError> {
-    encode_transfer_with(input, random_bytes::<16>(), random_bytes::<12>())
+    encode_transfer_with_ids(&FINORA, input)
+}
+
+/// `encode_transfer` for the format `ids`.
+pub fn encode_transfer_with_ids(ids: &FormatIds, input: &TransferInput<'_>) -> Result<Vec<u8>, TransferError> {
+    encode(ids, input, random_bytes::<16>(), random_bytes::<12>())
 }
 
 /// `encode_transfer` with a chosen salt and IV, for known-answer tests only.
 pub fn encode_transfer_with(input: &TransferInput<'_>, salt: [u8; 16], iv: [u8; 12]) -> Result<Vec<u8>, TransferError> {
+    encode(&FINORA, input, salt, iv)
+}
+
+fn encode(ids: &FormatIds, input: &TransferInput<'_>, salt: [u8; 16], iv: [u8; 12]) -> Result<Vec<u8>, TransferError> {
     use crate::encoding::base64_encode;
     let header = TransferHeader {
         format: 2,
@@ -190,8 +198,8 @@ pub fn encode_transfer_with(input: &TransferInput<'_>, salt: [u8; 16], iv: [u8; 
         iv: base64_encode(&iv),
     };
     let header_bytes = serde_json::to_vec(&header).map_err(|_| TransferError::Corrupt)?;
-    let mut file = Vec::with_capacity(MAGIC.len() + 4 + header_bytes.len() + input.db_file.len() + 1024);
-    file.extend_from_slice(MAGIC);
+    let mut file = Vec::with_capacity(ids.magic.len() + 4 + header_bytes.len() + input.db_file.len() + 1024);
+    file.extend_from_slice(ids.magic);
     file.extend_from_slice(&u32::try_from(header_bytes.len()).map_err(|_| TransferError::Corrupt)?.to_be_bytes());
     file.extend_from_slice(&header_bytes);
     let aad_len = file.len();
@@ -202,7 +210,7 @@ pub fn encode_transfer_with(input: &TransferInput<'_>, salt: [u8; 16], iv: [u8; 
     plain.extend_from_slice(&vault_bytes);
     plain.extend_from_slice(input.db_file);
 
-    let key = hkdf(input.master, &salt, FILE_INFO);
+    let key = hkdf(input.master, &salt, ids.file_info);
     let sealed = Aes256Gcm::new((&*key).into())
         .encrypt(Nonce::from_slice(&iv), Payload { msg: &plain, aad: &file[..aad_len] })
         .map_err(|_| TransferError::Corrupt)?;
@@ -217,16 +225,17 @@ struct Parts<'a> {
     sealed: &'a [u8],
 }
 
-fn split(file: &[u8]) -> Result<Parts<'_>, TransferError> {
-    if file.len() < MAGIC.len() + 4 || file[..MAGIC.len()].ct_eq(MAGIC).unwrap_u8() == 0 {
+fn split<'a>(ids: &FormatIds, file: &'a [u8]) -> Result<Parts<'a>, TransferError> {
+    let magic = ids.magic;
+    if file.len() < magic.len() + 4 || file[..magic.len()].ct_eq(magic).unwrap_u8() == 0 {
         return Err(if file.starts_with(b"KASBOEK1") { TransferError::OldFormat } else { TransferError::NotKasboek });
     }
-    let header_len = u32::from_be_bytes(file[MAGIC.len()..MAGIC.len() + 4].try_into().expect("4 bytes")) as usize;
-    let end = MAGIC.len() + 4 + header_len;
+    let header_len = u32::from_be_bytes(file[magic.len()..magic.len() + 4].try_into().expect("4 bytes")) as usize;
+    let end = magic.len() + 4 + header_len;
     if header_len == 0 || header_len > MAX_HEADER || file.len() < end + TAG_LEN {
         return Err(TransferError::Corrupt);
     }
-    let value: serde_json::Value = serde_json::from_slice(&file[MAGIC.len() + 4..end]).map_err(|_| TransferError::Corrupt)?;
+    let value: serde_json::Value = serde_json::from_slice(&file[magic.len() + 4..end]).map_err(|_| TransferError::Corrupt)?;
     if value.get("format") != Some(&serde_json::Value::from(2)) {
         return Err(TransferError::Unsupported);
     }
@@ -236,17 +245,34 @@ fn split(file: &[u8]) -> Result<Parts<'_>, TransferError> {
 
 /// The readable header only. Trust it only after `open_transfer` succeeds.
 pub fn read_transfer_header(file: &[u8]) -> Result<TransferHeader, TransferError> {
-    Ok(split(file)?.header)
+    read_transfer_header_with_ids(&FINORA, file)
+}
+
+/// `read_transfer_header` for the format `ids`.
+pub fn read_transfer_header_with_ids(ids: &FormatIds, file: &[u8]) -> Result<TransferHeader, TransferError> {
+    Ok(split(ids, file)?.header)
 }
 
 /// Opens an export with the password (and 2FA code if the account uses 2FA) or with the recovery key.
 /// `now` is unix seconds, used for the 2FA check. Errors don't say which part was wrong.
 pub fn open_transfer(file: &[u8], credential: &Credential<'_>, now: f64) -> Result<TransferContents, TransferError> {
-    let Parts { header, aad, sealed } = split(file)?;
+    open_transfer_with_ids(&FINORA, file, credential, now)
+}
+
+/// `open_transfer` for the format `ids`.
+pub fn open_transfer_with_ids(
+    ids: &FormatIds,
+    file: &[u8],
+    credential: &Credential<'_>,
+    now: f64,
+) -> Result<TransferContents, TransferError> {
+    let Parts { header, aad, sealed } = split(ids, file)?;
     let (master, used_recovery) = match credential {
-        Credential::RecoveryKey(key) => (open_slot(&header.slots.recovery, &normalize_recovery_key(key), SlotKind::Recovery)?, true),
+        Credential::RecoveryKey(key) => {
+            (open_slot_with_ids(ids, &header.slots.recovery, &normalize_recovery_key(key), SlotKind::Recovery)?, true)
+        }
         Credential::Password { password, .. } => match &header.slots.password {
-            Some(slot) => (open_slot(slot, password, SlotKind::Password)?, false),
+            Some(slot) => (open_slot_with_ids(ids, slot, password, SlotKind::Password)?, false),
             None => return Err(TransferError::NeedsRecovery),
         },
     };
@@ -257,7 +283,7 @@ pub fn open_transfer(file: &[u8], credential: &Credential<'_>, now: f64) -> Resu
     if iv.len() != 12 {
         return Err(TransferError::Tampered);
     }
-    let key = hkdf(&*master, &salt, FILE_INFO);
+    let key = hkdf(&*master, &salt, ids.file_info);
     let plain = Aes256Gcm::new((&*key).into())
         .decrypt(Nonce::from_slice(&iv), Payload { msg: sealed, aad })
         .map(Zeroizing::new)
@@ -290,7 +316,7 @@ pub fn open_transfer(file: &[u8], credential: &Credential<'_>, now: f64) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::slot::{make_slot_with, Argon2Cost};
+    use crate::slot::{make_slot_with, make_slot_with_ids, Argon2Cost};
 
     const CHEAP: Argon2Cost = Argon2Cost { m: 64, t: 1, p: 1 };
     const MASTER: [u8; 32] = [0x42; 32];
@@ -433,5 +459,43 @@ mod tests {
             Some(TransferError::NeedsRecovery)
         );
         assert!(open_transfer(&file, &Credential::RecoveryKey("abcd"), 0.0).is_ok());
+    }
+
+    #[test]
+    fn another_set_of_ids_makes_a_file_the_default_ids_cannot_open() {
+        const OTHER: FormatIds = FormatIds {
+            magic: b"OTHERFM2",
+            file_info: "other:file:v2",
+            slot_hkdf: "other:slot",
+            slot_password: "other:slot:password",
+            slot_recovery: "other:slot:recovery",
+            vault: "other:vault",
+        };
+        let vault: Vault = serde_json::from_str(r#"{"dbKey":"aa"}"#).unwrap();
+        let input = TransferInput {
+            kind: TransferKind::Export,
+            created_at: "2026-01-02T03:04:05.678Z".into(),
+            app_version: "0.0.0".into(),
+            schema_version: 15,
+            mode: AuthMode::Password,
+            two_factor: false,
+            password_slot: Some(make_slot_with_ids(&OTHER, &MASTER, "invented pass", SlotKind::Password, CHEAP).unwrap()),
+            recovery_slot: make_slot_with_ids(&OTHER, &MASTER, "ABCD", SlotKind::Recovery, CHEAP).unwrap(),
+            master: &MASTER,
+            vault: &vault,
+            db_file: b"db",
+        };
+        let file = encode_transfer_with_ids(&OTHER, &input).unwrap();
+        assert!(file.starts_with(b"OTHERFM2"));
+        let pw = Credential::Password { password: "invented pass", code: None };
+        assert_eq!(open_transfer_with_ids(&OTHER, &file, &pw, 0.0).unwrap().db_file, b"db");
+        assert!(open_transfer_with_ids(&OTHER, &file, &Credential::RecoveryKey("abcd"), 0.0).is_ok());
+        assert_eq!(read_transfer_header_with_ids(&OTHER, &file).unwrap().schema_version, 15);
+        assert_eq!(open_transfer(&file, &pw, 0.0).err(), Some(TransferError::NotKasboek));
+        // The same bytes under the default magic: only the labels differ, so the slots and the payload are refused.
+        let mut relabelled = file.clone();
+        relabelled[..8].copy_from_slice(FINORA.magic);
+        assert_eq!(open_transfer(&relabelled, &pw, 0.0).err(), Some(TransferError::WrongCredentials));
+        assert!(open_transfer(&relabelled, &Credential::RecoveryKey("abcd"), 0.0).is_err());
     }
 }

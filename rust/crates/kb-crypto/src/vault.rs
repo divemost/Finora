@@ -1,12 +1,11 @@
-//! The vault: `{dbKey, totp?}` sealed with the master key and the label `kasboek:vault` (src/core/account.ts).
+//! The vault: `{dbKey, totp?}` sealed with the master key and the vault label of the [`FormatIds`] (src/core/account.ts).
 use crate::aead::{seal, unseal, Sealed};
 use crate::error::CryptoError;
+use crate::format::{FormatIds, FINORA};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fmt;
 use zeroize::Zeroizing;
-
-const VAULT_LABEL: &str = "kasboek:vault";
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct Totp {
@@ -83,12 +82,22 @@ impl fmt::Debug for Vault {
 }
 
 pub fn seal_vault(master: &[u8; 32], vault: &Vault) -> Sealed {
-    let json = Zeroizing::new(serde_json::to_vec(vault).expect("a vault always serialises"));
-    seal(master, &json, VAULT_LABEL)
+    seal_vault_with_ids(&FINORA, master, vault)
 }
 
 pub fn open_vault(master: &[u8; 32], sealed: &Sealed) -> Result<Vault, CryptoError> {
-    let plain = unseal(master, sealed, VAULT_LABEL).ok_or(CryptoError::Corrupt)?;
+    open_vault_with_ids(&FINORA, master, sealed)
+}
+
+/// `seal_vault` for the format `ids`.
+pub fn seal_vault_with_ids(ids: &FormatIds, master: &[u8; 32], vault: &Vault) -> Sealed {
+    let json = Zeroizing::new(serde_json::to_vec(vault).expect("a vault always serialises"));
+    seal(master, &json, ids.vault)
+}
+
+/// `open_vault` for the format `ids`.
+pub fn open_vault_with_ids(ids: &FormatIds, master: &[u8; 32], sealed: &Sealed) -> Result<Vault, CryptoError> {
+    let plain = unseal(master, sealed, ids.vault).ok_or(CryptoError::Corrupt)?;
     serde_json::from_slice(&plain).map_err(|_| CryptoError::Corrupt)
 }
 
