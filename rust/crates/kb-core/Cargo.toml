@@ -15,6 +15,7 @@ kb-db.workspace = true
 kb-import.workspace = true
 kb-pdf.workspace = true
 kb-rules = { path = "../kb-rules" }
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

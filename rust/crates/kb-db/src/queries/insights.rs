@@ -40,6 +40,8 @@ pub trait InsightsQueries {
     fn insights_row(&self, month: &str) -> DbResult<Option<InsightsRow>>;
     /// `getSecret`: the value of a secret, if there is one.
     fn insights_secret(&self, key: &str) -> DbResult<Option<String>>;
+    /// `saveInsights`: keeps these tips for the month, replacing the ones before.
+    fn insights_save(&self, month: &str, row: &InsightsRow) -> DbResult<()>;
 }
 
 impl InsightsQueries for SqliteStore {
@@ -102,5 +104,15 @@ impl InsightsQueries for SqliteStore {
 
     fn insights_secret(&self, key: &str) -> DbResult<Option<String>> {
         Ok(self.conn.query_row("SELECT value FROM secrets WHERE key = ?", [key], |r| r.get(0)).optional()?)
+    }
+
+    fn insights_save(&self, month: &str, row: &InsightsRow) -> DbResult<()> {
+        self.conn.execute(
+            "INSERT INTO insights (month, created_at, provider, model, language, facts_hash, facts_json, suggestions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(month) DO UPDATE SET created_at = excluded.created_at, provider = excluded.provider, model = excluded.model, language = excluded.language,
+       facts_hash = excluded.facts_hash, facts_json = excluded.facts_json, suggestions_json = excluded.suggestions_json",
+            params![month, row.created_at, row.provider, row.model, row.language, row.facts_hash, row.facts_json, row.suggestions_json],
+        )?;
+        Ok(())
     }
 }

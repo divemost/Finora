@@ -1,0 +1,68 @@
+{
+  "name": "WebDAV input: plain http outside the home network, a user name in the address, a missing field and an address that is no address are refused before any request",
+  "service": true,
+  "steps": [
+    {
+      "op": "sync.start",
+      "input": {
+        "webdav": {
+          "url": "http://example.com/dav",
+          "user": "me",
+          "password": "p"
+        }
+      }
+    },
+    {
+      "op": "sync.start",
+      "input": {
+        "webdav": {
+          "url": "https://me:secret@example.com/dav",
+          "user": "me",
+          "password": "p"
+        }
+      }
+    },
+    {
+      "op": "sync.start",
+      "input": {
+        "webdav": {
+          "url": "nonsense",
+          "user": "me",
+          "password": "p"
+        }
+      }
+    },
+    {
+      "op": "sync.start",
+      "input": {
+        "webdav": {
+          "url": "https://example.com/dav",
+          "user": "me"
+        }
+      }
+    },
+    {
+      "op": "sync.pickJoin",
+      "input": {
+        "webdav": {
+          "url": "http://172.32.0.1/dav",
+          "user": "me",
+          "password": "p"
+        }
+      }
+    },
+    {
+      "op": "sync.attach",
+      "input": {
+        "webdav": {
+          "url": "ftp://example.com/dav",
+          "user": "me",
+          "password": "p"
+        }
+      }
+    },
+    {
+      "op": "sync.status"
+    }
+  ]
+}

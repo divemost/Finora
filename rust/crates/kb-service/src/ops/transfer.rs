@@ -130,7 +130,7 @@ pub(super) fn audit(ctx: &JobCtx, op: &'static str) -> Result<(), AppError> {
 }
 
 /// Refuses on the lock screen: only at first setup, or once logged in, may the data be replaced.
-fn refuse_when_locked(ctx: &JobCtx) -> Result<(), AppError> {
+pub(super) fn refuse_when_locked(ctx: &JobCtx) -> Result<(), AppError> {
     if ctx.with_core(|w| w.session().status().state)? == "locked" {
         return Err(AppError::new("auth.locked", "Unlock Kasboek first."));
     }
@@ -182,12 +182,21 @@ pub(crate) struct Encoded {
 /// Reads and encrypts the live data in one step on the database worker: locking wipes the master key, which must not happen
 /// halfway (a file sealed with a zeroed key could never be opened). Only writing the finished bytes waits.
 pub(crate) fn encode_current(worker: &mut crate::Worker, kind: TransferKind) -> Result<Encoded, AppError> {
+    encode_current_leaving_out(worker, kind, &[])
+}
+
+/// `encode_current` with the rows of some tables left out of the copy (`leaveOut` of `writeTransfer`): the assistant's memory and
+/// the tips of a sync snapshot stay on their own computer. The names are the code's own, never the person's.
+pub(crate) fn encode_current_leaving_out(worker: &mut crate::Worker, kind: TransferKind, leave_out: &[&str]) -> Result<Encoded, AppError> {
     let now = worker.now_ms();
     let session = worker.session();
     let tmp = session.paths().data_dir.join(format!("snapshot-{}.tmp", uuid()));
     let (account, master, vault) = session.secrets().map_err(session_error)?;
     let db = session.db().map_err(session_error)?;
-    let snapshot = db.snapshot_encrypted(&tmp).and_then(|()| Ok((fs::read(&tmp), db.schema_version()?)));
+    let snapshot = db
+        .snapshot_encrypted(&tmp)
+        .and_then(|()| left_out(&tmp, &vault.db_key, leave_out))
+        .and_then(|()| Ok((fs::read(&tmp), db.schema_version()?)));
     let _ = fs::remove_file(&tmp);
     let (db_file, schema_version) = match snapshot {
         Ok((Ok(file), version)) => (file, version),
@@ -213,6 +222,17 @@ pub(crate) fn encode_current(worker: &mut crate::Worker, kind: TransferKind) -> 
     })
     .map_err(|e| error_of(&e))?;
     Ok(Encoded { bytes, db_key: vault.db_key.clone() })
+}
+
+/// Empties tables in a snapshot copy, then compacts it (`leaveOut` of src/main/transfer/service.ts).
+fn left_out(copy: &Path, db_key: &str, tables: &[&str]) -> kb_db::DbResult<()> {
+    if tables.is_empty() {
+        return Ok(());
+    }
+    debug_assert!(tables.iter().all(|t| t.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')));
+    let store = SqliteStore::open(copy, &DbKey::from_hex(db_key)?, OpenOptions { migrate: false })?;
+    let deletes: String = tables.iter().map(|t| format!("DELETE FROM {t};")).collect();
+    store.execute_script(&format!("{deletes} VACUUM"))
 }
 
 /// Writes an export or backup of the live data to `file` (`writeTransfer`). A backup is also noted in the settings.
@@ -484,6 +504,8 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     refuse_when_locked(ctx)?;
     let data_dir = ctx.with_core(|w| w.session().paths().data_dir.clone())?;
     let _only_one = ImportSlot::take(&data_dir)?;
+    let sync = super::sync::service_for(&data_dir);
+    let joining = sync.is_pending_join(&input.token);
     let bytes = read_picked(&input.token, &data_dir)?;
     let now_ms = ctx.with_core(|w| w.now_ms())?;
     let credential = match (&input.recovery_key, &input.password) {
@@ -533,8 +555,8 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         if !check.integrity_ok()? {
             return Err(AppError::new("transfer.corrupt", "The data inside this file is damaged."));
         }
-        // Joining a sync folder keeps the sync key (B6 passes it; an import never does).
-        settings::reset_imported_settings(&check, false, assistant_off)?
+        // Joining a sync folder keeps the sync key; an import never does.
+        settings::reset_imported_settings(&check, joining, assistant_off)?
     };
 
     // Build the account for this computer. The device seal is added when it is saved.
@@ -598,6 +620,13 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     })??;
     clear_picked(&data_dir);
     audit(ctx, "transfer.import")?;
+    // The staged database has sync off: the place file and the outbox next to it are stale now. A join starts syncing from its
+    // place on this computer instead (a failed join is shown as the sync problem; the import itself has worked).
+    if joining {
+        super::sync::after_import(ctx, &sync, &input.token);
+    } else if reset.contains(&"sync") {
+        sync.forget_leftovers(&data_dir);
+    }
     let status = ctx.with_core(|w| serde_json::to_value(w.session().status()))?.map_err(|_| AppError::failed())?;
     Ok(json!({ "status": status, "reset": reset }))
 }

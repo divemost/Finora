@@ -116,14 +116,30 @@ pub enum CallError {
 /// A message as the panel shows it (`ChatMessage` of src/shared/types.ts).
 #[derive(Debug, Clone)]
 enum Msg {
-    User { id: String, text: String },
-    Assistant { id: String, text: String, tools: Vec<(String, bool)>, error: Option<String>, thinking: Option<String> },
-    Confirm { id: String, op: String, summary: String, state: &'static str, failed: bool },
+    User {
+        id: String,
+        text: String,
+    },
+    Assistant {
+        id: String,
+        text: String,
+        tools: Vec<(String, bool)>,
+        error: Option<String>,
+        thinking: Option<String>,
+        check: Option<Map<String, Value>>,
+    },
+    Confirm {
+        id: String,
+        op: String,
+        summary: String,
+        state: &'static str,
+        failed: bool,
+    },
 }
 
 impl Msg {
     fn assistant(id: String) -> Self {
-        Self::Assistant { id, text: String::new(), tools: Vec::new(), error: None, thinking: None }
+        Self::Assistant { id, text: String::new(), tools: Vec::new(), error: None, thinking: None, check: None }
     }
 
     fn id(&self) -> &str {
@@ -135,12 +151,15 @@ impl Msg {
     fn to_json(&self) -> Value {
         match self {
             Self::User { id, text } => json!({ "id": id, "role": "user", "text": text }),
-            Self::Assistant { id, text, tools, error, thinking } => {
+            Self::Assistant { id, text, tools, error, thinking, check } => {
                 let mut m = Map::new();
                 m.insert("id".into(), json!(id));
                 m.insert("role".into(), json!("assistant"));
                 m.insert("text".into(), json!(text));
                 m.insert("tools".into(), Value::Array(tools.iter().map(|(name, ok)| json!({ "name": name, "ok": ok })).collect()));
+                if let Some(c) = check {
+                    m.insert("check".into(), Value::Object(c.clone()));
+                }
                 if let Some(e) = error {
                     m.insert("error".into(), json!(e));
                 }
@@ -221,6 +240,9 @@ impl Turn {
 /// The conversation.
 pub struct Chat {
     inner: Mutex<Inner>,
+    /// The jobs of the import and Overview screens (`import.assist*`, `insights.run`), which the lock and switching the assistant off
+    /// stop (`jobs.rs`).
+    ai: crate::jobs::AiJobs,
     wake: Condvar,
     confirm_timeout: Duration,
 }
@@ -237,11 +259,82 @@ impl Chat {
     }
 
     pub fn with_confirm_timeout(confirm_timeout: Duration) -> Self {
-        Self { inner: Mutex::default(), wake: Condvar::new(), confirm_timeout }
+        Self { inner: Mutex::default(), ai: crate::jobs::AiJobs::default(), wake: Condvar::new(), confirm_timeout }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The state of the assistant's jobs for the screens of the import and the Overview.
+    pub fn ai(&self) -> &crate::jobs::AiJobs {
+        &self.ai
+    }
+
+    /// A CSV check shown in the chat (`checkActivity`): its reasoning while it runs (one section per part of the file) and its notes
+    /// at the end. Display only: the conversation with the model is not changed. Returns the id of its message.
+    pub fn check_begin(&self, id: String, file_name: &str) -> String {
+        let mut check = Map::new();
+        check.insert("fileName".into(), json!(file_name));
+        check.insert("groupsDone".into(), json!(0));
+        check.insert("groupsTotal".into(), json!(0));
+        check.insert("done".into(), json!(false));
+        let mut m = Msg::assistant(id.clone());
+        if let Msg::Assistant { check: slot, .. } = &mut m {
+            *slot = Some(check);
+        }
+        self.lock().display.push(m);
+        id
+    }
+
+    fn with_check(&self, id: &str, f: impl FnOnce(&mut String, &mut Option<String>, &mut Option<String>, &mut Map<String, Value>)) {
+        let mut i = self.lock();
+        if let Some(Msg::Assistant { text, error, thinking, check: Some(check), .. }) = i.message(id) {
+            f(text, error, thinking, check);
+        }
+    }
+
+    /// The reasoning of part `part` of `of`, as it comes.
+    pub fn check_thinking(&self, id: &str, sections: &mut std::collections::BTreeMap<usize, String>, part: usize, of: usize, piece: &str) {
+        sections.entry(part).or_default().push_str(piece);
+        let joined =
+            sections
+                .iter()
+                .map(|(n, t)| {
+                    if of > 1 {
+                        format!("— {n}/{of} —\n{}", kb_core::jsstr::js_trim(t))
+                    } else {
+                        kb_core::jsstr::js_trim(t).to_owned()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n");
+        self.with_check(id, |_, _, thinking, _| *thinking = Some(joined));
+    }
+
+    pub fn check_progress(&self, id: &str, done: usize, total: usize) {
+        self.with_check(id, |_, _, _, c| {
+            c.insert("groupsDone".into(), json!(done));
+            c.insert("groupsTotal".into(), json!(total));
+        });
+    }
+
+    /// The check ended: its notes are the text, and the counts of what it did go in the card.
+    pub fn check_finish(&self, id: &str, notes: &[String], counts: [usize; 4]) {
+        self.with_check(id, |text, _, _, c| {
+            c.insert("done".into(), json!(true));
+            for (key, n) in ["categorised", "renamed", "rules", "existing"].iter().zip(counts) {
+                c.insert((*key).into(), json!(n));
+            }
+            *text = notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("\n");
+        });
+    }
+
+    pub fn check_fail(&self, id: &str, message: &str) {
+        self.with_check(id, |_, error, _, c| {
+            c.insert("done".into(), json!(true));
+            *error = Some(message.to_owned());
+        });
     }
 
     /// What the panel shows.
@@ -363,7 +456,7 @@ impl Chat {
         if let (Some(text), Some(Msg::Assistant { error, .. })) = (error, i.message(&turn.current)) {
             *error = Some(text);
         }
-        i.display.retain(|m| !matches!(m, Msg::Assistant { text, tools, error, thinking, .. } if text.is_empty() && tools.is_empty() && error.is_none() && thinking.is_none()));
+        i.display.retain(|m| !matches!(m, Msg::Assistant { text, tools, error, thinking, check, .. } if text.is_empty() && tools.is_empty() && error.is_none() && thinking.is_none() && check.is_none()));
         i.busy = None;
         i.running = None;
         i.pending.clear();

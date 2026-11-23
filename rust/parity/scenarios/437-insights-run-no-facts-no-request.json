@@ -1,0 +1,43 @@
+{
+ "name": "insights.run: nothing to write about means no request and nothing to agree to; the provider must still be ready",
+ "service": true,
+ "steps": [
+  {
+   "op": "insights.run",
+   "input": {
+    "month": "2026-11"
+   }
+  },
+  {
+   "op": "@sql",
+   "input": {
+    "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+   }
+  },
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "insights.run",
+   "input": {
+    "month": "2026-11"
+   }
+  },
+  {
+   "op": "insights.run",
+   "input": {
+    "month": "2026-11",
+    "consent": true
+   }
+  },
+  {
+   "op": "settings.get"
+  }
+ ]
+}

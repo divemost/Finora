@@ -22,6 +22,7 @@ mod update;
 pub use backup::OsZone;
 pub(crate) use backup::{run_auto_backup_if_due, run_auto_backup_sync};
 pub(crate) use pdf::PdfReader;
+pub(crate) use sync::run_round as run_sync_round;
 pub(crate) use transfer::clear_picked;
 pub(crate) use update::UpdateState;
 

@@ -210,7 +210,7 @@ fn assistant_enabled<S: Store>(core: &Core<S>) -> bool {
 
 /// Never store secrets in the audit log.
 fn redacted(op: &str) -> bool {
-    ["auth.", "transfer.", "backup.", "prefs.", "insights."].iter().any(|p| op.starts_with(p))
+    ["auth.", "transfer.", "backup.", "prefs.", "insights.", "sync."].iter().any(|p| op.starts_with(p))
 }
 
 /// Runs an operation: refuses it while locked (unless it is a login operation), validates the input, runs it and records

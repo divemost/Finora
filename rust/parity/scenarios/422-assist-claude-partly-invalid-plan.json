@@ -1,0 +1,56 @@
+{
+ "name": "import.assist: a plan with slips is read entry by entry; unknown categories, groups and short rules are dropped and said so",
+ "service": true,
+ "http": [
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "status": 200,
+   "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"{\\\"mapping\\\":null,\\\"fixes\\\":[{\\\"index\\\":\\\"4\\\",\\\"action\\\":\\\"skip\\\",\\\"bookingDate\\\":null,\\\"amountCents\\\":null,\\\"description\\\":null,\\\"reason\\\":\\\"total line\\\"},{\\\"index\\\":1},{\\\"index\\\":5,\\\"action\\\":\\\"fix\\\",\\\"bookingDate\\\":\\\"2026-13-01\\\",\\\"amountCents\\\":0,\\\"description\\\":\\\"   \\\",\\\"reason\\\":\\\"bad values\\\"},{\\\"index\\\":99,\\\"action\\\":\\\"skip\\\",\\\"bookingDate\\\":null,\\\"amountCents\\\":null,\\\"description\\\":null,\\\"reason\\\":\\\"ok\\\"}],\\\"groups\\\":[{\\\"group\\\":\\\"0\\\",\\\"categoryId\\\":\\\"3\\\",\\\"name\\\":\\\"  Delhaize  \\\"},{\\\"group\\\":1,\\\"categoryId\\\":99,\\\"name\\\":\\\"Unknown category\\\",\\\"description\\\":null},{\\\"group\\\":40,\\\"categoryId\\\":3,\\\"name\\\":\\\"Nowhere\\\",\\\"description\\\":null},7],\\\"rules\\\":[{\\\"group\\\":0,\\\"field\\\":\\\"counterparty\\\",\\\"match\\\":\\\"contains\\\",\\\"pattern\\\":\\\"AH\\\",\\\"categoryId\\\":3},{\\\"group\\\":0,\\\"field\\\":\\\"counterparty\\\",\\\"match\\\":\\\"contains\\\",\\\"pattern\\\":\\\"NOT IN THE ROWS\\\",\\\"categoryId\\\":3},{\\\"group\\\":2,\\\"field\\\":\\\"counterparty\\\",\\\"match\\\":\\\"word\\\",\\\"pattern\\\":\\\"Netflix\\\",\\\"categoryId\\\":11},{\\\"group\\\":2,\\\"field\\\":\\\"counterparty\\\",\\\"match\\\":\\\"word\\\",\\\"pattern\\\":\\\"Netflix\\\",\\\"categoryId\\\":11},{\\\"group\\\":1,\\\"field\\\":\\\"counterparty\\\",\\\"match\\\":\\\"contains\\\",\\\"pattern\\\":\\\"Invented Employer\\\",\\\"categoryId\\\":99}],\\\"notes\\\":[\\\"one\\\",2,\\\"three\\\"]}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+  }
+ ],
+ "steps": [
+  {
+   "op": "@sql",
+   "input": {
+    "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+   }
+  },
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "import.analyze",
+   "input": {
+    "fileName": "bank.csv",
+    "contentBase64": "RGF0ZTtEZXNjcmlwdGlvbjtDb3VudGVycGFydHk7QW1vdW50CjAzLzExLzIwMjY7Q2FyZCBwYXltZW50IERFTEhBSVpFIExFVVZFTiAwMi8xMSA0ODcxIDA5WFggMTIzNDtEZWxoYWl6ZTstNDUsMTAKMDUvMTEvMjAyNjtDYXJkIHBheW1lbnQgREVMSEFJWkUgTEVVVkVOIDA0LzExO0RlbGhhaXplOy0xMiwwMAowNy8xMS8yMDI2O1NhbGFyeSBOb3ZlbWJlcjtJbnZlbnRlZCBFbXBsb3llcjsyMDAwLDAwCjA4LzExLzIwMjY7TmV0ZmxpeCBzdWJzY3JpcHRpb247TmV0ZmxpeDstMTUsOTkKMDkvMTEvMjAyNjtUT1RBTCBvZiB0aGUgbW9udGg7OzE5MjYsOTEKMTAvMTEvMjAyNjtUcmFuc2ZlciB0byBzYXZpbmdzIEJFNzEwOTYxMjM0NTY3NjkgbWFpbCBqYW5AZXhhbXBsZS5vcmc7T3duIHNhdmluZ3M7LTEwMCwwMAo=",
+    "accountId": 1
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session",
+    "consent": true
+   }
+  },
+  {
+   "op": "import.assistStatus",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "assistant.status",
+   "input": {}
+  },
+  {
+   "op": "import.current"
+  }
+ ]
+}

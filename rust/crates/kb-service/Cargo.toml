@@ -14,13 +14,16 @@ kb-assistant.workspace = true
 kb-core.workspace = true
 kb-crypto.workspace = true
 kb-db.workspace = true
+kb-import.workspace = true
 kb-i18n = { path = "../kb-i18n" }
 kb-mcp.workspace = true
 kb-oseal = { path = "../kb-oseal" }
 kb-pdf.workspace = true
 kb-session.workspace = true
+kb-sync.workspace = true
 kb-update.workspace = true
 rustls.workspace = true
+rustls-platform-verifier = "0.7"
 rusqlite.workspace = true
 sha2.workspace = true
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }

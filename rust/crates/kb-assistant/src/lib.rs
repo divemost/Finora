@@ -18,8 +18,12 @@
 //! provider, and nothing that reaches an error message or a result contains it.
 pub mod chat;
 pub mod http;
+pub mod import_check;
+pub mod insights_run;
+pub mod jobs;
 pub mod r#loop;
 pub mod page_context;
+pub mod pdf_assist;
 pub mod permissions;
 pub mod precheck;
 pub mod providers;

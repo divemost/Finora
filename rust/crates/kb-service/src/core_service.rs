@@ -19,6 +19,7 @@ use crate::http::{Http, NoHttp, UreqHttp};
 use crate::jobs::{CoreJob, JobCtx, Jobs, ServiceHandler, ServiceTable};
 use crate::ops::{PdfReader, UpdateState};
 use crate::prefs_store::PrefsStore;
+use crate::sync_scheduler::{Env as SyncEnv, SyncScheduler};
 use crate::{AppError, AppEvent, AppService, Listener, Listeners, LoadStep, OpFuture, DEMO_PASSWORD};
 use kb_assistant::chat::Chat;
 use kb_core::backup_tiers::LocalZone;
@@ -180,6 +181,7 @@ pub struct CoreService {
     jobs: Arc<Jobs>,
     chat: Arc<Chat>,
     backups: BackupScheduler,
+    syncs: SyncScheduler,
     pdf: Arc<PdfReader>,
     update: Arc<UpdateState>,
     desktop: Arc<dyn Desktop>,
@@ -272,10 +274,22 @@ impl CoreService {
                 timing: backup_timing,
             })
         };
+        let syncs = {
+            let tx = Mutex::new(tx.clone());
+            let submit = move |job: CoreJob| tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Core(job)).is_ok();
+            SyncScheduler::new(SyncEnv {
+                jobs: jobs.clone(),
+                desktop: desktop.clone(),
+                http: http.clone(),
+                listeners: listeners.clone(),
+                submit: Arc::new(submit),
+                backups: backups.clone(),
+            })
+        };
         let worker = {
             let (listeners, prefs, data_dir) = (listeners.clone(), prefs.clone(), data_dir.clone());
-            let (activity, os_events, jobs, backups, chat) =
-                (activity.clone(), os_events.clone(), jobs.clone(), backups.clone(), chat.clone());
+            let (activity, os_events, jobs, backups, syncs, chat) =
+                (activity.clone(), os_events.clone(), jobs.clone(), backups.clone(), syncs.clone(), chat.clone());
             let clock = session_clock.clone();
             std::thread::Builder::new()
                 .name("kb-service".into())
@@ -311,6 +325,7 @@ impl CoreService {
                         jobs,
                         chat,
                         backups,
+                        syncs,
                         prefs,
                         activity,
                         os_events,
@@ -353,6 +368,7 @@ impl CoreService {
             jobs,
             chat,
             backups,
+            syncs,
             pdf: Arc::new(PdfReader::new(pdf_reader)),
             desktop,
             http,
@@ -470,6 +486,7 @@ impl CoreService {
         let name = op.to_owned();
         let listeners = self.listeners.clone();
         let backups = self.backups.clone();
+        let syncs = self.syncs.clone();
         let important = BackupScheduler::is_important(op, &input);
         std::thread::Builder::new()
             .name(format!("kb-job {op}"))
@@ -488,6 +505,7 @@ impl CoreService {
                 // Only while unlocked (and not cancelled): a lock that came meanwhile must not start a backup or tell the screens.
                 if result.is_ok() && mutates && ctx.with_core(|w| w.session.is_unlocked()).unwrap_or(false) {
                     backups.data_changed(important);
+                    syncs.changed();
                     listeners.emit(AppEvent::DataChanged { actor: "user".into() });
                 }
                 let _ = reply.send(result);
@@ -633,6 +651,8 @@ pub struct Worker {
     chat: Arc<Chat>,
     /// The automatic backups: told about changes, unlocks and locks.
     backups: BackupScheduler,
+    /// The sync rounds: told about changes, unlocks and locks.
+    syncs: SyncScheduler,
     prefs: Arc<PrefsStore>,
     /// When the person last did something in the app.
     activity: Arc<Mutex<Instant>>,
@@ -725,12 +745,15 @@ impl Worker {
         };
         // Switching the assistant off stops what it is doing at once and clears the conversation (`stopAssistant` of ipc.ts).
         if assistant_off && result.is_ok() {
+            // The jobs of the import and Overview screens stop too, each still telling its screen how it ended.
+            self.chat.ai().cancel_all();
             self.chat.reset();
         }
         // `ipc.ts`: pages refresh after an operation that changed something.
         let mutates = kb_core::table::OPS.iter().any(|(n, m, _)| *n == op && *m);
         if result.is_ok() && mutates && !op.starts_with("auth.") {
             self.backups.data_changed(important);
+            self.syncs.changed();
             self.listeners.emit(AppEvent::DataChanged { actor: actor.as_str().into() });
         }
         self.explain_migration(result)
@@ -789,6 +812,7 @@ impl Worker {
         };
         if result.is_ok() && matches!(op, "auth.unlock" | "auth.unlockRecovery") {
             self.backups.unlocked();
+            self.syncs.unlocked();
         }
         if result.is_ok() && opens {
             self.progress(LoadStep::Opening, 1, 1);
@@ -829,9 +853,13 @@ impl Worker {
             self.close_core();
             // `cancelRunningJobs`: nothing keeps running against a locked app, and the backup timer stops.
             self.jobs.cancel_all();
-            // The conversation is held in memory only and ends with the login.
+            // The conversation is held in memory only and ends with the login; so does what the jobs of the import and Overview
+            // screens know.
+            self.chat.ai().cancel_all();
+            self.chat.ai().clear();
             self.chat.reset();
             self.backups.stop();
+            self.syncs.stop();
             crate::ops::clear_picked(&self.session.paths().data_dir);
             return Ok(());
         }
@@ -882,6 +910,8 @@ impl Worker {
         if self.session.is_unlocked() && self.core.is_unlocked() {
             let backups = self.backups.clone();
             backups.before_lock(self);
+            let syncs = self.syncs.clone();
+            syncs.before_lock(self);
         }
     }
 

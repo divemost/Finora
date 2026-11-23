@@ -162,18 +162,18 @@ impl UreqHttp {
 
     /// One request, following up to [`MAX_REDIRECTS`] redirects by hand: a header that may hold a secret (an API key, a
     /// token, cookies) is only sent on to the origin it was meant for, and a redirect from https to http is refused.
-    fn call(&self, req: &HttpRequest) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+    fn call(&self, req: &HttpRequest) -> Result<Reply, HttpError> {
         let started = Instant::now();
         let total = req.timeout.unwrap_or(DEFAULT_TIMEOUT);
         let (mut url, mut method, mut headers, mut body) = (req.url.clone(), req.method.clone(), req.headers.clone(), req.body.clone());
         host_allowed(req, &url)?;
         for _ in 0..=MAX_REDIRECTS {
             let left = total.checked_sub(started.elapsed()).filter(|d| !d.is_zero()).ok_or(HttpError::Timeout)?;
-            let response = self.once(&method, &url, &headers, body.clone(), left)?;
-            let status = response.status().as_u16();
-            let location = response.headers().get("location").and_then(|v| v.to_str().ok());
+            let response = self.once(&method, &url, &headers, body.clone(), left, req.max_body)?;
+            let status = response.status();
+            let location = response.location();
             let (true, Some(location)) = (matches!(status, 301 | 302 | 303 | 307 | 308), location) else { return Ok(response) };
-            let next = next_hop(&url, location)?;
+            let next = next_hop(&url, &location)?;
             host_allowed(req, &next)?;
             let same_origin = origin_of(&url) == origin_of(&next);
             let to_get = status == 303 || (matches!(status, 301 | 302) && method == "POST");
@@ -201,14 +201,41 @@ impl UreqHttp {
         headers: &[(String, String)],
         body: Option<Vec<u8>>,
         timeout: Duration,
-    ) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+        max_body: usize,
+    ) -> Result<Reply, HttpError> {
         use ureq::RequestExt;
+        // WebDAV's methods are not ones `ureq` will send: the same rules, a client of their own (http_raw.rs).
+        if !crate::http_raw::is_standard(method) {
+            return crate::http_raw::request(method, url, headers, body.as_deref(), timeout, max_body).map(Reply::Raw);
+        }
         let mut builder = ureq::http::Request::builder().method(method).uri(url);
         for (name, value) in headers {
             builder = builder.header(name.as_str(), value.as_str());
         }
         let request = builder.body(body.unwrap_or_default()).map_err(|e| HttpError::Network(e.to_string()))?;
-        request.with_agent(&self.agent).configure().timeout_global(Some(timeout)).run().map_err(map_error)
+        request.with_agent(&self.agent).configure().timeout_global(Some(timeout)).run().map(Reply::Ureq).map_err(map_error)
+    }
+}
+
+/// What one request got back: from `ureq`, or from the client of `http_raw.rs` (whose body is read already).
+enum Reply {
+    Ureq(ureq::http::Response<ureq::Body>),
+    Raw(crate::http_raw::RawReply),
+}
+
+impl Reply {
+    fn status(&self) -> u16 {
+        match self {
+            Self::Ureq(r) => r.status().as_u16(),
+            Self::Raw(r) => r.status,
+        }
+    }
+
+    fn location(&self) -> Option<String> {
+        match self {
+            Self::Ureq(r) => r.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_owned),
+            Self::Raw(r) => r.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("location")).map(|(_, v)| v.clone()),
+        }
     }
 }
 
@@ -276,14 +303,30 @@ fn headers_of(response: &ureq::http::Response<ureq::Body>) -> Vec<(String, Strin
 
 impl Http for UreqHttp {
     fn send(&self, req: HttpRequest) -> Result<HttpResponse, HttpError> {
-        let mut response = self.call(&req)?;
-        let (status, headers) = (response.status().as_u16(), headers_of(&response));
-        let body = response.body_mut().with_config().limit(req.max_body as u64).read_to_vec().map_err(map_error)?;
-        Ok(HttpResponse { status, headers, body })
+        match self.call(&req)? {
+            Reply::Ureq(mut response) => {
+                let (status, headers) = (response.status().as_u16(), headers_of(&response));
+                let body = response.body_mut().with_config().limit(req.max_body as u64).read_to_vec().map_err(map_error)?;
+                Ok(HttpResponse { status, headers, body })
+            }
+            Reply::Raw(raw) => Ok(HttpResponse { status: raw.status, headers: raw.headers, body: raw.body }),
+        }
     }
 
     fn stream(&self, req: HttpRequest, cancel: &Cancel, line: &mut dyn FnMut(&str)) -> Result<u16, HttpError> {
-        let mut response = self.call(&req)?;
+        let mut response = match self.call(&req)? {
+            Reply::Ureq(response) => response,
+            // A method that streams is never one of these (they answer whole).
+            Reply::Raw(raw) => {
+                for text in String::from_utf8_lossy(&raw.body).lines() {
+                    if cancel.is_cancelled() {
+                        return Err(HttpError::Cancelled);
+                    }
+                    line(text);
+                }
+                return Ok(raw.status);
+            }
+        };
         let status = response.status().as_u16();
         let mut reader = BufReader::new(response.body_mut().as_reader());
         let mut text = String::new();

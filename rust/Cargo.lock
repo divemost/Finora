@@ -2814,6 +2814,7 @@ version = "0.22.0"
 dependencies = [
  "block2 0.6.2",
  "flate2",
+ "kb-assistant",
  "kb-crypto",
  "kb-db",
  "kb-i18n",
@@ -2843,8 +2844,11 @@ name = "kb-assistant"
 version = "0.0.0"
 dependencies = [
  "kb-core",
+ "kb-import",
+ "kb-pdf",
  "kb-rules",
  "regex",
+ "serde",
  "serde_json",
  "url",
  "zeroize",
@@ -2879,6 +2883,7 @@ dependencies = [
  "kb-rules",
  "kb-service",
  "kb-session",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3009,14 +3014,17 @@ dependencies = [
  "kb-crypto",
  "kb-db",
  "kb-i18n",
+ "kb-import",
  "kb-mcp",
  "kb-oseal",
  "kb-pdf",
  "kb-session",
+ "kb-sync",
  "kb-update",
  "qrcode",
  "rusqlite",
  "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3043,6 +3051,23 @@ dependencies = [
  "subtle",
  "tempfile",
  "thiserror 2.0.21",
+ "zeroize",
+]
+
+[[package]]
+name = "kb-sync"
+version = "0.0.0"
+dependencies = [
+ "gethostname",
+ "kb-crypto",
+ "kb-db",
+ "percent-encoding",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
  "zeroize",
 ]
 

@@ -18,11 +18,13 @@ mod desktop;
 mod exec;
 mod fixture;
 mod http;
+mod http_raw;
 mod jobs;
 mod local_time;
 mod ops;
 mod paths;
 mod prefs_store;
+mod sync_scheduler;
 
 pub use backup_scheduler::BackupTiming;
 pub use core_service::{ClockAdapter, CoreOptions, CoreService, NoOsEvents, OsEvents, Worker};

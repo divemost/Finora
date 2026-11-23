@@ -7,7 +7,7 @@ use crate::error::AppResult;
 use crate::finance::main_currency;
 use crate::input::{Empty, Month, Trimmed};
 use crate::insight_plan::{active_provider, facts_payload, insights_system, require_configured, shown_address, CHARS_PER_TOKEN};
-use crate::insights::{build_facts, give_feedback, insights_view, restore_dismissed};
+use crate::insights::{build_facts, give_feedback, insights_view, interface_language, restore_dismissed};
 use crate::settings::get_settings;
 use kb_db::Store;
 use kb_rules::utf16_len;
@@ -18,12 +18,6 @@ use serde_json::{json as obj, Value};
 #[serde(deny_unknown_fields)]
 struct MonthIn {
     month: Month,
-}
-
-/// The interface language of the preferences file (`getPrefs().language`).
-fn interface_language<S: Store>(core: &Core<S>) -> AppResult<String> {
-    let prefs = core.prefs.borrow_mut().get()?;
-    Ok(prefs.get("language").and_then(Value::as_str).unwrap_or("en").to_owned())
 }
 
 pub fn get<S: Store>(core: &Core<S>, raw: Value) -> AppResult<Done> {

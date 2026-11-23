@@ -72,7 +72,7 @@ fn busy() -> AppError {
 }
 
 /// A random version 4 UUID, for the messages of the conversation.
-fn new_id() -> String {
+pub(super) fn new_id() -> String {
     let mut b = kb_crypto::random_bytes::<16>();
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
