@@ -12,7 +12,7 @@ import { SecuritySection } from "pages/settings/security.slint";
 import { BackupsSection } from "pages/settings/backups.slint";
 import { SyncSection } from "pages/settings/sync.slint";
 import { TransferSection } from "pages/settings/transfer.slint";
-import { AssistantSettingsSection } from "pages/settings/assistant.slint";
+import { AssistantSettingsState, AssistantSwitchSection, ProviderSection, PermissionsSection, ConnectedAppsSection } from "pages/settings/assistant.slint";
 import { MemorySection } from "pages/settings/memory.slint";
 import { AboutSection } from "pages/settings/about.slint";
 
@@ -103,8 +103,11 @@ export component SettingsPage inherits Rectangle {
             if SettingsState.tab == 3: BackupsSection { }
             if SettingsState.tab == 3: SyncSection { }
             if SettingsState.tab == 3: TransferSection { }
-            if SettingsState.tab == 4: AssistantSettingsSection { }
-            if SettingsState.tab == 4: MemorySection { }
+            if SettingsState.tab == 4: AssistantSwitchSection { }
+            if SettingsState.tab == 4 && AssistantSettingsState.enabled: ProviderSection { }
+            if SettingsState.tab == 4 && AssistantSettingsState.enabled: PermissionsSection { }
+            if SettingsState.tab == 4 && AssistantSettingsState.enabled: MemorySection { }
+            if SettingsState.tab == 4: ConnectedAppsSection { }
             if SettingsState.tab == 5: AboutSection { }
         }
     }

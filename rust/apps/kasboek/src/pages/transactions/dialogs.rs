@@ -37,6 +37,13 @@ pub(crate) struct Dialogs {
     picked: HashSet<usize>,
 }
 
+impl Dialogs {
+    /// The id of the transaction open in the edit dialog (`None` for a new one or no dialog).
+    pub(crate) fn open_id(&self) -> Option<i64> {
+        self.edit.as_ref().and_then(|e| e.tx.as_ref()).map(|t| t.id)
+    }
+}
+
 pub fn wire(ui: &App) {
     let t = ui.global::<TransactionsState>();
     t.on_amount_ok(|text| {

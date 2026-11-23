@@ -23,6 +23,10 @@ export component SettingsCard inherits Card {
 export component SettingsRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
+    // A line in the warning colour under the hint (what is still missing).
+    in property <string> warn;
+    // A setting that belongs to the row above it (the effort of a model): its label is set in a little, in the muted colour.
+    in property <bool> sub: false;
     in property <bool> last: false;
     height: row.preferred-height;
     row := HorizontalLayout {
@@ -35,10 +39,12 @@ export component SettingsRow inherits Rectangle {
             horizontal-stretch: 1;
             alignment: center;
             spacing: 2px;
+            padding-left: root.sub ? 16px : 0px;
             Label {
                 text: root.label;
                 font-size: Theme.fs-body;
-                font-weight: 500;
+                font-weight: root.sub ? 400 : 500;
+                color: root.sub ? Theme.muted : Theme.text;
                 lh: Theme.lh-body;
                 wrap: word-wrap;
                 accessible-role: AccessibleRole.text;
@@ -48,6 +54,14 @@ export component SettingsRow inherits Rectangle {
                 font-size: Theme.fs-ui;
                 lh: Theme.lh-ui;
                 color: Theme.muted;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+            if root.warn != "": Label {
+                text: root.warn;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.warning;
                 wrap: word-wrap;
                 accessible-role: AccessibleRole.text;
             }

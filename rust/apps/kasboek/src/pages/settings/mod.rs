@@ -63,4 +63,5 @@ pub fn on_data_changed(ctl: &Rc<Ctl>, ui: &App) {
 
 pub fn on_lock(ctl: &Ctl, ui: &App) {
     security::on_lock(ctl, ui);
+    assistant::on_lock(ui);
 }

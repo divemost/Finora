@@ -43,6 +43,8 @@ const EXPORT_COLUMNS: [&str; 10] =
     ["date", "account", "counterparty", "iban", "description", "communication", "category", "amount", "currency", "notes"];
 /// Months of the month filter.
 const MONTHS: usize = 24;
+/// The most rows (and selected ids) the assistant is told of (`MAX_CONTEXT_ROWS`).
+const MAX_CONTEXT_ROWS: usize = 50;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Account {
@@ -717,6 +719,40 @@ impl Page {
 
 /// Exactly two rows, money out of one account and into another (the same amount, or any amount in another currency): one
 /// transfer.
+/// What the assistant is told of this page when a message is sent (`usePublishPageContext` of Transactions.tsx): the filter, the
+/// selected transactions and the rows on screen (the first 50), by what the page holds of them.
+pub(crate) fn page_context() -> Option<Value> {
+    let mut context = None;
+    with_page(|p| {
+        let st = p.st.borrow();
+        let account = |id: i64| st.accounts.iter().find(|a| a.id == id).map(|a| a.name.clone());
+        let rows: Vec<Value> = (0..p.source.total().min(MAX_CONTEXT_ROWS))
+            .filter_map(|row| p.source.tx_at(row))
+            .map(|t| {
+                json!({
+                    "id": t.id,
+                    "date": t.booking_date,
+                    "amountCents": t.amount_cents,
+                    "currency": t.currency,
+                    "payee": t.counterparty_name,
+                    "description": t.description,
+                    "category": t.category_name,
+                    "account": account(t.account_id),
+                })
+            })
+            .collect();
+        let selected: Vec<i64> = st.selection.rows().filter_map(|row| p.source.tx_at(row)).map(|t| t.id).collect();
+        context = Some(json!({
+            "page": "transactions",
+            "filters": st.filter.active(),
+            "selectedIds": selected,
+            "openId": st.dialogs.open_id(),
+            "rows": rows,
+        }));
+    });
+    context
+}
+
 pub(crate) fn pairable(a: &Tx, b: &Tx) -> bool {
     a.account_id != b.account_id
         && a.transfer_account.is_none()
