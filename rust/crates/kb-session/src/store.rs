@@ -3,8 +3,8 @@
 //!
 //! File: `{"format":"finora-account","version":2,"seal":"os"|"os-native"|"none","data":"<base64>"}`; `data` is the
 //! OS-sealed (or, for `none`, plain) JSON of the account. `os` and `os-native` are both opened with the configured
-//! [`OsSeal`], which refuses a blob it did not make (an Electron `v10`/`v11` value is `auth.other_device` here; the
-//! migration in `kb-oseal` turns it into `os-native`). A seal writes the value it reports in [`OsSeal::seal_value`].
+//! [`OsSeal`], which refuses a blob it did not make (that is `auth.other_device`). A seal writes the value it reports in
+//! [`OsSeal::seal_value`].
 use crate::account::AccountData;
 use crate::error::{SessionError, SessionResult};
 use crate::paths::Paths;
@@ -18,7 +18,6 @@ use zeroize::Zeroizing;
 
 /// Larger files are refused before they are read (a real account is a few KiB).
 pub const MAX_ACCOUNT_FILE: u64 = 1024 * 1024;
-const MAX_KEYSTORE_FILE: u64 = 64 * 1024;
 
 /// An account.json read from disk but not yet opened: `data` is still sealed.
 #[derive(Clone)]
@@ -207,35 +206,6 @@ impl AccountStore {
             SessionError::failed()
         })
     }
-
-    /// Phase 1 stored the database key in keystore.json. Returns it so setup can keep the existing data.
-    pub fn read_legacy_db_key(&self) -> Option<Zeroizing<String>> {
-        if !self.paths.legacy_keystore_file.exists() || !self.paths.db_file.exists() {
-            return None;
-        }
-        let bytes = read_capped(&self.paths.legacy_keystore_file, MAX_KEYSTORE_FILE).ok()?;
-        let data: Value = serde_json::from_slice(&bytes).ok()?;
-        let v = data.get("dbKey").and_then(Value::as_str).unwrap_or("");
-        let plain = if let Some(rest) = v.strip_prefix("os:") {
-            self.seal.unseal(&base64_decode(rest)?).ok()?
-        } else {
-            Zeroizing::new(base64_decode(v.strip_prefix("plain:")?)?)
-        };
-        std::str::from_utf8(&plain).ok().map(|t| Zeroizing::new(t.to_owned()))
-    }
-
-    /// Removes `account.electron.json` (what the migration kept). Called once the native seal has been used for a
-    /// successful unlock and save, and after every credential change. A missing file is fine.
-    pub fn remove_electron_backup(&self) -> std::io::Result<()> {
-        match fs::remove_file(&self.paths.electron_backup_file) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-            _ => Ok(()),
-        }
-    }
-
-    pub fn remove_legacy_keystore(&self) {
-        let _ = fs::remove_file(&self.paths.legacy_keystore_file);
-    }
 }
 
 #[cfg(test)]
@@ -261,10 +231,10 @@ mod tests {
         fn available(&self) -> bool {
             self.0.load(Ordering::SeqCst)
         }
-        fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, crate::oscrypt::SealError> {
+        fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, crate::seal::SealError> {
             self.1.seal(plain)
         }
-        fn unseal(&self, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, crate::oscrypt::SealError> {
+        fn unseal(&self, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, crate::seal::SealError> {
             self.1.unseal(sealed)
         }
     }
@@ -318,10 +288,10 @@ mod tests {
         fn seal_value(&self) -> &'static str {
             SEAL_OS_NATIVE
         }
-        fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, crate::oscrypt::SealError> {
+        fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, crate::seal::SealError> {
             self.0.seal(plain)
         }
-        fn unseal(&self, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, crate::oscrypt::SealError> {
+        fn unseal(&self, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, crate::seal::SealError> {
             self.0.unseal(sealed)
         }
     }

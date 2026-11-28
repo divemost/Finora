@@ -1,11 +1,9 @@
-//! The OS seal at service level, with fakes that implement the `OsSeal` and `DeviceAuth` traits: the migration of an
-//! Electron-style account.json (invented data), its failures, and device (passwordless) accounts. Nothing here touches the
-//! real keyring.
+//! The OS seal at service level, with fakes that implement the `OsSeal` and `DeviceAuth` traits: password and device
+//! (passwordless) accounts sealed natively, and the refusals without a seal. Nothing here touches the real keyring.
 use kb_crypto::slot::Argon2Cost;
 use kb_service::{block_on, AppError, AppService, CoreOptions, CoreService};
 use kb_session::device::{DeviceKind, FakeDevice};
-use kb_session::oscrypt::SealError;
-use kb_session::seal::{FileSeal, OsSeal, Unsupported};
+use kb_session::seal::{FileSeal, OsSeal, SealError, Unsupported};
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
@@ -54,67 +52,15 @@ fn account_seal(dir: &Path) -> String {
     file["seal"].as_str().unwrap().to_owned()
 }
 
-/// An account.json as Electron (Linux, `v10`, no keyring needed) wrote it for the password above.
-#[cfg(target_os = "linux")]
-fn electron_folder() -> tempfile::TempDir {
+#[test]
+fn a_password_account_is_written_with_the_native_seal_and_unlocks_again() {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("account.json"), include_bytes!("fixtures/electron-account.json")).unwrap();
-    dir
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn an_electron_account_is_moved_to_the_native_seal_and_unlocks() {
-    let dir = electron_folder();
-    let original = std::fs::read(dir.path().join("account.json")).unwrap();
-    let mut o = options(dir.path(), native());
-    o.migrate_electron = true;
-    let service = CoreService::open(o).unwrap();
-    let status = call(&service, "auth.status", json!({})).unwrap();
-    assert_eq!((status["state"].as_str(), status["mode"].as_str(), status["error"].is_null()), (Some("locked"), Some("password"), true));
-    // Moved: the file is native now and the Electron original is kept until the first successful unlock.
-    assert_eq!(account_seal(dir.path()), "os-native");
-    assert_eq!(std::fs::read(dir.path().join("account.electron.json")).unwrap(), original);
-    assert_eq!(call(&service, "auth.unlock", json!({ "password": "Wrong-Password-12345" })).unwrap_err().code, "auth.failed");
-    assert!(dir.path().join("account.electron.json").exists());
-    assert_eq!(call(&service, "auth.unlock", json!({ "password": PASSWORD })).unwrap()["state"], "unlocked");
-    assert!(call(&service, "accounts.list", json!({})).unwrap().as_array().unwrap().is_empty());
-    assert!(!dir.path().join("account.electron.json").exists());
-    // A second start reads the native file as it is.
-    drop(service);
-    let mut o = options(dir.path(), native());
-    o.migrate_electron = true;
-    let again = CoreService::open(o).unwrap();
-    assert_eq!(call(&again, "auth.unlock", json!({ "password": PASSWORD })).unwrap()["state"], "unlocked");
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn a_failed_migration_is_said_on_the_lock_screen_and_changes_nothing() {
-    let dir = electron_folder();
-    let original = std::fs::read(dir.path().join("account.json")).unwrap();
-    // No usable seal: the Electron file stays, the status says why.
-    let mut o = options(dir.path(), Box::new(Unsupported));
-    o.migrate_electron = true;
-    let service = CoreService::open(o).unwrap();
-    let status = call(&service, "auth.status", json!({})).unwrap();
-    assert_eq!(status["state"], "locked");
-    assert_eq!(status["error"]["code"], "auth.migration_failed");
-    assert!(status["error"]["message"].as_str().unwrap().contains("Nothing was changed"));
-    assert_eq!(std::fs::read(dir.path().join("account.json")).unwrap(), original);
-    assert!(!dir.path().join("account.electron.json").exists());
-    assert!(call(&service, "auth.unlock", json!({ "password": PASSWORD })).is_err());
-}
-
-#[test]
-fn a_password_account_without_an_electron_file_needs_no_migration() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut o = options(dir.path(), native());
-    o.migrate_electron = true;
-    let service = CoreService::open(o).unwrap();
+    let service = CoreService::open(options(dir.path(), native())).unwrap();
     call(&service, "auth.setup", json!({ "mode": "password", "password": PASSWORD })).unwrap();
     assert_eq!(account_seal(dir.path()), "os-native");
-    assert!(!dir.path().join("account.electron.json").exists());
+    drop(service);
+    let again = CoreService::open(options(dir.path(), native())).unwrap();
+    assert_eq!(call(&again, "auth.unlock", json!({ "password": PASSWORD })).unwrap()["state"], "unlocked");
 }
 
 #[test]

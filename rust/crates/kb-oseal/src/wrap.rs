@@ -9,28 +9,19 @@ use crate::error::OsealError;
 use kb_crypto::aead::{seal, unseal, Sealed};
 use kb_crypto::encoding::{base64_decode, base64_encode};
 use kb_crypto::random_bytes;
-use kb_session::oscrypt::SealError;
-use kb_session::seal::{OsSeal, SEAL_OS_NATIVE};
+use kb_session::seal::{OsSeal, SealError, SEAL_OS_NATIVE};
 use std::sync::atomic::{AtomicBool, Ordering};
 use zeroize::Zeroizing;
 
 pub const WRAP_MAGIC: &[u8; 4] = b"KBK1";
 const WRAP_LABEL: &str = "finora:oseal:wrap:v1";
 
-/// The two secrets Finora keeps in the store.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Item {
-    /// Our random 32-byte wrap key.
-    WrapKey,
-    /// The password Electron's `safeStorage` made ("Kasboek Safe Storage"). Read only.
-    ElectronPassword,
-}
-
 pub trait SecretStore: Send + Sync {
     /// Whether the store can be reached at all (asked by `OsSeal::available`, also at start-up). It must not show a
     /// prompt or unlock anything, and a "no" must not be remembered: the store may come up later.
     fn usable(&self) -> bool;
-    fn get(&self, item: Item) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError>;
+    /// The wrap key, when there is one.
+    fn get(&self) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError>;
     /// Stores the wrap key only when there is none: an existing one is never replaced, and `Ok(())` is returned also
     /// when another process created it first (the caller reads the key back with `get`).
     fn create_wrap_key(&self, secret: &[u8]) -> Result<(), OsealError>;
@@ -65,12 +56,12 @@ impl<S: SecretStore> WrapKeySeal<S> {
     /// The wrap key; with `create`, a missing one is made. Creating never replaces, and the key is read back: when two
     /// starts race, the store keeps one key and both use that one, not their own random bytes.
     fn wrap_key(&self, create: bool) -> Result<Zeroizing<[u8; 32]>, OsealError> {
-        match self.store.get(Item::WrapKey)? {
+        match self.store.get()? {
             Some(found) => self.key(Some(found)),
             None if create => {
                 let fresh = Zeroizing::new(random_bytes::<32>());
                 self.store.create_wrap_key(&*fresh)?;
-                self.key(self.store.get(Item::WrapKey)?)
+                self.key(self.store.get()?)
             }
             None => Err(OsealError::NotFound),
         }
@@ -128,25 +119,18 @@ pub(crate) mod fake {
         pub down: bool,
     }
 
-    fn name(item: Item) -> &'static str {
-        match item {
-            Item::WrapKey => "wrap",
-            Item::ElectronPassword => "electron",
-        }
-    }
-
     impl SecretStore for FakeStore {
         fn usable(&self) -> bool {
             !self.down
         }
-        fn get(&self, item: Item) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
+        fn get(&self) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
             if self.down {
                 return Err(OsealError::Unavailable);
             }
             if self.locked {
                 return Err(OsealError::Locked);
             }
-            Ok(self.items.lock().unwrap().get(name(item)).cloned().map(Zeroizing::new))
+            Ok(self.items.lock().unwrap().get("wrap").cloned().map(Zeroizing::new))
         }
         fn create_wrap_key(&self, secret: &[u8]) -> Result<(), OsealError> {
             if self.locked {
@@ -233,8 +217,8 @@ mod tests {
         fn usable(&self) -> bool {
             true
         }
-        fn get(&self, item: Item) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
-            self.inner.get(item)
+        fn get(&self) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
+            self.inner.get()
         }
         fn create_wrap_key(&self, secret: &[u8]) -> Result<(), OsealError> {
             // The rival got there first; ours must not replace it.

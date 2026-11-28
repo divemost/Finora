@@ -5,8 +5,7 @@
 //! DPAPI works without a loaded user profile on CI runners and needs no prompt. The calls are behind [`DpapiApi`] so
 //! the logic is tested on any OS; [`SystemDpapi`] is the real one (Windows only).
 use crate::error::OsealError;
-use kb_session::oscrypt::{Dpapi, SealError};
-use kb_session::seal::{OsSeal, SEAL_OS_NATIVE};
+use kb_session::seal::{OsSeal, SealError, SEAL_OS_NATIVE};
 use zeroize::Zeroizing;
 
 pub const DPAPI_MAGIC: &[u8; 4] = b"KBD1";
@@ -45,15 +44,6 @@ impl<D: DpapiApi> OsSeal for DpapiSeal<D> {
     fn unseal(&self, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, SealError> {
         let blob = sealed.strip_prefix(DPAPI_MAGIC).ok_or(SealError::Unsupported)?;
         Ok(self.api.unprotect(blob, Some(ENTROPY))?)
-    }
-}
-
-/// What kb-session's `Local State` reader needs: unprotect without entropy (Chromium protects its key without).
-pub struct ChromiumDpapi<'a>(pub &'a dyn DpapiApi);
-
-impl Dpapi for ChromiumDpapi<'_> {
-    fn unprotect(&self, blob: &[u8]) -> Result<Zeroizing<Vec<u8>>, SealError> {
-        Ok(self.0.unprotect(blob, None)?)
     }
 }
 
@@ -173,11 +163,5 @@ mod tests {
         let seal = DpapiSeal::new(ReverseDpapi);
         assert_eq!(seal.unseal(b"v10....").unwrap_err(), SealError::Unsupported);
         assert_eq!(seal.unseal(b"").unwrap_err(), SealError::Unsupported);
-    }
-
-    #[test]
-    fn chromium_adapter_unprotects_without_entropy() {
-        let blob = ReverseDpapi.protect(b"key", None).unwrap();
-        assert_eq!(ChromiumDpapi(&ReverseDpapi).unprotect(&blob).unwrap().as_slice(), b"key");
     }
 }

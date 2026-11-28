@@ -40,13 +40,13 @@ pub use ops::{table as service_table, OsZone, SERVICE_OPS};
 pub use paths::resolve_data_dir;
 
 /// Whether the operating system can seal the account file of `data_dir` (Windows DPAPI, macOS Keychain, a Secret Service
-/// on Linux). Asking never prompts. The Electron data folder is only opened by default when this is true.
+/// on Linux). Asking never prompts. The data folder is only opened by default when this is true.
 pub fn os_seal_available(data_dir: &std::path::Path) -> bool {
     kb_oseal::select_os_seal_for(data_dir).available()
 }
 pub use prefs_store::update_prefs_key;
 
-/// Starts this program again with the same arguments (`app.relaunch()` of Electron). Call it after `AppService::shutdown`, so
+/// Starts this program again with the same arguments. Call it after `AppService::shutdown`, so
 /// that the new process finds the data folder closed; the caller then exits.
 pub fn relaunch() -> std::io::Result<()> {
     std::process::Command::new(std::env::current_exe()?).args(std::env::args_os().skip(1)).spawn().map(|_| ())

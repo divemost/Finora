@@ -1,19 +1,16 @@
 //! macOS Keychain (login keychain, generic passwords) through `security-framework`.
 //!
-//! - Electron's item: service `Kasboek Safe Storage`, account `Kasboek` (what Chromium writes for an app named Kasboek).
-//!   Read only, to open the old account.json. The first read from a new signature shows the Keychain "allow" prompt.
 //! - Ours: service `Finora Wrap Key`, account `Finora`, 32 raw bytes, used by [`crate::wrap::WrapKeySeal`]. Created with
 //!   `SecItemAdd` only (`set_generic_password` would update an existing item), so a second creator gets "duplicate" and
 //!   reads the first one's key.
 use crate::error::OsealError;
-use crate::wrap::{Item, SecretStore};
+use crate::wrap::SecretStore;
 use core_foundation::data::CFData;
 use security_framework::base::Error as SecError;
 use security_framework::item::{ItemAddOptions, ItemAddValue, ItemClass};
 use security_framework::passwords::{delete_generic_password, get_generic_password};
 use zeroize::Zeroizing;
 
-pub const ELECTRON_SERVICE: &str = "Kasboek Safe Storage";
 pub const WRAP_SERVICE: &str = "Finora Wrap Key";
 pub const ACCOUNT: &str = "Finora";
 
@@ -58,12 +55,8 @@ impl SecretStore for MacKeychain {
         true
     }
 
-    fn get(&self, item: Item) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
-        let service = match item {
-            Item::WrapKey => self.wrap_service.as_str(),
-            Item::ElectronPassword => ELECTRON_SERVICE,
-        };
-        match get_generic_password(service, ACCOUNT) {
+    fn get(&self) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
+        match get_generic_password(&self.wrap_service, ACCOUNT) {
             Ok(bytes) => Ok(Some(Zeroizing::new(bytes))),
             Err(e) => match map(e) {
                 OsealError::NotFound => Ok(None),
