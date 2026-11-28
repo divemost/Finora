@@ -1,15 +1,13 @@
 //! Linux Secret Service (GNOME Keyring, KeePassXC, ...) through the pure-Rust `oo7` crate, blocking.
 //!
 //! - Ours: attributes `service=Finora`, `account=wrap-key`, label `Finora wrap key`, 32 raw bytes. Created only when
-//!   absent, never replaced.
-//! - Electron/Chromium's: the item labelled `Kasboek Safe Storage` (attribute `application=Kasboek`), read only. KWallet
-//!   is not supported (`Unavailable`, so a `v11` value from a KWallet user cannot be opened).
+//!   absent, never replaced. KWallet is not supported (`Unavailable`).
 //!
 //! Only the default collection is used and never created here. `usable()` does not unlock it; reading or creating a
 //! secret does, which may show the desktop's prompt. Call from a worker thread, not from inside an async executor (it
 //! blocks).
 use crate::error::OsealError;
-use crate::wrap::{Item, SecretStore};
+use crate::wrap::SecretStore;
 use futures_lite::future::block_on;
 use oo7::dbus::{Collection, Error as OError, Item as OItem, Service};
 use oo7::Secret;
@@ -19,8 +17,6 @@ use zeroize::Zeroizing;
 
 const WRAP_SERVICE: &str = "Finora";
 const WRAP_ACCOUNT: &str = "wrap-key";
-const ELECTRON_ATTRS: [(&str, &str); 1] = [("application", "Kasboek")];
-const ELECTRON_LABEL: &str = "Kasboek Safe Storage";
 const WRAP_LABEL: &str = "Finora wrap key";
 
 /// Serialises creation inside this process; another process is handled by [`create_wrap_key`]'s check afterwards.
@@ -94,31 +90,11 @@ async fn secret_of(item: &OItem) -> Result<Zeroizing<Vec<u8>>, OsealError> {
     Ok(Zeroizing::new(secret.as_bytes().to_vec()))
 }
 
-async fn get(attrs: &[(String, String); 2], item: Item) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
+async fn get(attrs: &[(String, String); 2]) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
     let collection = collection().await?;
-    match item {
-        Item::WrapKey => match oldest(collection.search_items(attrs).await.map_err(map)?).await? {
-            Some(found) => Ok(Some(secret_of(&found).await?)),
-            None => Ok(None),
-        },
-        Item::ElectronPassword => {
-            let found = collection.search_items(&ELECTRON_ATTRS).await.map_err(map)?;
-            let mut chosen = None;
-            for candidate in found {
-                // Prefer the item with Chromium's label when several share the attribute.
-                let labelled = candidate.label().await.map_err(map)? == ELECTRON_LABEL;
-                if chosen.is_none() || labelled {
-                    chosen = Some(candidate);
-                }
-                if labelled {
-                    break;
-                }
-            }
-            match chosen {
-                Some(found) => Ok(Some(secret_of(&found).await?)),
-                None => Ok(None),
-            }
-        }
+    match oldest(collection.search_items(attrs).await.map_err(map)?).await? {
+        Some(found) => Ok(Some(secret_of(&found).await?)),
+        None => Ok(None),
     }
 }
 
@@ -160,8 +136,8 @@ impl SecretStore for SecretService {
         yes
     }
 
-    fn get(&self, item: Item) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
-        block_on(get(&self.wrap_attrs, item))
+    fn get(&self) -> Result<Option<Zeroizing<Vec<u8>>>, OsealError> {
+        block_on(get(&self.wrap_attrs))
     }
 
     fn create_wrap_key(&self, secret: &[u8]) -> Result<(), OsealError> {

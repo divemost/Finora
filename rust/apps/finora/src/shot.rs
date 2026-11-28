@@ -91,7 +91,7 @@ pub fn run(args: &[String]) -> i32 {
         ui.global::<crate::ShellState>().set_page(page.into());
         ui.set_screen("shell".into());
     };
-    let status = |mode: &str, device: Option<&str>| json!({ "state": "locked", "mode": mode, "device": device, "twoFactor": false, "rememberedUntil": null, "throttleSeconds": 0, "keyProtection": "os", "deviceChecking": false, "legacyData": false });
+    let status = |mode: &str, device: Option<&str>| json!({ "state": "locked", "mode": mode, "device": device, "twoFactor": false, "rememberedUntil": null, "throttleSeconds": 0, "keyProtection": "os", "deviceChecking": false });
     match screen.as_str() {
         "lock-password" => ctl.show_lock(&ui, &status("password", None)),
         "lock-device" => ctl.show_lock(&ui, &status("device", Some("windows-hello"))),
@@ -108,7 +108,7 @@ pub fn run(args: &[String]) -> i32 {
             lock.set_password("correct horse battery 12".into());
         }
         "setup" | "setup-password" | "setup-recovery" => {
-            ctl.show_setup(&ui, &json!({ "device": "windows-hello", "keyProtection": "os", "deviceChecking": false, "legacyData": false }));
+            ctl.show_setup(&ui, &json!({ "device": "windows-hello", "keyProtection": "os", "deviceChecking": false }));
             let setup = ui.global::<SetupState>();
             if screen.as_str() != "setup" {
                 setup.set_step("password".into());
@@ -123,7 +123,7 @@ pub fn run(args: &[String]) -> i32 {
             }
         }
         "setup-twofactor" => {
-            ctl.show_setup(&ui, &json!({ "device": "windows-hello", "keyProtection": "os", "deviceChecking": false, "legacyData": false }));
+            ctl.show_setup(&ui, &json!({ "device": "windows-hello", "keyProtection": "os", "deviceChecking": false }));
             ui.global::<SetupState>().set_step("twofactor".into());
             ctl.show_totp(&ui, kb_service::block_on(service.invoke("auth.totpBegin", json!({}))));
         }

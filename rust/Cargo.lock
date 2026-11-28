@@ -2977,11 +2977,9 @@ dependencies = [
 name = "kb-oseal"
 version = "0.0.0"
 dependencies = [
- "aes-gcm",
  "base64 0.22.1",
  "core-foundation 0.10.1",
  "futures-lite",
- "hex",
  "kb-crypto",
  "kb-session",
  "oo7",
@@ -3052,8 +3050,6 @@ dependencies = [
 name = "kb-session"
 version = "0.0.0"
 dependencies = [
- "aes 0.8.4",
- "aes-gcm",
  "base64 0.22.1",
  "hex",
  "hmac 0.12.1",
@@ -3061,7 +3057,6 @@ dependencies = [
  "kb-db",
  "serde",
  "serde_json",
- "sha1",
  "sha2 0.10.9",
  "subtle",
  "tempfile",

@@ -364,7 +364,7 @@ impl Ctl {
         let setup = ui.global::<SetupState>();
         let kind = st["device"].as_str().unwrap_or("");
         let os_ok = st["keyProtection"].as_str().unwrap_or("os") == "os";
-        setup.set_body(s(self.cat.t(if st["legacyData"].as_bool().unwrap_or(false) { "auth.welcomeLegacy" } else { "auth.welcomeBody" })));
+        setup.set_body(s(self.cat.t("auth.welcomeBody")));
         setup.set_device_kind(s(kind));
         setup.set_device_title(s(if kind.is_empty() {
             self.cat.t("auth.choosePasswordless")

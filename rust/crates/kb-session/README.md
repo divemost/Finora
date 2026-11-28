@@ -8,9 +8,8 @@ sections 4, 5 and 10.
 |---|---|
 | `account` | AccountData v2 (`password` / `device` mode, slots, vault, attempts, remember-2FA), create, unlock with password / device / recovery, throttle (5 free tries, then 30 * 2^(n-5) s, max 15 min), password change, passwordless switch, new recovery key, 2FA on/off |
 | `session` | state machine `setup` / `locked` / `unlocked`, `status()` (same shape and key order as `AuthStatus`), `lock()` (drops and zeroizes master key, vault, DB handle, pending 2FA secret), auto-lock hooks, erase / restore, reauth, adopt |
-| `store` | `account.json` `{format:'kasboek-account', version:2, seal:'os'\|'os-native'\|'none', data}` (table below), atomic write (tmp created fresh with mode 0600, fsync of file and folder, rename), size caps read with `take(cap+1)`, refuses to write a device slot without the OS seal (availability is asked once), legacy `keystore.json` (`os:` / `plain:`) |
+| `store` | `account.json` `{format:'finora-account', version:2, seal:'os'\|'os-native'\|'none', data}` (table below), atomic write (tmp created fresh with mode 0600, fsync of file and folder, rename), size caps read with `take(cap+1)`, refuses to write a device slot without the OS seal (availability is asked once), legacy `keystore.json` (`os:` / `plain:`) |
 | `seal` | `OsSeal` trait (`seal_value()` = the `seal` value it writes); `FileSeal` (test seal: AES-256-GCM, `iv \|\| ct \|\| tag`); `Unsupported` (writes `seal:'none'`) |
-| `oscrypt` | read-only decoder of Electron `safeStorage` values (Chromium OSCrypt), see below |
 | `quarantine` | `erased/<time>/` move, rollback, restore, 30-day purge |
 | `device` | `DeviceAuth` trait (Windows Hello / Touch ID), `NoDevice`, `FakeDevice` |
 | `password` | the password rules of `src/shared/password.ts` |
@@ -61,39 +60,18 @@ The TypeScript has no `auth.device*` ops: the device check runs inside `auth.set
 | `seal` | Written by | `data` (base64) | Opened by |
 |---|---|---|---|
 | `none` | any build without a usable seal (password accounts only) | the plain account JSON | nobody needed |
-| `os` | Electron `safeStorage` (Chromium OSCrypt: `v10`/`v11`/Windows `v10`); also the test `FileSeal` (`iv \|\| ct \|\| tag`), which is what the parity spec cross-opens | Electron: see the table below | the configured `OsSeal`. A real native seal refuses an Electron value (`auth.other_device`); `kb-oseal`'s migration is the only way in. |
+| `os` | the test `FileSeal` (`iv \|\| ct \|\| tag`) | the same layout | the configured `OsSeal` |
 | `os-native` | the native seals of `kb-oseal` (`OsSeal::seal_value()`), and the migration | `KBD1 \|\| DPAPI blob` (Windows) or `KBK1 \|\| iv \|\| ct \|\| tag` (macOS, Linux) | the configured `OsSeal` |
 
-`os` and `os-native` are read the same way (through the seal); the blob magic, not the value, decides what a seal accepts, so a
-native `os` file with `KBD1`/`KBK1` is never mistaken for Electron's. `OsSeal::seal_value()` defaults to `os`; native seals return
-`os-native`. `account.electron.json` (the untouched Electron original kept by the migration) is removed after the first
-native unlock that also saved the file, and by every saved change (password, recovery key, 2FA, mode, import); erase moves
-it into `erased/<time>/` with the rest and restore brings it back (a live file is kept as `.orphaned-<time>`). The store
-asks the seal for `available()` until it says yes and then keeps that answer, so a keyring that starts late is used but a
-device key is never written readable after it was written sealed.
-
-## Electron `safeStorage` seal (spike G6, offline part)
-
-`seal:'os'` files were written by Electron's `safeStorage.encryptStringAsync`, i.e. Chromium OSCrypt. `oscrypt.rs`
-documents and implements the AES layers; getting the OS-held key is the `OsKeyProvider` / `Dpapi` traits:
-
-| OS | Value | Key |
-|---|---|---|
-| Windows | `v10 \|\| nonce(12) \|\| ct \|\| tag(16)`, AES-256-GCM | `Local State` -> `os_crypt.encrypted_key` = base64(`DPAPI` + DPAPI blob); unprotect (user scope) gives the 32-byte key |
-| macOS | `v10 \|\| ct`, AES-128-CBC, PKCS#7, IV 16 x `0x20` | PBKDF2-HMAC-SHA1(Keychain password of "Kasboek Safe Storage", `saltysalt`, 1003, 16) |
-| Linux | `v11 \|\| ct`, same cipher | PBKDF2-HMAC-SHA1(keyring password, `saltysalt`, 1, 16); libsecret or kwallet |
-| Linux, no keyring | `v10 \|\| ct` | the fixed password `peanuts` (the `basic_text` backend; `keyProtection` says `weak`) |
-
-Tested with fixtures made by Node's crypto (`rust/parity/fixtures-session/gen-oscrypt.mjs` -> `oscrypt.json`): all four
-layouts, a stand-in DPAPI, wrong key, flipped bit, truncation, unknown prefix. **Not verified offline:** that Electron 45's
-*async* API keeps exactly these prefixes and layouts, the real DPAPI / Keychain / Secret Service calls, and the exact
-Keychain / keyring item names. The first real file from each OS decides. Re-sealing as `seal:'os-native'` and keeping
-`account.electron.json` (plan section 4) is done by `kb-oseal`'s migration; this crate reads the result.
+`os` and `os-native` are read the same way (through the seal). `OsSeal::seal_value()` defaults to `os`; native seals return
+`os-native`. Erase moves `account.json` and the database into `erased/<time>/`; restore brings them back (a live file is kept as
+`.orphaned-<time>`). The store asks the seal for `available()` until it says yes and then keeps that answer, so a keyring that
+starts late is used but a device key is never written readable after it was written sealed.
 
 ## Tests
 
-- `cargo test -p kb-session`: unit tests, `tests/session.rs` (27 scenarios on a real encrypted database), `tests/oscrypt.rs`. The reseal tests
+- `cargo test -p kb-session`: unit tests, `tests/session.rs` (27 scenarios on a real encrypted database). The reseal tests
   (`session.rs`, `mod tests`) check that no master key can be fetched from the `Session` after each failure path.
 - `npx vitest run --config rust/parity/vitest.config.ts rust/parity/session.spec.ts` (after `cargo build -p kb-session --features parity`):
   runs the TypeScript session (Electron, device check and clock mocked) and `kb-session-cli` on the same scripts, compares
-  every status and error, the decrypted `account.json` structures and cross-opens files in both directions.
+  every status and error and the decrypted `account.json` structures. The two sides write different labels on purpose, so neither opens the other's file.

@@ -14,7 +14,6 @@ publish = false
 rusqlite = { version = "0.43", default-features = false, features = ["functions", "cache"] }
 argon2 = "0.5"
 aes-gcm = "0.10"
-aes = "0.8"
 unicode-normalization = "0.1"
 base64 = "0.22"
 encoding_rs = "0.8"

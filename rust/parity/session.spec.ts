@@ -210,6 +210,8 @@ function mask(results: StepResult[]): unknown {
     // The texts of invalid input come from zod on one side and from hand-written checks on the other: the code is compared.
     if (!r.result.ok) return { ...r, result: { ok: false, error: r.result.error.code === 'op.invalid_input' ? { code: 'op.invalid_input' } : r.result.error } }
     const data = { ...r.result.data }
+    // The reference still reports the Phase 1 key file (`legacyData`); Finora has no such file and no such field.
+    delete data.legacyData
     if ('recoveryKey' in data) {
       expect(data.recoveryKey).toMatch(RECOVERY_RE)
       data.recoveryKey = '<recovery key>'

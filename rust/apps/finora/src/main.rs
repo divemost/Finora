@@ -9,8 +9,7 @@
 //!
 //! The real service (`core`: kb-session + kb-core on a data folder, sealed by the operating system) runs when a data folder
 //! is given (`--data-dir`, `FINORA_DATA_DIR`) or when the data folder exists and the operating system
-//! can seal the account file (an Electron-sealed `account.json` is then moved to the native seal, the original kept as
-//! `account.electron.json`). If that folder exists but the key store is not available, the app says so and stops. Otherwise,
+//! can seal the account file. If that folder exists but the key store is not available, the app says so and stops. Otherwise,
 //! and with any of the fixture flags (`--state`, `--mode`, `--device`, `--slow-steps`), the fixture service answers (the
 //! invented household; the password is `correct horse battery 12`). `core-temp` is the real core on a seeded temporary
 //! database (screens and tests).

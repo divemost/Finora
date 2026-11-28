@@ -3,18 +3,28 @@
 //! and an "unsupported" one.
 //!
 //! The `seal` value of account.json names who sealed the file, see [`SEAL_NONE`], [`SEAL_OS`] and [`SEAL_OS_NATIVE`].
-use crate::oscrypt::SealError;
 use kb_crypto::aead::{seal, unseal, Sealed};
 use kb_crypto::encoding::{base64_decode, base64_encode};
+use thiserror::Error;
 use zeroize::Zeroizing;
 
 /// `seal` value: `data` is the plain account JSON (password accounts only).
 pub const SEAL_NONE: &str = "none";
-/// `seal` value: sealed by Electron's `safeStorage` (and by the test `FileSeal`, which stands in for it). A native
-/// build cannot open a real Electron value except through `kb-oseal`'s migration.
+/// `seal` value: sealed by the seal that stands for the operating system's (the test `FileSeal`); the real seals of
+/// `kb-oseal` write [`SEAL_OS_NATIVE`].
 pub const SEAL_OS: &str = "os";
 /// `seal` value: sealed by the native seal of `kb-oseal` (DPAPI `KBD1`, wrap key `KBK1`).
 pub const SEAL_OS_NATIVE: &str = "os-native";
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum SealError {
+    #[error("the operating system seal is not available")]
+    Unavailable,
+    #[error("the sealed value uses a format that is not supported")]
+    Unsupported,
+    #[error("the sealed value could not be opened")]
+    Failed,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyProtection {

@@ -1,5 +1,5 @@
 //! Typed errors. Messages never contain secrets, paths or item contents.
-use kb_session::oscrypt::SealError;
+use kb_session::seal::SealError;
 use std::io::ErrorKind;
 use thiserror::Error;
 
@@ -20,9 +20,6 @@ pub enum OsealError {
     /// Wrong key, damaged data or a refused call.
     #[error("the value could not be opened")]
     Failed,
-    /// account.json changed between planning and applying a migration.
-    #[error("the account file changed during the migration")]
-    Changed,
     #[error("file error: {0:?}")]
     Io(ErrorKind),
 }
@@ -42,7 +39,7 @@ impl From<OsealError> for SealError {
         match e {
             OsealError::Unavailable | OsealError::Locked => Self::Unavailable,
             OsealError::Unsupported => Self::Unsupported,
-            OsealError::NotFound | OsealError::Failed | OsealError::Changed | OsealError::Io(_) => Self::Failed,
+            OsealError::NotFound | OsealError::Failed | OsealError::Io(_) => Self::Failed,
         }
     }
 }

@@ -1,7 +1,7 @@
 [package]
 name = "kb-oseal"
 version = "0.0.0"
-description = "Finora operating system seal for account.json: DPAPI, Keychain, Secret Service, and the Electron safeStorage key material"
+description = "Finora operating system seal for account.json: DPAPI, Keychain, Secret Service"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
@@ -29,6 +29,4 @@ futures-lite = "2"
 oo7 = { version = "0.7", default-features = false, features = ["async-std", "native_crypto"] }
 
 [dev-dependencies]
-hex.workspace = true
 tempfile.workspace = true
-aes-gcm.workspace = true

@@ -106,10 +106,6 @@ pub struct CoreOptions {
     pub data_dir: PathBuf,
     /// The seal around account.json. `Unsupported` writes `seal: 'none'` and cannot open `seal: 'os'` files.
     pub seal: Box<dyn OsSeal>,
-    /// Before the account file is read: move an Electron-sealed `account.json` to the native seal (`kb_oseal::plan_migration`).
-    /// The Electron original stays as `account.electron.json` (kb-session removes it after the first native unlock that
-    /// saved the file). A failure is shown on the Lock screen and leaves `account.json` as it was.
-    pub migrate_electron: bool,
     pub device: Box<dyn DeviceAuth>,
     pub os_events: Arc<dyn OsEvents>,
     /// Time of the session and the core (tests move it by hand). The system clock when `None`.
@@ -139,11 +135,10 @@ pub struct CoreOptions {
 }
 
 impl CoreOptions {
-    /// The real thing for `data_dir`: the operating system's seal, and the migration of an Electron account file.
+    /// The real thing for `data_dir`: the operating system's seal.
     pub fn native(data_dir: PathBuf) -> Self {
         let mut options = Self::new(data_dir);
         options.seal = kb_oseal::select_os_seal_for(&options.data_dir);
-        options.migrate_electron = true;
         options.http = Arc::new(UreqHttp::new());
         options.mcp = Arc::new(McpSetup::real(options.data_dir.clone()));
         options
@@ -154,7 +149,6 @@ impl CoreOptions {
             mcp: Arc::new(McpSetup::isolated(data_dir.clone())),
             data_dir,
             seal: Box::new(Unsupported),
-            migrate_electron: false,
             device: Box::new(NoDevice),
             os_events: Arc::new(NoOsEvents),
             clock: None,
@@ -231,7 +225,6 @@ impl CoreService {
         let CoreOptions {
             data_dir,
             seal,
-            migrate_electron,
             device,
             os_events,
             clock,
@@ -294,8 +287,6 @@ impl CoreService {
             std::thread::Builder::new()
                 .name("kb-service".into())
                 .spawn(move || {
-                    // Once, before the session reads account.json; the requests wait in the queue meanwhile.
-                    let migration_error = if migrate_electron { migrate(&data_dir, &*config.seal) } else { None };
                     let mut session = Session::<SqliteStore>::new(config);
                     let sink = listeners.clone();
                     session.set_event_sink(move |event| {
@@ -317,23 +308,8 @@ impl CoreService {
                         .filter(|o| o.in_contract)
                         .map(|o| (o.name, (o.mutates, o.handler)))
                         .collect();
-                    Worker {
-                        session,
-                        core,
-                        auth,
-                        listeners,
-                        jobs,
-                        chat,
-                        backups,
-                        syncs,
-                        prefs,
-                        activity,
-                        os_events,
-                        clock,
-                        attempts,
-                        migration_error,
-                    }
-                    .run(rx);
+                    Worker { session, core, auth, listeners, jobs, chat, backups, syncs, prefs, activity, os_events, clock, attempts }
+                        .run(rx);
                 })
                 .map_err(|_| AppError::failed())?
         };
@@ -661,8 +637,6 @@ pub struct Worker {
     /// The wrong tries of the login, kept in `lastAuth` so that the next start can throttle before a sealed account file
     /// is opened (the session does not tell its counter).
     attempts: Attempts,
-    /// Why the Electron account file could not be moved to the native seal, in words for the Lock screen.
-    migration_error: Option<String>,
 }
 
 impl Worker {
@@ -755,16 +729,6 @@ impl Worker {
             self.backups.data_changed(important);
             self.syncs.changed();
             self.listeners.emit(AppEvent::DataChanged { actor: actor.as_str().into() });
-        }
-        self.explain_migration(result)
-    }
-
-    /// A status that says the account file can't be opened gets the reason the migration gave, which is the real one.
-    fn explain_migration(&self, mut result: Result<Value, AppError>) -> Result<Value, AppError> {
-        if let (Some(message), Ok(status)) = (&self.migration_error, &mut result) {
-            if status["error"].is_object() {
-                status["error"] = json!({ "code": "auth.migration_failed", "message": message });
-            }
         }
         result
     }
@@ -920,32 +884,6 @@ impl Worker {
         self.session.on_system_lock();
         let _ = self.sync_core();
     }
-}
-
-/// Moves an Electron-sealed account.json to the native seal. `None` when there was nothing to do or it worked, else what to
-/// tell the person. The Electron file is never touched on a failure (and kept as `account.electron.json` on success).
-fn migrate(data_dir: &std::path::Path, seal: &dyn OsSeal) -> Option<String> {
-    use kb_oseal::OsealError;
-    let plan = match kb_oseal::plan_migration(data_dir, seal) {
-        Ok(None) => return None,
-        Ok(Some(plan)) => plan,
-        Err(e) => return Some(migration_message(&e)),
-    };
-    plan.apply().err().map(|e: OsealError| migration_message(&e))
-}
-
-fn migration_message(error: &kb_oseal::OsealError) -> String {
-    use kb_oseal::OsealError;
-    let why = match error {
-        OsealError::Unavailable | OsealError::NotFound => {
-            "the key store of the operating system is not available, or does not hold the key of the Electron app"
-        }
-        OsealError::Locked => "the key store of the operating system is locked or the prompt was dismissed",
-        OsealError::Unsupported => "its account file is in a format this version does not read",
-        OsealError::Changed => "the account file changed while it was being opened",
-        OsealError::Failed | OsealError::Io(_) => "the account file could not be opened with the key of the operating system",
-    };
-    format!("Finora could not take over the data of the Electron app: {why}. Nothing was changed; the Electron file is kept as it was.")
 }
 
 /// The QR code of `auth.totpBegin` as an SVG document, from the `otpauth://` URI.

@@ -20,13 +20,8 @@ fn quarantine_dir(l: &Paths) -> PathBuf {
 }
 
 /// The files that belong to one copy: their name inside an entry, and where they live.
-fn parts(l: &Paths) -> [(&'static str, &Path); 4] {
-    [
-        ("account.json", &l.account_file),
-        ("account.electron.json", &l.electron_backup_file),
-        ("finora.db", &l.db_file),
-        ("keystore.json", &l.legacy_keystore_file),
-    ]
+fn parts(l: &Paths) -> [(&'static str, &Path); 2] {
+    [("account.json", &l.account_file), ("finora.db", &l.db_file)]
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,9 +42,9 @@ fn entry_names(l: &Paths) -> Vec<ErasedEntry> {
     entries
 }
 
-/// Data that can be opened again: a database together with its account file (or the old key file).
+/// Data that can be opened again: a database together with its account file.
 fn restorable(dir: &Path) -> bool {
-    dir.join("finora.db").exists() && (dir.join("account.json").exists() || dir.join("keystore.json").exists())
+    dir.join("finora.db").exists() && dir.join("account.json").exists()
 }
 
 /// Quarantined copies that can be restored, newest first. Empty entry folders are removed on the way.
@@ -167,12 +162,6 @@ pub fn restore_erased(l: &Paths, name: &str, now_ms: i64) -> SessionResult<()> {
     };
     if l.db_file.exists() && dir.join("finora.db").exists() {
         aside(&l.db_file).map_err(io_failed)?;
-    }
-    if l.legacy_keystore_file.exists() && dir.join("keystore.json").exists() {
-        aside(&l.legacy_keystore_file).map_err(io_failed)?;
-    }
-    if l.electron_backup_file.exists() && dir.join("account.electron.json").exists() {
-        aside(&l.electron_backup_file).map_err(io_failed)?;
     }
     // The account comes back last: an account without its database would start an empty one.
     for (item, live) in parts(l).into_iter().rev() {

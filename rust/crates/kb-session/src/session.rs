@@ -126,8 +126,6 @@ pub struct AuthStatus {
     pub recovered: bool,
     #[serde(rename = "weakPassword")]
     pub weak_password: bool,
-    #[serde(rename = "legacyData")]
-    pub legacy_data: bool,
     pub erased: Vec<ErasedCopy>,
     #[serde(rename = "keyProtection")]
     pub key_protection: &'static str,
@@ -461,7 +459,6 @@ impl<S: Store> Session<S> {
             throttle_seconds: throttle,
             recovered: self.recovered,
             weak_password: self.open.is_some() && self.weak_password,
-            legacy_data: view.is_none() && self.store.read_legacy_db_key().is_some(),
             erased: list_erased(&self.store.paths)
                 .into_iter()
                 .map(|e| ErasedCopy { name: e.name, erased_at: iso(e.erased_at as i64) })
@@ -487,20 +484,10 @@ impl<S: Store> Session<S> {
     }
 
     /// Saves first and only then replaces the copy in memory, so a failed write never leaves memory ahead of the file.
-    /// A saved change is a credential change (password, recovery key, 2FA, mode) or an import: the Electron copy that
-    /// `kb-oseal`'s migration kept would still open with the old credentials, so it goes.
     fn persist(&mut self, next: AccountData) -> SessionResult<()> {
         self.store.save(&next)?;
         self.account = AccountState::Loaded(next);
-        self.drop_electron_backup();
         Ok(())
-    }
-
-    /// Removes `account.electron.json`; a failure is logged, never raised (the account itself is fine).
-    fn drop_electron_backup(&mut self) {
-        if self.store.remove_electron_backup().is_err() {
-            self.log("[auth] could not remove account.electron.json");
-        }
     }
 
     /// For the failed-attempt counter (and the reset after a correct login): memory is updated first, so guesses are
@@ -553,24 +540,17 @@ impl<S: Store> Session<S> {
             self.require_os_protection()?;
             self.require_device("Set up Finora")?;
         }
-        let legacy_key = self.store.read_legacy_db_key();
-        if legacy_key.is_none() && self.store.paths.db_file.exists() {
+        if self.store.paths.db_file.exists() {
             // A database without its account can't be opened by anyone: move it aside, don't delete it.
             let mut target = self.store.paths.db_file.as_os_str().to_owned();
             target.push(format!(".orphaned-{}", self.now()));
             std::fs::rename(&self.store.paths.db_file, std::path::PathBuf::from(target)).map_err(|_| SessionError::failed())?;
         }
-        let db_key = match &legacy_key {
-            Some(k) => k.clone(),
-            None => Zeroizing::new(hex::encode(*random_array::<32>(&*self.rng))),
-        };
+        let db_key = Zeroizing::new(hex::encode(*random_array::<32>(&*self.rng)));
         let created = create_account(&self.crypto(), mode, password, &db_key)?;
         self.persist(created.account)?;
         self.open_with(created.master, created.vault)?;
         self.setup_flow_active = true;
-        if legacy_key.is_some() {
-            self.store.remove_legacy_keystore();
-        }
         Ok(created.recovery_key)
     }
 
@@ -609,14 +589,10 @@ impl<S: Store> Session<S> {
                 Err(failed("auth.failed", if two_factor { "The password or code is incorrect." } else { "The password is incorrect." }))
             }
             Outcome::Ok { unlocked, account } => {
-                let saved = self.persist_counter(account);
+                self.persist_counter(account);
                 self.recovered = false;
                 self.weak_password = view.mode == AuthMode::Password && !check_password(password.unwrap_or("")).ok;
                 self.open_after_login(unlocked.master, unlocked.vault)?;
-                // The first native unlock that also wrote the file back: the Electron copy has done its job.
-                if saved {
-                    self.drop_electron_backup();
-                }
                 Ok(())
             }
         }
@@ -655,12 +631,9 @@ impl<S: Store> Session<S> {
                 Err(failed("auth.failed", "That recovery key is not correct."))
             }
             Outcome::Ok { unlocked, account } => {
-                let saved = self.persist_counter(account);
+                self.persist_counter(account);
                 self.recovered = true;
                 self.open_after_login(unlocked.master, unlocked.vault)?;
-                if saved {
-                    self.drop_electron_backup();
-                }
                 Ok(())
             }
         }
