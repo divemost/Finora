@@ -75,7 +75,7 @@ fn long_texts_are_cut_and_what_is_too_deep_is_dropped() {
     // Cut at 2000 characters and marked with an ellipsis.
     assert_eq!(text.chars().count(), 2001);
     assert!(text.ends_with('…') && !text.contains("4539") && text.matches('b').count() < 20, "{text}");
-    let mut deep = json!(format!("{MAIL}"));
+    let mut deep = json!(MAIL);
     for _ in 0..40 {
         deep = json!({ "x": deep });
     }
@@ -200,4 +200,42 @@ fn memory_tools_stay_with_the_in_app_assistant() {
         assert!(is_memory_tool(op_for_tool(&op.replace('.', "_")).unwrap()));
     }
     assert_eq!(mcp.len(), all.len() - 2);
+}
+
+#[test]
+fn a_recurring_list_drops_the_payment_ids_and_is_not_cut() {
+    let items: Vec<Value> = (0..100)
+        .map(|i| {
+            let ids: Vec<i64> = (0..400).map(|n| i * 1000 + n).collect();
+            json!({ "key": format!("k{i}"), "name": format!("Gym {i}"), "frequency": "weekly", "typicalCents": -1500, "count": 400, "transactionIds": ids })
+        })
+        .collect();
+    let list = json!({ "items": items, "hidden": [], "monthlyOutCents": 1 });
+    let text = compact_result("recurring.list", &list, Some(&json!({})));
+    assert!(text.chars().count() <= MAX_RESULT);
+    let v: Value = serde_json::from_str(&text).unwrap();
+    assert!(v.get("truncated").is_none(), "{text}");
+    assert_eq!(v["items"].as_array().unwrap().len(), 100);
+    assert!(!text.contains("transactionIds") && !text.contains("offset"));
+    assert_eq!(v["items"][99]["count"], 400);
+}
+
+#[test]
+fn a_hide_result_drops_the_ids_of_the_hidden_items_too_and_keeps_the_totals() {
+    let item = |k: &str| json!({ "key": k, "name": k, "count": 3, "transactionIds": [1, 2, 3] });
+    let result = json!({ "items": [item("a")], "hidden": [item("b"), item("c")], "monthlyOutCents": 1599 });
+    let v: Value = serde_json::from_str(&compact_result("recurring.hide", &result, None)).unwrap();
+    assert!(!v.to_string().contains("transactionIds"), "{v}");
+    assert_eq!(v["hidden"].as_array().unwrap().len(), 2);
+    assert_eq!(v["hidden"][1]["count"], 3);
+    assert_eq!(v["monthlyOutCents"], 1599);
+}
+
+#[test]
+fn other_results_keep_their_transaction_ids() {
+    let result = json!({ "items": [{ "id": 1, "transactionIds": [4, 5] }], "total": 1 });
+    for op in ["transactions.list", "insights.list"] {
+        let text = compact_result(op, &result, Some(&json!({})));
+        assert!(text.contains("\"transactionIds\":[4,5]"), "{op}: {text}");
+    }
 }
