@@ -759,3 +759,22 @@ fn starting_over_forgets_the_conversation_and_errors_are_told_in_words() {
     assert!(chat.reset().messages.is_empty());
     let _: Abort = chat.begin("z", None, &plan, &host).unwrap().abort().clone();
 }
+
+#[test]
+fn rows_total_is_optional_a_whole_number_and_follows_rows_shown() {
+    let mut raw = page(json!([]), json!({}));
+    assert!(!page_context_block(&raw).unwrap().contains("rowsTotal"));
+    raw["rowsTotal"] = json!(7);
+    assert!(page_context_block(&raw).unwrap().ends_with("\"rowsShown\":0,\"rowsTotal\":7}\n</page_context>"));
+    raw["rowsTotal"] = json!(9_007_199_254_740_991.0);
+    assert!(parse(&raw).is_some());
+    for bad in [json!(-1), json!(1.5), json!("3"), json!(null), json!(9_007_199_254_740_992.0)] {
+        raw["rowsTotal"] = bad;
+        assert!(parse(&raw).is_none(), "{raw}");
+    }
+    let rows: Vec<Value> = (0..60).map(|i| json!({ "id": i })).collect();
+    let mut raw = page(Value::Array(rows), json!({}));
+    raw["rowsTotal"] = json!(60);
+    let block = page_context_block(&raw).unwrap();
+    assert!(block.contains("\"rowsShown\":50,\"rowsTotal\":60"), "{block}");
+}

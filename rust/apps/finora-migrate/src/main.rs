@@ -43,7 +43,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<(Options, bool), String> 
     }
     let now_ms =
         now_ms.unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64));
-    Ok((Options { input, output, recovery_key, check_only, now_ms }, stdin))
+    Ok((Options { input, output, recovery_key, check_only, stdout_is_terminal: io::stdout().is_terminal(), now_ms }, stdin))
 }
 
 fn main() -> ExitCode {
@@ -61,9 +61,18 @@ fn main() -> ExitCode {
         eprintln!("Secrets are asked on a terminal. Use --stdin to give them as lines on stdin.");
         return ExitCode::from(2);
     }
+    // A Windows console can't be read without its own line buffer, which would keep the secret.
+    if cfg!(windows) && stdin && io::stdin().is_terminal() {
+        eprintln!("--stdin is for piped input. On a terminal, leave it out: the secrets are then asked without echo.");
+        return ExitCode::from(2);
+    }
     let mut stdout = io::stdout();
     let result = if stdin {
-        cli::run(&options, &mut prompt::Lines(io::stdin().lock()), &mut stdout)
+        let Ok(input) = prompt::unbuffered_stdin() else {
+            eprintln!("Standard input could not be opened.");
+            return ExitCode::from(1);
+        };
+        cli::run(&options, &mut prompt::Lines(input), &mut stdout)
     } else {
         cli::run(&options, &mut prompt::Terminal, &mut stdout)
     };

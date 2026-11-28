@@ -131,7 +131,7 @@ impl Store for SqliteStore {
             .collect::<Result<_, _>>()?;
         let mut counts = Vec::with_capacity(names.len());
         for name in names {
-            let n: i64 = self.conn.query_row(&format!("SELECT count(*) FROM \"{name}\""), [], |r| r.get(0))?;
+            let n: i64 = self.conn.query_row(&format!("SELECT count(*) FROM \"{}\"", name.replace('"', "\"\"")), [], |r| r.get(0))?;
             counts.push((name, n));
         }
         Ok(counts)

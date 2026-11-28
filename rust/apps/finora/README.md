@@ -1,6 +1,6 @@
-# kasboek: the native app
+# Finora: the native app
 
-The first real screens of the native Kasboek (plan: `docs/rust-port-plan.md`, sections 5 and 10): Lock, Setup (skeleton), the
+The native Finora app (plan: `docs/rust-port-plan.md`, sections 5 and 10): Lock, Setup (skeleton), the
 loading view and the Overview inside the app shell, built from the `kb-ui` design system, wired through the `AppService` trait
 of `kb-service` so that they run on fixtures now and on `kb-core` / `kb-session` later. Slint 1.19, software renderer.
 
@@ -8,7 +8,7 @@ of `kb-service` so that they run on fixtures now and on `kb-core` / `kb-session`
 
 ```sh
 cargo run --release -p finora -- --data-dir DIR     # the real service: Setup on an empty folder, Lock when an account exists
-cargo run --release -p finora                       # the real service when the Electron data folder exists and the OS can seal it (else a message), else the fixtures
+cargo run --release -p finora                       # the real service when the data folder exists and the OS can seal it (else a message), else the fixtures
 cargo run --release -p finora -- --service fixture  # fixture service, Lock screen; password: correct horse battery 12
 cargo run --release -p finora -- --state unlocked   # straight to the Overview
 cargo run --release -p finora -- --state setup      # the Setup screen
@@ -18,13 +18,14 @@ cargo run --release -p finora -- --service core-temp --state unlocked   # kb-cor
 
 Options: `--theme light|dark|system`, `--lang en|nl|fr|de|es|es-419|pt-PT|pt-BR`, `--scale N`, `--today YYYY-MM-DD`,
 `--slow-steps MS` (pause between the simulated loading steps, to see the loading view), `--data-dir DIR` (real service: the data
-folder, or `KASBOEK_DATA_DIR`; default the Electron `userData` folder (`%APPDATA%\Kasboek`, `~/Library/Application Support/Kasboek`,
-`$XDG_CONFIG_HOME/Kasboek`), opened by default only when it exists and the OS key store can seal its account file, else the app says so and stops; the folder is created private (0700 on Unix); with no
-home/config folder known the app says so and stops, it never falls back to a temporary folder; fixtures: prefs only, default `<config>/kasboek-native-dev`), `--log FILE`, `--exit-after-ms N`, `--exit-after-first-frame`,
-`--inset PX` (room for window controls drawn into the top bar; 12 by default, Electron uses 148).
+folder, or `FINORA_DATA_DIR`; default `<appdata>/Finora` (`%APPDATA%\Finora`, `~/Library/Application Support/Finora`,
+`$XDG_CONFIG_HOME/Finora` or `~/.config/Finora`), opened by default only when it exists and the OS key store can seal its account file, else the app says so and stops; the folder is created private (0700 on Unix); with no
+home/config folder known the app says so and stops, it never falls back to a temporary folder; fixtures: prefs only, default `<config>/finora-dev`), `--log FILE`, `--exit-after-ms N`, `--exit-after-first-frame` and
+`--inset PX` (room for window controls drawn into the top bar; 12 by default).
 Development flags, only in a build with the cargo feature `dev-start` (off by default, so not in release builds, which exit 2 with a message when given one (`tests/dev_flags.rs`); the CI build and
 `tools/startup-test-core.sh` use it): `--fake-device`, and `--demo-setup` (creates or unlocks the account with the password of
-`KASBOEK_DEMO_PASSWORD`, which is removed from the environment at once and held in a wiped-on-drop value).
+`FINORA_DEMO_PASSWORD`, which is removed from the environment at once and held in a wiped-on-drop value).
+A build for distribution sets `FINORA_DIST=1`: `build.rs` then fails when `dev-start` is on, so a build that fakes Windows Hello / Touch ID can't be shipped.
 `prefs.json` is written by the service only (`kb_service::update_prefs_key`; the app reads it for the first frame): a file that
 can't be read is moved to `prefs.json.bad`, not overwritten; writes go through a new 0600 temporary file and only happen when a value changed.
 `lastAuth` also keeps the count of wrong tries, so that the throttle holds before a sealed account file is opened.
@@ -33,9 +34,8 @@ can't be read is moved to `prefs.json.bad`, not overwritten; writes go through a
 ## Screenshots and checks
 
 ```sh
-kasboek shot overview light out.png --today 2026-11-15          # 1440x900 at scale 2, like the Electron stills
-kasboek shot lock-password|lock-device|lock-error|lock-busy|setup|setup-password|setup-recovery|loading|overview light|dark out.png
-python tools/parity.py <shots> <electron-stills>   # pixel diff and landmark offsets against docs/screenshots of the release branch
+finora shot overview light out.png --today 2026-11-15           # 1440x900 at scale 2
+finora shot lock-password|lock-device|lock-error|lock-busy|setup|setup-password|setup-recovery|loading|overview light|dark out.png
 tools/a11y-dump.sh target/release/finora   [--state unlocked]    # AT-SPI tree (PYATSPI_PYTHON=/usr/bin/python3.12 where gi is for 3.12)
 tools/startup-test.sh target/release/finora                       # CI: window opens, milestones logged, clean exit
 tools/startup-test-core.sh target/release/finora                  # CI: real service, account created in a temp folder, unlocked first frame logged
@@ -67,9 +67,7 @@ node tools/gen-fixtures.mjs <data.mjs>             # fixtures/household.json fro
   erase), the database opens on unlock and closes on lock, auto-lock (idle minutes of the preferences) and the Overview on real ops. Setup: password with
   meter, passwordless, recovery key with the typed confirmation, 2FA step with QR, import option disabled ("not available yet"). Settings -> Security is
   minimal (password, passwordless, new recovery key, 2FA). The developer preview of the Accounts page is gone (Settings -> Accounts is a stub until P2).
-- OS seal: the real service uses `kb_oseal::select_os_seal_for` (DPAPI, Keychain wrap key, Secret Service). At start, before the account file is read, an
-  Electron-sealed `account.json` is moved to `seal: 'os-native'` (`kb_oseal::plan_migration`); the original stays as `account.electron.json` until the first
-  native unlock that saved the file. A failure shows on the Lock screen ("Kasboek could not take over the data of the Electron app: ...") and changes nothing.
+- OS seal: the real service uses `kb_oseal::select_os_seal_for` (DPAPI, Keychain wrap key, Secret Service).
   Without a key store (Linux, no Secret Service) `account.json` is `seal: 'none'` and passwordless is refused. Tests use fake `OsSeal` / `DeviceAuth`; the
   real OS calls are not run by the app tests (`kb-oseal/tests/real_os.rs` does that where a keyring exists).
 - Stubbed: lock on system lock/suspend and the OS idle time (`OsEvents` stub, TODO:

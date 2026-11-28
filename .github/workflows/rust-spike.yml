@@ -5,12 +5,17 @@ name: Rust spikes
 #   Windows x64 + ARM64, macOS Apple Silicon + Intel, Linux x64 + ARM64.
 # Per machine it builds, runs the checks that need no person (cross-open with the app's own database code, the PDF
 # robustness run, offscreen screenshots, a start-up measurement) and uploads three artifacts:
-#   kasboek-spike-ui-<os>-<arch>, kasboek-spike-db-<os>-<arch>, kasboek-spike-pdf-<os>-<arch>
+#   finora-spike-ui-<os>-<arch>, finora-spike-db-<os>-<arch>, finora-spike-pdf-<os>-<arch>
 # Steps marked continue-on-error never turn the run red; the run summary lists their outcome. What a person has to
 # check on real hardware (Windows Hello, Touch ID, dead keys, screen readers) is in rust/spike/TESTING.md.
 on:
   push:
-    branches: [rust-native]
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust-spike.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'rust/**'
       - '.github/workflows/rust-spike.yml'
@@ -21,10 +26,9 @@ permissions:
 
 concurrency:
   group: rust-spike-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Actions are pinned to exact commits (the comment shows the version), as in build.yml. Only actions/cache is new here: its
-# pin is the commit of the v6.1.0 tag (dependabot.yml proposes updates for all of them).
+# Actions are pinned to exact commits (the comment shows the version). The actions/cache pin is the commit of the v6.1.0 tag (dependabot.yml proposes updates for all of them).
 env:
   # Edition 2024 (ui) and hayro 0.9 (pdf, needs 1.92 or newer); this is the version the spikes were built and run with.
   RUST_VERSION: 1.97.0
@@ -273,7 +277,7 @@ jobs:
           else
             rm -f stage/ui/start-ui.cmd stage/pdf/check-pdfs.cmd
             for part in ui db pdf; do
-              tar -cf "stage/kasboek-spike-$part-$TAG.tar" -C stage "$part"
+              tar -cf "stage/finora-spike-$part-$TAG.tar" -C stage "$part"
             done
           fi
           ls -R stage | head -60
@@ -281,7 +285,7 @@ jobs:
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kasboek-spike-ui-${{ env.TAG }}
+          name: finora-spike-ui-${{ env.TAG }}
           path: stage/ui
           retention-days: 30
           if-no-files-found: error
@@ -289,7 +293,7 @@ jobs:
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kasboek-spike-db-${{ env.TAG }}
+          name: finora-spike-db-${{ env.TAG }}
           path: stage/db
           retention-days: 30
           if-no-files-found: error
@@ -297,7 +301,7 @@ jobs:
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kasboek-spike-pdf-${{ env.TAG }}
+          name: finora-spike-pdf-${{ env.TAG }}
           path: stage/pdf
           retention-days: 30
           if-no-files-found: error
@@ -305,23 +309,23 @@ jobs:
         if: always() && runner.os != 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kasboek-spike-ui-${{ env.TAG }}
-          path: stage/kasboek-spike-ui-${{ env.TAG }}.tar
+          name: finora-spike-ui-${{ env.TAG }}
+          path: stage/finora-spike-ui-${{ env.TAG }}.tar
           retention-days: 30
           if-no-files-found: error
       - name: Upload db (tar)
         if: always() && runner.os != 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kasboek-spike-db-${{ env.TAG }}
-          path: stage/kasboek-spike-db-${{ env.TAG }}.tar
+          name: finora-spike-db-${{ env.TAG }}
+          path: stage/finora-spike-db-${{ env.TAG }}.tar
           retention-days: 30
           if-no-files-found: error
       - name: Upload pdf (tar)
         if: always() && runner.os != 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kasboek-spike-pdf-${{ env.TAG }}
-          path: stage/kasboek-spike-pdf-${{ env.TAG }}.tar
+          name: finora-spike-pdf-${{ env.TAG }}
+          path: stage/finora-spike-pdf-${{ env.TAG }}.tar
           retention-days: 30
           if-no-files-found: error

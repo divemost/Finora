@@ -98,30 +98,33 @@ pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
 }
 
 /// What the assistant is told of this page when a message is sent (`usePublishPageContext` of Recurring.tsx): the fixed costs
-/// shown (the first 50).
+/// shown (the first 50), how many there are in all and the totals of the page (cents, in the filters, which hold numbers too).
 pub(crate) fn page_context() -> Option<Value> {
     let mut context = None;
     with_page(|p| {
-        let rows: Vec<Value> =
-            p.st.borrow()
-                .summary
-                .items
-                .iter()
-                .take(50)
-                .map(|i| {
-                    json!({
-                        "name": i.name,
-                        "direction": if i.incoming { "in" } else { "out" },
-                        "frequency": i.frequency,
-                        "typicalCents": i.typical,
-                        "status": i.status,
-                        "nextDate": i.next_date,
-                        "category": i.category,
-                        "account": i.account,
-                    })
+        let st = p.st.borrow();
+        let summary = &st.summary;
+        let rows: Vec<Value> = summary
+            .items
+            .iter()
+            .take(50)
+            .map(|i| {
+                json!({
+                    "name": i.name,
+                    "direction": if i.incoming { "in" } else { "out" },
+                    "frequency": i.frequency,
+                    "typicalCents": i.typical,
+                    "status": i.status,
+                    "nextDate": i.next_date,
+                    "category": i.category,
+                    "account": i.account,
                 })
-                .collect();
-        context = Some(json!({ "page": "recurring", "filters": {}, "selectedIds": [], "openId": null, "rows": rows }));
+            })
+            .collect();
+        let filters = json!({ "monthlyFixedCostsCents": summary.monthly_out, "monthlyIncomeCents": summary.monthly_in, "stillDueThisMonthCents": summary.due });
+        context = Some(json!({
+            "page": "recurring", "filters": filters, "selectedIds": [], "openId": null, "rows": rows, "rowsTotal": summary.items.len(),
+        }));
     });
     context
 }

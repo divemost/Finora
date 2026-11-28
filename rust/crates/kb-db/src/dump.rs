@@ -58,7 +58,7 @@ pub(crate) fn canonical_dump(conn: &Connection) -> DbResult<String> {
 
     for (_, name, _, _) in objects.iter().filter(|(kind, name, _, _)| kind == "table" && !name.starts_with("sqlite_")) {
         writeln!(out, "-- rows of {name}").expect("writing to a String");
-        let mut stmt = conn.prepare(&format!("SELECT * FROM \"{name}\" ORDER BY rowid"))?;
+        let mut stmt = conn.prepare(&format!("SELECT * FROM \"{}\" ORDER BY rowid", name.replace('"', "\"\"")))?;
         let columns: Vec<String> = stmt.column_names().map(str::to_owned).collect();
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
@@ -81,7 +81,7 @@ pub(crate) fn tables(conn: &Connection) -> DbResult<Vec<TableDump>> {
         .collect::<Result<_, _>>()?;
     let mut dumps = Vec::with_capacity(names.len());
     for name in names {
-        let mut stmt = conn.prepare(&format!("SELECT * FROM \"{name}\" ORDER BY rowid"))?;
+        let mut stmt = conn.prepare(&format!("SELECT * FROM \"{}\" ORDER BY rowid", name.replace('"', "\"\"")))?;
         let columns: Vec<String> = stmt.column_names().map(str::to_owned).collect();
         let mut rows = Vec::new();
         let mut cursor = stmt.query([])?;
