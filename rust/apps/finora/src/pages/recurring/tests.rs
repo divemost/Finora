@@ -197,6 +197,43 @@ fn the_page_lists_hides_recategorises_and_shows_payments() {
 }
 
 #[test]
+fn the_assistant_is_told_how_many_items_there_are_and_the_totals() {
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.seed();
+        h.open();
+        let list = h.call("recurring.list", json!({}));
+        let context = page_context().unwrap();
+        assert_eq!(context["rowsTotal"], 3);
+        assert_eq!(context["rows"].as_array().unwrap().len(), 3);
+        assert_eq!(context["filters"]["monthlyFixedCostsCents"], list["monthlyOutCents"]);
+        assert_eq!(context["filters"]["monthlyIncomeCents"], list["monthlyInCents"]);
+        assert_eq!(context["filters"]["stillDueThisMonthCents"], list["dueThisMonthCents"]);
+        assert!(kb_assistant::page_context::parse(&context).is_some(), "the context is valid for the assistant");
+    });
+}
+
+#[test]
+fn with_more_than_fifty_items_the_assistant_gets_fifty_rows_and_the_whole_count() {
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.seed();
+        h.open();
+        with_page(|p| {
+            let mut st = p.st.borrow_mut();
+            let item = st.summary.items[0].clone();
+            let more: Vec<Item> = (0..57).map(|i| Item { key: format!("k{i}"), name: format!("Cost {i}"), ..item.clone() }).collect();
+            st.summary.items = more;
+        });
+        let context = page_context().unwrap();
+        assert_eq!(context["rows"].as_array().unwrap().len(), 50);
+        assert_eq!(context["rowsTotal"], 57);
+        let block = kb_assistant::page_context::page_context_block(&context).unwrap();
+        assert!(block.contains("\"rowsShown\":50,\"rowsTotal\":57"), "{block}");
+    });
+}
+
+#[test]
 fn an_empty_book_says_so() {
     crate::testkit::run(|| {
         let h = Harness::new("light", "en");

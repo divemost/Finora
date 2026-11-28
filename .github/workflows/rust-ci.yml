@@ -4,13 +4,22 @@ name: Rust CI
 #   Windows x64 + ARM64, macOS Apple Silicon + Intel, Linux x64 + ARM64.
 # Per machine: release build, cargo test, clippy with warnings as errors, rustfmt check, and the parity suite
 # (rust/parity: the app's own TypeScript core against the Rust binaries kb-cli, kb-rules-cli, kb-pdf-cli and kb-session-cli, both
-# ways; the TypeScript in src/ of this branch is the reference, it is kept level with the release branch by merging it in),
+# ways; the TypeScript in src/ is the reference),
 # the real-OS tests of kb-oseal (unlocked Secret Service on Linux, DPAPI on Windows, the keychain on macOS), and the supply-chain
 # checks of cargo-deny (rust/deny.toml: advisories, licences, sources).
 # The spikes (rust/spike) have their own workflow, rust-spike.yml.
 on:
   push:
-    branches: [rust-native]
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - 'src/core/**'
+      - 'src/shared/**'
+      - 'src/main/**'
+      - 'package-lock.json'
+      - '.github/workflows/rust-ci.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'rust/**'
       - 'src/core/**'
@@ -25,9 +34,9 @@ permissions:
 
 concurrency:
   group: rust-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Actions are pinned to exact commits (the comment shows the version), as in rust-spike.yml and build.yml.
+# Actions are pinned to exact commits (the comment shows the version), as in rust-spike.yml.
 env:
   # The version the workspace is built and tested with (rust-version in rust/Cargo.toml is 1.97).
   RUST_VERSION: 1.97.0
@@ -130,6 +139,11 @@ jobs:
       - name: Build the parity drivers (parity feature)
         timeout-minutes: 30
         run: cargo build -p kb-rules -p kb-pdf -p kb-session --features parity --bins --release --locked --manifest-path rust/Cargo.toml
+      # finora-migrate with the clock of the tests (`--now-ms`, needed by the 2FA checks of migrate.spec.ts). Its own target dir: this
+      # binary is never shipped and must not sit next to the release binaries.
+      - name: Build finora-migrate for the parity suite (test-clock feature)
+        timeout-minutes: 30
+        run: cargo build -p finora-migrate --features test-clock --release --locked --manifest-path rust/Cargo.toml --target-dir rust/target/test-clock
       # The tests of the app crate run one after the other with their names printed, so that a hang shows which test it is. The
       # Slint tests of the crate share one thread of their own (src/testkit.rs) and fail by name when one takes too long.
       - name: Test the app crate, one test at a time (Windows)
@@ -174,7 +188,7 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test --no-fail-fast -p kb-oseal --test real_os --locked --manifest-path rust/Cargo.toml -- --nocapture
 
-      # The specs find the binaries in rust/target/release; the variables say so explicitly and the step fails early when one is missing.
+      # The specs find the binaries in rust/target/release (finora-migrate: rust/target/test-clock/release); the variables say so explicitly and the step fails early when one is missing.
       # KB_TS_ROOT is not set: src/ of this branch is the TypeScript the specs compare with (see the header).
       - name: Parity suite (TypeScript core against kb-cli, kb-rules-cli, kb-pdf-cli, kb-session-cli)
         timeout-minutes: 120
@@ -190,7 +204,8 @@ jobs:
           export KB_RULES_BIN="$PWD/rust/target/release/kb-rules-cli$ext"
           export KB_PDF_BIN="$PWD/rust/target/release/kb-pdf-cli$ext"
           export KB_SESSION_CLI="$PWD/rust/target/release/kb-session-cli$ext"
-          for bin in "$KB_CLI_BIN" "$KB_RULES_BIN" "$KB_PDF_BIN" "$KB_SESSION_CLI"; do
+          export KB_MIGRATE_BIN="$PWD/rust/target/test-clock/release/finora-migrate$ext"
+          for bin in "$KB_CLI_BIN" "$KB_RULES_BIN" "$KB_PDF_BIN" "$KB_SESSION_CLI" "$KB_MIGRATE_BIN"; do
             [ -x "$bin" ] || { echo "::error::missing $bin"; exit 1; }
           done
           # All specs of rust/parity run; among them mask (kb-rules), pdf (kb-pdf), import, scenarios, contract and session.

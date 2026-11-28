@@ -23,7 +23,13 @@ const PASSWORD: &str = "Tulip-Harbour-Lantern-48";
 fn reader() -> &'static Path {
     static EXE: OnceLock<PathBuf> = OnceLock::new();
     EXE.get_or_init(|| {
-        let profile_dir = std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().to_path_buf();
+        // The test binary is in `<profile>/deps/` or deeper (`<profile>/build/<package>/<hash>/`): the profile folder is the
+        // first folder inside the target folder (the first one above with a `CACHEDIR.TAG`).
+        let test_exe = std::env::current_exe().unwrap();
+        let target = test_exe.ancestors().skip(1).find(|dir| dir.join("CACHEDIR.TAG").is_file());
+        let target = target.unwrap_or_else(|| panic!("no cargo target folder (CACHEDIR.TAG) above {}", test_exe.display()));
+        let profile = test_exe.strip_prefix(target).unwrap().components().next().unwrap();
+        let profile_dir = target.join(profile);
         let exe = profile_dir.join(format!("kb-pdf-cli{}", std::env::consts::EXE_SUFFIX));
         let mut build = Command::new(env!("CARGO"));
         build.args(["build", "--quiet", "-p", "kb-pdf", "--features", "parity", "--bin", "kb-pdf-cli"]);
