@@ -160,7 +160,8 @@ pub fn mask_result(data: &Value, key: Option<&str>, depth: usize) -> Value {
     }
 }
 
-/// The text of a result, within [`MAX_RESULT`].
+/// The text of a result, within [`MAX_RESULT`]. As the TypeScript `compactResult`, except that `recurring.list` and `recurring.hide`
+/// leave out the `transactionIds` of their items (a deliberate, Rust-only difference).
 fn compact(op: &str, data: &Value, input: Option<&Value>) -> String {
     if op.starts_with("import.") && op != "import.raw" && data.as_object().is_some_and(|o| o.contains_key("rows")) {
         return import_summary(data);
@@ -173,7 +174,23 @@ fn compact(op: &str, data: &Value, input: Option<&Value>) -> String {
         page.insert("offset".into(), offset);
         return fit_json(&Value::Object(page), MAX_RESULT);
     }
+    // Deliberately not as in the TypeScript `compactResult` (the Electron app is frozen; this is Rust only): each item already says how many
+    // payments it has (`count`), and their ids would only crowd the list out of the limit.
+    if matches!(op, "recurring.list" | "recurring.hide") {
+        return fit_json(&without_transaction_ids(data), MAX_RESULT);
+    }
     fit_json(data, MAX_RESULT)
+}
+
+/// A recurring result without the `transactionIds` of its items (and of the hidden ones).
+fn without_transaction_ids(data: &Value) -> Value {
+    match data {
+        Value::Object(o) => Value::Object(
+            o.iter().filter(|(k, _)| k.as_str() != "transactionIds").map(|(k, v)| (k.clone(), without_transaction_ids(v))).collect(),
+        ),
+        Value::Array(a) => Value::Array(a.iter().map(without_transaction_ids).collect()),
+        other => other.clone(),
+    }
 }
 
 /// The most characters (UTF-16 units) of a tool result.

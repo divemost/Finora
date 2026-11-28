@@ -27,6 +27,8 @@ const preview = (n: number) => ({
   rows: Array.from({ length: n }, (_, i) => ({ index: i, status: i % 5 ? 'ready' : 'duplicate', bookingDate: '2026-10-01', amountCents: -100 * i, counterpartyName: `Row ${i} ${MAIL}`, description: `d${i} ${CARD} ${'z'.repeat(120)}`, categoryId: i % 2 ? null : 3, issues: i % 7 ? [] : ['odd'] }))
 })
 
+// Not here on purpose: recurring.list and recurring.hide. The Rust side leaves out the `transactionIds` of their items (Rust-only, the
+// Electron app is frozen), so the two texts differ there by design. tests/tools.rs of kb-assistant covers them.
 const cases: [string, unknown, unknown?][] = [
   ['accounts.list', [{ id: 1, name: `Main ${IBAN}`, iban: IBAN, balanceCents: 123456, bank: 'Invented Bank', note: `mail ${MAIL}` }, { id: 2, name: 'Savings', iban: '123-4567890-12', balanceCents: -5 }]],
   ['accounts.list', []],
