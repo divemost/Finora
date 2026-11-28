@@ -161,3 +161,22 @@ fn bad_keys_are_refused_before_the_file_is_touched() {
     assert!(matches!(DbKey::from_hex("zz"), Err(DbError::BadKey)));
     assert_eq!(DbError::BadKey.code(), "db.bad_key");
 }
+
+#[test]
+fn table_counts_quotes_table_names_with_a_double_quote() {
+    let (_dir, file) = fresh();
+    let store = SqliteStore::open(&file, &key(KEY), OpenOptions::default()).unwrap();
+    store.execute_script("CREATE TABLE \"odd\"\"name\" (x); INSERT INTO \"odd\"\"name\" VALUES (1), (2);").unwrap();
+    let counts = store.table_counts().unwrap();
+    assert_eq!(counts.iter().find(|(n, _)| n == "odd\"name").map(|(_, n)| *n), Some(2), "{counts:?}");
+}
+
+#[test]
+fn dumps_quote_table_names_with_a_double_quote() {
+    let (_dir, file) = fresh();
+    let store = SqliteStore::open(&file, &key(KEY), OpenOptions::default()).unwrap();
+    store.execute_script("CREATE TABLE \"odd\"\"name\" (x); INSERT INTO \"odd\"\"name\" VALUES (7);").unwrap();
+    assert!(store.canonical_dump().unwrap().contains("-- rows of odd\"name"));
+    let tables = store.dump_tables().unwrap();
+    assert_eq!(tables.iter().find(|t| t.name == "odd\"name").map(|t| t.rows.len()), Some(1));
+}
