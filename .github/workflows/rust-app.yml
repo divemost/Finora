@@ -4,11 +4,33 @@ name: Rust app
 #   Windows x64 + ARM64, macOS Apple Silicon + Intel, Linux x64 + ARM64.
 # Per machine: release build of `finora`, cargo test of the app and the crates it uses, a start-up test (the window opens, the
 # milestones of startup.log are written, the process exits), a start-up test of the real service path (an account is created in
-# a temporary folder, the unlocked Overview appears and its first-frame time is logged), and the binary as artifact `finora-app-<os>-<arch>` with the
+# a temporary folder, the unlocked Overview appears and its first-frame time is logged), and the dev-start TEST binary (never for users) as artifact `finora-test-build-<os>-<arch>` with the
 # test script and THIRD-PARTY-NOTICES (the licences of all dependencies, made once by the `notices` job with cargo-about). The Windows and macOS runs are the first real builds of the Windows Hello, Touch ID and title bar code.
 on:
   push:
-    branches: [rust-native]
+    branches: [main]
+    paths:
+      - 'rust/apps/**'
+      - 'rust/crates/kb-ui/**'
+      - 'rust/crates/kb-service/**'
+      - 'rust/crates/kb-session/**'
+      - 'rust/crates/kb-crypto/**'
+      - 'rust/crates/kb-i18n/**'
+      - 'rust/crates/kb-rules/**'
+      - 'rust/crates/kb-core/**'
+      - 'rust/crates/kb-db/**'
+      - 'rust/crates/kb-import/**'
+      - 'rust/crates/kb-pdf/**'
+      - 'rust/crates/kb-oseal/**'
+      - 'rust/about.toml'
+      - 'rust/about.hbs'
+      - 'rust/tools/third-party-notices.sh'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
+      - 'src/renderer/src/i18n/locales/**'
+      - '.github/workflows/rust-app.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'rust/apps/**'
       - 'rust/crates/kb-ui/**'
@@ -36,7 +58,7 @@ permissions:
 
 concurrency:
   group: rust-app-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   RUST_VERSION: 1.97.0
@@ -127,13 +149,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb libfontconfig1-dev libxkbcommon-x11-0 libxcb-xkb1 libx11-xcb1
 
-      # `dev-start` adds the hidden development flags (--demo-setup) the real-service start-up test needs; a release build for
-      # users is made without it.
-      - name: Build (release, with dev-start for the start-up test)
+      # `dev-start` adds the hidden development flags (--demo-setup, --fake-device) the real-service start-up test needs. This
+      # binary is a TEST build and must never be shipped; build.rs refuses `dev-start` together with FINORA_DIST, which a
+      # distribution build sets.
+      - name: "Build (release profile, with dev-start; TEST build, not for users)"
         timeout-minutes: 45
         shell: bash
         working-directory: rust
         run: cargo build --release --locked -p finora --features dev-start
+
+      # The guard in build.rs: dev-start with FINORA_DIST must fail. The build script stops before the crate is compiled, so
+      # with --release it reuses the dependencies of the build above, so it costs seconds.
+      - name: dev-start is refused in a distribution build
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: rust
+        run: |
+          if FINORA_DIST=1 cargo build --release --locked -p finora --features dev-start; then
+            echo "::error::dev-start was built although FINORA_DIST is set"; exit 1
+          fi
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -151,8 +185,9 @@ jobs:
           cp rust/apps/finora/tools/startup-test.sh rust/apps/finora/tools/startup-test-core.sh stage/
           cp notices/THIRD-PARTY-NOTICES.txt stage/
           cat > stage/README.txt <<EOF
-          Finora native app, build of commit $GITHUB_SHA on $TAG.
-          finora$ext is the release binary. startup-test.sh <binary> [--state unlocked] starts it for a moment and checks the
+          Finora native app TEST build of commit $GITHUB_SHA on $TAG.
+          finora$ext is a TEST build (cargo feature dev-start: it accepts --fake-device, which fakes Windows Hello / Touch ID). Do not distribute it.
+          startup-test.sh <binary> [--state unlocked] starts it for a moment and checks the
           milestones of startup.log (Linux: needs xvfb-run and libfontconfig1; Windows: run it from Git Bash).
           startup-test-core.sh <binary> does the same on the real service: it creates an account in a temporary folder, unlocks it
           again and checks the logged time of the first unlocked frame.
@@ -187,7 +222,7 @@ jobs:
         if: always() && hashFiles('stage/**') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: finora-app-${{ env.TAG }}
+          name: finora-test-build-${{ env.TAG }}
           path: stage
           retention-days: 30
           if-no-files-found: error

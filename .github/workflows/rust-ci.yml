@@ -4,13 +4,22 @@ name: Rust CI
 #   Windows x64 + ARM64, macOS Apple Silicon + Intel, Linux x64 + ARM64.
 # Per machine: release build, cargo test, clippy with warnings as errors, rustfmt check, and the parity suite
 # (rust/parity: the app's own TypeScript core against the Rust binaries kb-cli, kb-rules-cli, kb-pdf-cli and kb-session-cli, both
-# ways; the TypeScript in src/ of this branch is the reference, it is kept level with the release branch by merging it in),
+# ways; the TypeScript in src/ is the reference),
 # the real-OS tests of kb-oseal (unlocked Secret Service on Linux, DPAPI on Windows, the keychain on macOS), and the supply-chain
 # checks of cargo-deny (rust/deny.toml: advisories, licences, sources).
 # The spikes (rust/spike) have their own workflow, rust-spike.yml.
 on:
   push:
-    branches: [rust-native]
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - 'src/core/**'
+      - 'src/shared/**'
+      - 'src/main/**'
+      - 'package-lock.json'
+      - '.github/workflows/rust-ci.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'rust/**'
       - 'src/core/**'
@@ -25,9 +34,9 @@ permissions:
 
 concurrency:
   group: rust-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Actions are pinned to exact commits (the comment shows the version), as in rust-spike.yml and build.yml.
+# Actions are pinned to exact commits (the comment shows the version), as in rust-spike.yml.
 env:
   # The version the workspace is built and tested with (rust-version in rust/Cargo.toml is 1.97).
   RUST_VERSION: 1.97.0

@@ -8,7 +8,7 @@ Plain-language checklist; reply with the table at the end (a photo of the filled
 
 1. GitHub, the repository, tab **Actions**, workflow **Rust spikes**, the newest run with a green mark (a yellow mark is also
    fine: it means a self-check failed, the run summary says which). Scroll to **Artifacts** at the bottom and click
-   `kasboek-spike-ui-<system>-<chip>`:
+   `finora-spike-ui-<system>-<chip>`:
    `windows-x64` (normal PC), `windows-arm64` (Snapdragon PC), `macos-arm64` (Mac with M1 or newer), `macos-x64` (older Intel Mac).
    Unsure? Windows: Settings > System > About > "System type". Mac: Apple menu > About This Mac.
 2. **Windows:** right-click the downloaded zip > Extract All. Double-click `start-ui.cmd`.
@@ -98,7 +98,7 @@ Resize from all four edges and corners (no black flashes, card stays centred); d
 
 ## 8. Optional: your own PDF statements, only on this computer
 
-Download `kasboek-spike-pdf-<system>-<chip>` the same way and unpack it. Windows: drag a folder with your PDFs onto `check-pdfs.cmd`.
+Download `finora-spike-pdf-<system>-<chip>` the same way and unpack it. Windows: drag a folder with your PDFs onto `check-pdfs.cmd`.
 Mac: `./check-pdfs.sh /path/to/folder` (same Terminal steps as in 1.3). It prints one line of numbers per file, never any text, and writes nothing.
 Reply with the last line ("N file(s): ... ok, ... to look at") and the lines marked CHECK or ERROR (rename private file names). Details: `PDF-README.txt`.
 
