@@ -4,14 +4,14 @@ use crate::cli::{run, Failure, Options};
 use crate::convert::{self, iso, Refusal};
 use crate::legacy::KASBOEK;
 use crate::output::{self, OutputError};
-use crate::prompt::Lines;
+use crate::prompt::{Lines, Prompter};
 use kb_crypto::format::FINORA;
 use kb_crypto::recovery::new_recovery_key;
 use kb_crypto::slot::{make_slot_with_ids, Argon2Cost, SlotKind};
 use kb_crypto::totp::totp_at;
 use kb_crypto::transfer::{
-    encode_transfer_with_ids, open_transfer_with_ids, read_transfer_header_with_ids, AuthMode, Credential, TransferError, TransferInput,
-    TransferKind,
+    encode_transfer_with_ids, open_transfer_with_ids, read_transfer_header_with_ids, AuthMode, Credential, TransferError, TransferHeader,
+    TransferInput, TransferKind,
 };
 use kb_crypto::vault::Vault;
 use kb_db::{DbKey, OpenOptions, SqliteStore, Store};
@@ -80,7 +80,7 @@ fn old_file(spec: &Spec) -> Old {
 fn options(dir: &Path, old: &[u8], recovery_key: bool, check_only: bool) -> Options {
     let input = dir.join("old.kasboek");
     std::fs::write(&input, old).unwrap();
-    Options { input, output: None, recovery_key, check_only, now_ms: NOW_MS }
+    Options { input, output: None, recovery_key, check_only, stdout_is_terminal: true, now_ms: NOW_MS }
 }
 
 fn convert_with(options: &Options, lines: &str) -> (Result<(), Failure>, String) {
@@ -361,4 +361,87 @@ fn iso_matches_to_iso_string() {
     assert_eq!(iso(1_709_164_800_000 + 3_723_004), "2024-02-29T01:02:03.004Z");
     assert_eq!(iso(1_767_225_599_999), "2025-12-31T23:59:59.999Z");
     assert_eq!(iso(-1), "1969-12-31T23:59:59.999Z");
+}
+
+#[test]
+fn text_from_an_authenticated_header_is_shown_without_control_characters() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = old_file(&Spec::default());
+    let (result, out) = convert_with(&options(dir.path(), &old.bytes, false, true), &format!("{OLD_PASSWORD}\n"));
+    result.unwrap();
+    assert!(out.contains("from 2026-01-02T03:04:05.678Z, made by version 0.22.2"), "{out}");
+
+    let hostile = TransferHeader {
+        created_at: "2026\x1b[2J-01\r\u{7}".into(),
+        app_version: "0.\u{85}1\n".into(),
+        ..convert::read_header(&old.bytes).unwrap()
+    };
+    assert!(crate::cli::describe(&hostile).chars().all(|c| c.is_ascii_graphic() || c == ' '));
+    assert!(crate::cli::describe(&hostile).contains("from 2026[2J-01, made by version 0.1,"));
+}
+
+#[test]
+fn nothing_from_the_header_is_shown_when_the_file_does_not_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = old_file(&Spec::default());
+    let (result, out) = convert_with(&options(dir.path(), &old.bytes, false, true), "wrong 1\nwrong 2\nwrong 3\n");
+    assert_eq!(refused(result), Refusal::WrongCredentials.to_string());
+    assert!(out.is_empty(), "{out}");
+}
+
+#[test]
+fn a_slot_that_asks_for_too_much_work_is_refused_before_anything_is_asked() {
+    let dir = tempfile::tempdir().unwrap();
+    for password in [Argon2Cost { m: 512 * 1024, t: 3, p: 4 }, Argon2Cost { m: 64, t: 5, p: 1 }] {
+        let master = [0x42; 32];
+        let (db, key_hex) = database(15);
+        let vault: Vault = serde_json::from_str(&format!(r#"{{"dbKey":"{key_hex}"}}"#)).unwrap();
+        let input = TransferInput {
+            kind: TransferKind::Export,
+            created_at: "2026-01-02T03:04:05.678Z".into(),
+            app_version: "0.22.2".into(),
+            schema_version: 15,
+            mode: AuthMode::Password,
+            two_factor: false,
+            password_slot: Some(make_slot_with_ids(&KASBOEK, &master, OLD_PASSWORD, SlotKind::Password, password).unwrap()),
+            recovery_slot: make_slot_with_ids(&KASBOEK, &master, "invented recovery", SlotKind::Recovery, CHEAP).unwrap(),
+            master: &master,
+            vault: &vault,
+            db_file: &db,
+        };
+        let bytes = encode_transfer_with_ids(&KASBOEK, &input).unwrap();
+        let (result, out) = convert_with(&options(dir.path(), &bytes, false, false), "");
+        assert_eq!(refused(result), Refusal::TooCostly.to_string());
+        assert!(out.is_empty());
+    }
+    assert_eq!(new_files(dir.path()), ["old.kasboek"]);
+}
+
+#[test]
+fn secrets_are_read_a_byte_at_a_time_so_nothing_after_the_line_is_consumed() {
+    let mut input: &[u8] = b"first\r\nsecond\n\nlast\n";
+    let mut lines = Lines(&mut input);
+    assert_eq!(lines.secret("").unwrap().unwrap().as_str(), "first");
+    assert_eq!(lines.secret("").unwrap().unwrap().as_str(), "second");
+    assert_eq!(lines.secret("").unwrap().unwrap().as_str(), "");
+    assert_eq!(lines.secret("").unwrap().unwrap().as_str(), "last");
+    assert!(lines.secret("").unwrap().is_none());
+    assert!(Lines(&b"\xff\n"[..]).secret("").is_err());
+    assert!(Lines(&b"no line end"[..]).secret("").is_err(), "end of input in the middle of a line");
+    let mut long = vec![b'a'; 1025];
+    long.push(b'\n');
+    assert!(Lines(&long[..]).secret("").is_err(), "a line over the limit");
+    let mut longest = vec![b'a'; 1024];
+    longest.push(b'\n');
+    assert_eq!(Lines(&longest[..]).secret("").unwrap().unwrap().len(), 1024);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_new_file_is_private_to_its_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("x.finora");
+    output::write_noclobber(&target, b"data").unwrap();
+    assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o077, 0);
 }

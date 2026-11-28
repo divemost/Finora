@@ -1,5 +1,5 @@
 //! The flow of the tool, from the arguments to the new file. `run` takes its prompter and output as arguments so tests drive it.
-use crate::convert::{self, Refusal, Secret};
+use crate::convert::{self, Converted, Refusal, Secret};
 use crate::legacy::MAX_INPUT;
 use crate::output::{self, OutputError};
 use crate::prompt::Prompter;
@@ -24,6 +24,8 @@ pub struct Options {
     pub output: Option<PathBuf>,
     pub recovery_key: bool,
     pub check_only: bool,
+    /// Whether stdout is a terminal; the new recovery key is only printed without a warning there.
+    pub stdout_is_terminal: bool,
     /// Unix time in milliseconds.
     pub now_ms: i64,
 }
@@ -59,7 +61,14 @@ fn read_input(path: &std::path::Path) -> Result<Vec<u8>, Failure> {
     Ok(bytes)
 }
 
-fn describe(header: &TransferHeader) -> String {
+/// Text from the file reduced to printable ASCII, so it can't move the cursor, rewrite the screen or reorder text (bidi
+/// overrides, zero-width and other format characters are dropped with the rest).
+fn plain(text: &str) -> String {
+    text.chars().filter(|c| c.is_ascii_graphic() || *c == ' ').collect()
+}
+
+/// Only for a header that [`open_old`] has authenticated: before that, nothing in it is trusted.
+pub(crate) fn describe(header: &TransferHeader) -> String {
     let mode = match header.mode {
         AuthMode::Password => "password",
         AuthMode::Device => "this computer only (recovery key needed)",
@@ -70,8 +79,8 @@ fn describe(header: &TransferHeader) -> String {
     };
     format!(
         "Kasboek {kind} from {date}, made by version {version}, schema {schema}, login: {mode}, 2FA: {twofa}",
-        date = header.created_at,
-        version = header.app_version,
+        date = plain(&header.created_at),
+        version = plain(&header.app_version),
         schema = header.schema_version,
         twofa = if header.two_factor { "yes" } else { "no" },
     )
@@ -146,9 +155,11 @@ pub fn run(options: &Options, p: &mut dyn Prompter, out: &mut dyn Write) -> Resu
     }
     let file = read_input(&options.input)?;
     let header = convert::read_header(&file)?;
-    say(out, &describe(&header))?;
 
     let old = open_old(&file, &header, options.recovery_key, p, options.now_ms)?;
+    // The encrypted file is no longer needed; the opened copy is what is converted.
+    drop(file);
+    say(out, &describe(&old.header))?;
     let report = convert::check_database(&old.db_file, &old.vault, old.header.schema_version)?;
     let total: i64 = report.counts.iter().map(|(_, n)| n).sum();
     say(
@@ -167,13 +178,20 @@ pub fn run(options: &Options, p: &mut dyn Prompter, out: &mut dyn Write) -> Resu
     let password = new_password(p)?;
     let converted = convert::build(&old, &password, options.now_ms)?;
     convert::round_trip(&converted.bytes, &old, &password, &converted.recovery_key, options.now_ms)?;
+    let two_factor = old.header.two_factor;
+    drop(old);
     output::write_noclobber(&target, &converted.bytes)?;
+    let Converted { bytes, recovery_key } = converted;
+    drop(bytes);
 
     say(out, &format!("Written: {}", target.display()))?;
     say(out, "The new file opens with your new password and with the new recovery key (checked).")?;
     say(out, "Your new recovery key. Write it down now; it is shown only this once:")?;
-    say(out, &converted.recovery_key)?;
-    if old.header.two_factor {
+    if !options.stdout_is_terminal {
+        eprintln!("Warning: the recovery key is being written to something that is not a terminal. It may end up in a log or a file.");
+    }
+    say(out, &recovery_key)?;
+    if two_factor {
         say(out, "Your 2FA carried over: use the same authenticator entry (it may still be labelled Kasboek).")?;
     }
     say(out, "Next: open Finora, choose Import and pick the new file.")
