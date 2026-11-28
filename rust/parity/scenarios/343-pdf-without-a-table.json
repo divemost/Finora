@@ -1,0 +1,50 @@
+{
+ "name": "a letter without a table opens an empty session with its notes; nothing can be committed or mapped",
+ "service": true,
+ "steps": [
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "openingBalanceCents": 100000,
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "import.analyzePdf",
+   "input": {
+    "fileName": "letter.pdf",
+    "contentBase64": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNTk1IDg0Ml0gL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgMyAwIFIgPj4gPj4gL0NvbnRlbnRzIDUgMCBSID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMjA1ID4+CnN0cmVhbQpCVCAvRjEgOSBUZiA0MCA3NzIgVGQgKFRoaXMgaXMgYSBsZXR0ZXIgYWJvdXQgeW91ciBhY2NvdW50LikgVGogRVQKQlQgL0YxIDkgVGYgNDAgNzU4IFRkIChJdCBoYXMgbm8gdGFibGUgb2YgdHJhbnNhY3Rpb25zIGF0IGFsbCwgb25seSB0ZXh0LikgVGogRVQKQlQgL0YxIDkgVGYgNDAgNzQ0IFRkIChLaW5kIHJlZ2FyZHMsIFZvb3JiZWVsZGJhbmspIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjEyIDAwMDAwIG4gCjAwMDAwMDAzMzggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo1OTQKJSVFT0YK",
+    "accountId": 1
+   }
+  },
+  {
+   "op": "import.preview",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.commit",
+   "input": {}
+  },
+  {
+   "op": "import.raw",
+   "input": {
+    "from": 0,
+    "count": 5
+   }
+  },
+  {
+   "op": "import.discard",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.current"
+  }
+ ]
+}

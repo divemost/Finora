@@ -1,0 +1,19 @@
+{
+  "name": "update.check: an answer that is not JSON is the connection message",
+  "service": true,
+  "platform": "linux",
+  "arch": "x64",
+  "exec": [],
+  "http": [
+    {
+      "url": "https://api.github.com/repos/divemost/finora/releases/latest",
+      "body": "<html>Bad gateway</html>"
+    }
+  ],
+  "steps": [
+    {
+      "op": "update.check",
+      "input": {}
+    }
+  ]
+}

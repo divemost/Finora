@@ -1,0 +1,31 @@
+{
+  "name": "transactions.list: 12,000 rows over three accounts with many ties: pages from the top, the middle, the end and beyond",
+  "steps": [
+    {"op": "accounts.create", "input": {"name": "Main"}},
+    {"op": "accounts.create", "input": {"name": "Dollar", "currency": "USD"}},
+    {"op": "accounts.create", "input": {"name": "Savings"}},
+    {"op": "@sql", "input": {"sql": "INSERT INTO fx_rates (currency, date, per_eur, source) VALUES ('USD','2026-01-01',1.10,'ecb'),('USD','2026-04-01',1.20,'ecb'),('USD','2026-04-01',1.25,'manual')"}},
+    {"op": "@fxReload"},
+    {"op": "@sql", "input": {"sql": "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12000) INSERT INTO transactions (account_id, booking_date, amount_cents, currency, description, counterparty_name, category_id, notes, fingerprint) SELECT 1 + i % 3, date('2026-01-01', '+' || ((i * 37) % 330) || ' days'), CASE WHEN i % 4 = 0 THEN (i * 131) % 90000 + 1 ELSE -((i * 977) % 90000 + 1) END, CASE WHEN i % 3 = 1 THEN 'USD' ELSE 'EUR' END, 'Payment no. ' || i, CASE i % 5 WHEN 0 THEN 'Shop 100%' WHEN 1 THEN 'Bakery_x' ELSE 'Landlord' END, CASE WHEN i % 6 = 0 THEN NULL ELSE 3 + i % 5 END, CASE WHEN i % 97 = 0 THEN 'note \\ back' END, 'seed-' || i FROM n"}},
+    {"op": "transactions.list", "input": {"limit": 50}},
+    {"op": "transactions.list", "input": {"limit": 50, "offset": 49}},
+    {"op": "transactions.list", "input": {"limit": 500, "offset": 5000}},
+    {"op": "transactions.list", "input": {"limit": 50, "offset": 11975}},
+    {"op": "transactions.list", "input": {"limit": 50, "offset": 12000}},
+    {"op": "transactions.list", "input": {"limit": 50, "offset": 1000000}},
+    {"op": "transactions.list", "input": {"limit": 1, "offset": 11999}},
+    {"op": "transactions.list", "input": {"limit": 3, "offset": 6000}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 300}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 301}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 302}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 303}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 304}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 305}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 306}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 307}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 308}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 309}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 310}},
+    {"op": "transactions.list", "input": {"limit": 4, "offset": 311}}
+  ]
+}

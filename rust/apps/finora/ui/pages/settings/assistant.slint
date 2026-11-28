@@ -1,0 +1,710 @@
+// Settings -> Assistant (SettingsClaude.tsx, ModelPicker.tsx, ClaudeApps.tsx): the switch for the whole assistant, the provider with
+// its key and models, what the assistant may do by itself, and the Claude apps (MCP). The lists of rows are made by Rust
+// (pages/settings/assistant.rs); this file draws them. The dialogs (the key, a new provider, removing one, adding Finora to Claude
+// Desktop) are drawn over the whole window by `AssistantDialogs`, which `SettingsDialogs` (accounts.slint) places at the root.
+import { Theme, Icons, Label, Button, IconButton, Badge, Select, Switch, Input, PasswordInput, Field, FormDialog, ConfirmDialog, TextArea } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
+
+// One row of the provider or the permissions card. `kind` is "select", "model" (a list of models, or a field when the provider has
+// no list, with the reload button), "text" (a field that saves when it loses focus or on Enter), "name" (the same, with the
+// remove button), "key" (the state of the API key and its buttons), "switch" or "note" (a paragraph of its own).
+export struct AiRow {
+    kind: string,
+    key: string,
+    label: string,
+    hint: string,
+    warn: string,
+    sub: bool,
+    width: length,
+    enabled: bool,
+    // "select" and "model": the rows of the list and the one chosen (-1 = none). A "model" list ends with the row that lets the
+    // person type a name (`type-index`).
+    options: [string],
+    index: int,
+    type-index: int,
+    // "text", "name" and a "model" without a list: the text now saved. "key": what the badge says.
+    value: string,
+    placeholder: string,
+    // "switch": on. "key": a key is set.
+    checked: bool,
+    // "model": the line under the list (what was found, or what went wrong), and whether the list is being loaded.
+    status: string,
+    status-bad: bool,
+    loading: bool,
+    // "key": the button's text; "name": none.
+    action: string,
+}
+
+// What Claude Desktop or Claude Code say of Finora: its place, whether it is added and the buttons.
+export struct McpApp {
+    label: string,
+    hint: string,
+    // False: the app is not on this computer (the row says so and has no buttons).
+    available: bool,
+    state-text: string,
+    // "accent" | "warning" | "neutral".
+    tone: string,
+    add-text: string,
+    add-visible: bool,
+    remove-visible: bool,
+}
+
+export global AssistantSettingsState {
+    in-out property <bool> enabled: true;
+    in property <bool> loaded: false;
+    in property <string> description;
+    in property <[AiRow]> provider-rows;
+    in property <[AiRow]> permission-rows;
+    in property <string> permissions-hint;
+    // Claude apps.
+    in property <bool> mcp-visible: false;
+    in-out property <bool> mcp-enabled: false;
+    in property <bool> mcp-busy: false;
+    in property <string> mcp-warning;
+    in property <string> mcp-bridge;
+    in property <McpApp> desktop;
+    in property <McpApp> code;
+    in property <string> mcp-pending;
+    in property <string> mcp-note;
+    in-out property <bool> manual-open: false;
+    in property <string> manual-desktop;
+    in property <string> manual-code;
+    // The key dialog.
+    in property <bool> key-open: false;
+    in property <string> key-title;
+    in property <string> key-help;
+    in property <string> key-placeholder;
+    in property <string> key-link;
+    in-out property <string> key: "";
+    in property <bool> key-busy: false;
+    in property <string> key-error;
+    // The dialog of a new provider.
+    in property <bool> add-open: false;
+    in-out property <string> add-name: "";
+    in-out property <string> add-url: "";
+    in-out property <string> add-key: "";
+    in-out property <string> add-chat: "";
+    in-out property <string> add-csv: "";
+    in property <bool> add-busy: false;
+    in property <string> add-error;
+    // Removing a provider.
+    in-out property <bool> remove-open: false;
+    in property <string> remove-title;
+    // Adding Finora to Claude Desktop, or taking it out ("" | "add" | "remove").
+    in property <string> desktop-dialog: "";
+    in property <string> desktop-title;
+    in property <string> desktop-body;
+    in property <string> desktop-path;
+    in property <string> desktop-entry;
+    in property <string> desktop-running;
+    in property <string> desktop-confirm;
+    in property <bool> desktop-busy: false;
+    callback enabled-toggled(bool);
+    callback row-select(string, int);
+    callback row-switch(string, bool);
+    callback row-text(string, string);
+    callback row-reload(string);
+    callback key-clicked();
+    callback key-clear();
+    callback remove-clicked();
+    callback mcp-toggled(bool);
+    callback desktop-clicked(string);
+    callback code-clicked(string);
+    callback key-submit();
+    callback key-cancel();
+    callback get-key();
+    callback add-submit();
+    callback add-cancel();
+    callback remove-confirmed();
+    callback desktop-confirmed();
+    callback desktop-cancel();
+}
+
+// The line of a model list: what was found, or what went wrong.
+component ModelField inherits VerticalLayout {
+    in property <AiRow> item;
+    // The person asked to type a name instead of picking one.
+    property <bool> typing: false;
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 4px;
+        alignment: end;
+        if root.item.options.length > 0 && !root.typing: Select {
+            width: 256px;
+            model: root.item.options;
+            current-index: root.item.index;
+            label: root.item.label;
+            description: root.item.hint;
+            enabled: root.item.enabled;
+            selected(i) => {
+                if (i == root.item.type-index) {
+                    root.typing = true;
+                } else {
+                    AssistantSettingsState.row-select(root.item.key, i);
+                }
+            }
+        }
+        if root.item.options.length == 0 || root.typing: Input {
+            width: 256px;
+            text: root.item.value;
+            label: root.item.label;
+            placeholder: root.item.placeholder;
+            enabled: root.item.enabled;
+            accepted(t) => {
+                root.typing = false;
+                AssistantSettingsState.row-text(root.item.key, t);
+            }
+            changed has-focus => {
+                if (!self.has-focus) {
+                    root.typing = false;
+                    AssistantSettingsState.row-text(root.item.key, self.text);
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            IconButton {
+                icon: Icons.refresh-cw;
+                label: Tx.tr("ai.reloadModels");
+                description: root.item.label;
+                enabled: !root.item.loading;
+                clicked => {
+                    AssistantSettingsState.row-reload(root.item.key);
+                }
+            }
+        }
+    }
+    if root.item.status != "": Label {
+        width: 256px;
+        text: root.item.status;
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: root.item.status-bad ? Theme.warning : Theme.muted;
+        wrap: word-wrap;
+        horizontal-alignment: right;
+        accessible-role: AccessibleRole.text;
+        accessible-live-region: polite;
+    }
+}
+
+component AiRowView inherits SettingsRow {
+    in property <AiRow> item;
+    label: root.item.label;
+    hint: root.item.hint;
+    warn: root.item.warn;
+    sub: root.item.sub;
+    if root.item.kind == "select": Select {
+        width: root.item.width;
+        model: root.item.options;
+        current-index: root.item.index;
+        label: root.item.label;
+        description: root.item.hint;
+        enabled: root.item.enabled;
+        selected(i) => {
+            AssistantSettingsState.row-select(root.item.key, i);
+        }
+    }
+    if root.item.kind == "text" || root.item.kind == "name": Input {
+        width: root.item.width;
+        text: root.item.value;
+        label: root.item.label;
+        placeholder: root.item.placeholder;
+        accepted(t) => {
+            AssistantSettingsState.row-text(root.item.key, t);
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                AssistantSettingsState.row-text(root.item.key, self.text);
+            }
+        }
+    }
+    if root.item.kind == "name": VerticalLayout {
+        alignment: center;
+        IconButton {
+            size: 32px;
+            icon: Icons.trash;
+            label: Tx.tr("ai.removeProvider");
+            description: root.item.value;
+            clicked => {
+                AssistantSettingsState.remove-clicked();
+            }
+        }
+    }
+    if root.item.kind == "model": ModelField {
+        item: root.item;
+    }
+    if root.item.kind == "switch": VerticalLayout {
+        alignment: center;
+        Switch {
+            checked: root.item.checked;
+            label: root.item.label;
+            description: root.item.hint;
+            enabled: root.item.enabled;
+            toggled(on) => {
+                AssistantSettingsState.row-switch(root.item.key, on);
+            }
+        }
+    }
+    if root.item.kind == "key": VerticalLayout {
+        alignment: center;
+        Badge {
+            text: root.item.value;
+            tone: root.item.checked ? "accent" : "neutral";
+        }
+    }
+    if root.item.kind == "key": VerticalLayout {
+        alignment: center;
+        Button {
+            small: true;
+            has-icon: true;
+            icon: Icons.key-round;
+            text: root.item.action;
+            clicked => {
+                AssistantSettingsState.key-clicked();
+            }
+        }
+    }
+    if root.item.kind == "key" && root.item.checked: VerticalLayout {
+        alignment: center;
+        IconButton {
+            size: 32px;
+            icon: Icons.trash;
+            label: Tx.tr("claude.removeKey");
+            clicked => {
+                AssistantSettingsState.key-clear();
+            }
+        }
+    }
+}
+
+// The bordered paragraph between the rows (the note about the models).
+component NoteRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> last: false;
+    height: lbl.preferred-height + 33px;
+    lbl := Label {
+        x: 20px;
+        y: 16px;
+        width: parent.width - 40px;
+        text: root.text;
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        vertical-alignment: top;
+        accessible-role: AccessibleRole.text;
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+// The switch for the whole assistant, at the top of the tab. Off: nothing else of the assistant is shown or can run.
+export component AssistantSwitchSection inherits SettingsCard {
+    SettingsRow {
+        label: Tx.tr("assistant.enabled");
+        hint: Tx.tr("assistant.enabledHint");
+        last: true;
+        Switch {
+            checked <=> AssistantSettingsState.enabled;
+            label: Tx.tr("assistant.enabled");
+            toggled(on) => {
+                AssistantSettingsState.enabled-toggled(on);
+            }
+        }
+    }
+}
+
+// The provider, its key and its models.
+export component ProviderSection inherits SettingsCard {
+    title: Tx.tr("ai.title");
+    description: AssistantSettingsState.description;
+    for item[i] in AssistantSettingsState.provider-rows: VerticalLayout {
+        if item.kind == "note": NoteRow {
+            text: item.hint;
+            last: i == AssistantSettingsState.provider-rows.length - 1;
+        }
+        if item.kind != "note": AiRowView {
+            item: item;
+            last: i == AssistantSettingsState.provider-rows.length - 1;
+        }
+    }
+}
+
+// What the assistant may do by itself.
+export component PermissionsSection inherits SettingsCard {
+    title: Tx.tr("permissions.title");
+    description: Tx.tr("permissions.hint");
+    for item[i] in AssistantSettingsState.permission-rows: VerticalLayout {
+        if item.kind == "note": NoteRow {
+            text: item.hint;
+            last: false;
+        }
+        if item.kind != "note": AiRowView {
+            item: item;
+            last: i == AssistantSettingsState.permission-rows.length - 1;
+        }
+    }
+}
+
+component McpAppRow inherits SettingsRow {
+    in property <McpApp> app;
+    in property <bool> desktop: false;
+    label: root.app.label;
+    hint: root.app.hint;
+    if root.app.available: VerticalLayout {
+        alignment: center;
+        Badge {
+            text: root.app.state-text;
+            tone: root.app.tone;
+        }
+    }
+    if root.app.available && root.app.add-visible: VerticalLayout {
+        alignment: center;
+        Button {
+            small: true;
+            variant: "primary";
+            text: root.app.add-text;
+            description: root.app.label;
+            enabled: !AssistantSettingsState.mcp-busy;
+            clicked => {
+                if (root.desktop) {
+                    AssistantSettingsState.desktop-clicked("add");
+                } else {
+                    AssistantSettingsState.code-clicked("add");
+                }
+            }
+        }
+    }
+    if root.app.available && root.app.remove-visible: VerticalLayout {
+        alignment: center;
+        Button {
+            small: true;
+            variant: "ghost";
+            text: Tx.tr("mcp.remove");
+            description: root.app.label;
+            enabled: !AssistantSettingsState.mcp-busy;
+            clicked => {
+                if (root.desktop) {
+                    AssistantSettingsState.desktop-clicked("remove");
+                } else {
+                    AssistantSettingsState.code-clicked("remove");
+                }
+            }
+        }
+    }
+}
+
+// Claude Desktop and Claude Code connected over MCP: a separate integration with its own switch, which stays as it is while the
+// assistant is off.
+export component ConnectedAppsSection inherits SettingsCard {
+    title: Tx.tr("mcp.sectionTitle");
+    description: Tx.tr("mcp.separateNote");
+    SettingsRow {
+        label: Tx.tr("mcp.title");
+        hint: Tx.tr("mcp.hint");
+        last: !AssistantSettingsState.mcp-enabled || !AssistantSettingsState.mcp-visible;
+        Switch {
+            checked <=> AssistantSettingsState.mcp-enabled;
+            label: Tx.tr("mcp.title");
+            toggled(on) => {
+                AssistantSettingsState.mcp-toggled(on);
+            }
+        }
+    }
+    if AssistantSettingsState.mcp-enabled && AssistantSettingsState.mcp-visible: VerticalLayout {
+        if AssistantSettingsState.mcp-warning != "": Label {
+            x: 20px;
+            width: parent.width - 40px;
+            text: AssistantSettingsState.mcp-warning;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.warning;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+        if AssistantSettingsState.mcp-bridge != "": Label {
+            x: 20px;
+            width: parent.width - 40px;
+            text: AssistantSettingsState.mcp-bridge;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.warning;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+        McpAppRow {
+            app: AssistantSettingsState.desktop;
+            desktop: true;
+        }
+        McpAppRow {
+            app: AssistantSettingsState.code;
+        }
+        VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 12px;
+            Label {
+                text: AssistantSettingsState.mcp-pending;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+            }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    small: true;
+                    variant: "ghost";
+                    text: AssistantSettingsState.manual-open ? Tx.tr("mcp.hideManual") : Tx.tr("mcp.manual");
+                    clicked => {
+                        AssistantSettingsState.manual-open = !AssistantSettingsState.manual-open;
+                    }
+                }
+            }
+            if AssistantSettingsState.manual-open: VerticalLayout {
+                spacing: 12px;
+                Field {
+                    label: Tx.tr("mcp.desktop");
+                    TextArea {
+                        rows: 7;
+                        read-only: true;
+                        text: AssistantSettingsState.manual-desktop;
+                        label: Tx.tr("mcp.desktop");
+                    }
+                }
+                Field {
+                    label: Tx.tr("mcp.code");
+                    TextArea {
+                        rows: 3;
+                        read-only: true;
+                        text: AssistantSettingsState.manual-code;
+                        label: Tx.tr("mcp.code");
+                    }
+                }
+            }
+            Label {
+                text: AssistantSettingsState.mcp-note;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+    }
+}
+
+// The dialogs of this tab, drawn over the whole window.
+export component AssistantDialogs inherits Rectangle {
+    if AssistantSettingsState.key-open: FormDialog {
+        open: true;
+        width: parent.width;
+        height: parent.height;
+        title: AssistantSettingsState.key-title;
+        primary-text: Tx.tr("settings.save");
+        secondary-text: Tx.tr("settings.cancel");
+        busy: AssistantSettingsState.key-busy;
+        busy-label: Tx.tr("claude.checking");
+        error: AssistantSettingsState.key-error;
+        primary-enabled: AssistantSettingsState.key != "";
+        opened => {
+            key-field.focus();
+        }
+        close-requested => {
+            AssistantSettingsState.key-cancel();
+        }
+        submitted => {
+            AssistantSettingsState.key-submit();
+        }
+        Label {
+            text: AssistantSettingsState.key-help;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+        Field {
+            label: Tx.tr("claude.apiKey");
+            key-field := PasswordInput {
+                text <=> AssistantSettingsState.key;
+                label: Tx.tr("claude.apiKey");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                placeholder: AssistantSettingsState.key-placeholder;
+                enabled: !AssistantSettingsState.key-busy;
+            }
+        }
+        if AssistantSettingsState.key-link != "": HorizontalLayout {
+            alignment: start;
+            Button {
+                small: true;
+                variant: "ghost";
+                text: AssistantSettingsState.key-link;
+                clicked => {
+                    AssistantSettingsState.get-key();
+                }
+            }
+        }
+    }
+    if AssistantSettingsState.add-open: FormDialog {
+        open: true;
+        width: parent.width;
+        height: parent.height;
+        title: Tx.tr("ai.addProviderTitle");
+        primary-text: Tx.tr("ai.addProviderButton");
+        secondary-text: Tx.tr("settings.cancel");
+        busy: AssistantSettingsState.add-busy;
+        busy-label: Tx.tr("claude.checking");
+        error: AssistantSettingsState.add-error;
+        primary-enabled: AssistantSettingsState.add-name != "" && AssistantSettingsState.add-url != "" && AssistantSettingsState.add-chat != "";
+        opened => {
+            name-field.focus();
+        }
+        close-requested => {
+            AssistantSettingsState.add-cancel();
+        }
+        submitted => {
+            AssistantSettingsState.add-submit();
+        }
+        Label {
+            text: Tx.tr("ai.addProviderHint");
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+        Field {
+            label: Tx.tr("ai.providerName");
+            name-field := Input {
+                text <=> AssistantSettingsState.add-name;
+                label: Tx.tr("ai.providerName");
+                placeholder: Tx.tr("ai.providerNamePlaceholder");
+                enabled: !AssistantSettingsState.add-busy;
+            }
+        }
+        Field {
+            label: Tx.tr("ai.baseUrl");
+            hint: Tx.tr("ai.baseUrlCustomHint");
+            Input {
+                text <=> AssistantSettingsState.add-url;
+                label: Tx.tr("ai.baseUrl");
+                placeholder: "https://…/v1";
+                enabled: !AssistantSettingsState.add-busy;
+            }
+        }
+        Field {
+            label: Tx.tr("claude.apiKey");
+            hint: Tx.tr("ai.keyLocalOptional");
+            PasswordInput {
+                text <=> AssistantSettingsState.add-key;
+                label: Tx.tr("claude.apiKey");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                enabled: !AssistantSettingsState.add-busy;
+            }
+        }
+        Field {
+            label: Tx.tr("claude.chat");
+            hint: Tx.tr("ai.chatModelHint");
+            Input {
+                text <=> AssistantSettingsState.add-chat;
+                label: Tx.tr("claude.chat");
+                enabled: !AssistantSettingsState.add-busy;
+            }
+        }
+        Field {
+            label: Tx.tr("claude.csv");
+            hint: Tx.tr("ai.csvModelHint");
+            Input {
+                text <=> AssistantSettingsState.add-csv;
+                label: Tx.tr("claude.csv");
+                enabled: !AssistantSettingsState.add-busy;
+            }
+        }
+    }
+    if AssistantSettingsState.remove-open: ConfirmDialog {
+        open: true;
+        width: parent.width;
+        height: parent.height;
+        title: AssistantSettingsState.remove-title;
+        message: Tx.tr("ai.removeConfirm");
+        confirm-text: Tx.tr("ai.removeButton");
+        cancel-text: Tx.tr("settings.cancel");
+        destructive: true;
+        close-requested => {
+            AssistantSettingsState.remove-open = false;
+        }
+        confirmed => {
+            AssistantSettingsState.remove-confirmed();
+        }
+    }
+    if AssistantSettingsState.desktop-dialog != "": FormDialog {
+        open: true;
+        width: parent.width;
+        height: parent.height;
+        title: AssistantSettingsState.desktop-title;
+        primary-text: AssistantSettingsState.desktop-confirm;
+        secondary-text: Tx.tr("settings.cancel");
+        busy: AssistantSettingsState.desktop-busy;
+        enter-submits: false;
+        close-requested => {
+            AssistantSettingsState.desktop-cancel();
+        }
+        submitted => {
+            AssistantSettingsState.desktop-confirmed();
+        }
+        Label {
+            text: AssistantSettingsState.desktop-body;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+        TextArea {
+            rows: 2;
+            read-only: true;
+            text: AssistantSettingsState.desktop-path;
+            label: Tx.tr("mcp.desktop");
+        }
+        if AssistantSettingsState.desktop-entry != "": TextArea {
+            rows: 6;
+            read-only: true;
+            text: AssistantSettingsState.desktop-entry;
+            label: Tx.tr("mcp.desktop");
+        }
+        if AssistantSettingsState.desktop-running != "": Label {
+            text: AssistantSettingsState.desktop-running;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.warning;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+            accessible-live-region: polite;
+        }
+        Label {
+            text: Tx.tr("mcp.backupNote");
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+}

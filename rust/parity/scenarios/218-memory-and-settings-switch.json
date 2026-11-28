@@ -1,0 +1,15 @@
+{
+  "name": "memory: the switch lives in the settings and settings.update can change it too",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "a"}},
+    {"op": "settings.update", "input": {"memoryEnabled": false}},
+    {"op": "memory.list"},
+    {"op": "memory.add", "input": {"text": "b"}},
+    {"op": "settings.get"},
+    {"op": "settings.update", "input": {"memoryEnabled": true}},
+    {"op": "memory.add", "input": {"text": "b"}},
+    {"op": "memory.setEnabled", "input": {"enabled": false}},
+    {"op": "settings.get"},
+    {"op": "memory.list"}
+  ]
+}

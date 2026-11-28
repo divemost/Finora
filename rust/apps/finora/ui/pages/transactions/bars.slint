@@ -1,0 +1,155 @@
+// The two bars over the table: the rule the page offers after a category was chosen, and the actions on the selected rows.
+import { Theme, Icons, Icon, Label, Button, Select } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { TransactionsState as S } from "state.slint";
+
+// `rounded-xl border border-border bg-accent-soft px-4 py-2.5 text-[13px]`.
+export component SuggestBar inherits Rectangle {
+    height: row.preferred-height + 2px;
+    background: Theme.accent-soft;
+    border-radius: Theme.r-xl;
+    border-width: 1px;
+    border-color: Theme.border;
+    row := HorizontalLayout {
+        x: 1px;
+        y: 1px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.wand-2;
+                size: 15px;
+                tint: Theme.accent;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: S.suggest-text;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            wrap: word-wrap;
+            accessible-role: text;
+            accessible-live-region: polite;
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                variant: "ghost";
+                small: true;
+                text: Tx.tr("auth.notNow");
+                clicked => {
+                    S.suggest-dismiss();
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                variant: "primary";
+                small: true;
+                text: Tx.tr("transactions.ruleCreate");
+                clicked => {
+                    S.suggest-create();
+                }
+            }
+        }
+    }
+}
+
+// `rounded-xl border border-border bg-surface px-4 py-2 text-[13px]`.
+export component SelectionBar inherits Rectangle {
+    // The category chosen in the list; it goes back to the placeholder once it is applied.
+    property <int> picked: -1;
+    height: row.preferred-height + 2px;
+    background: Theme.surface;
+    border-radius: Theme.r-xl;
+    border-width: 1px;
+    border-color: Theme.border;
+    row := HorizontalLayout {
+        x: 1px;
+        y: 1px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Label {
+                text: S.selected-text;
+                font-size: Theme.fs-ui;
+                font-weight: 500;
+                lh: Theme.lh-ui;
+                accessible-role: text;
+                accessible-live-region: polite;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            padding-left: 16px;
+            Label {
+                text: Tx.tr("transactions.setCategory");
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.muted;
+            }
+        }
+        Select {
+            width: 192px;
+            label: Tx.tr("transactions.setCategory");
+            model: S.bar-categories;
+            placeholder: Tx.tr("transactions.category");
+            current-index <=> root.picked;
+            selected(i) => {
+                S.bulk-category(i);
+                root.picked = -1;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                variant: "ghost";
+                small: true;
+                has-icon: true;
+                icon: Icons.pen-line;
+                text: Tx.tr("transactions.rename");
+                clicked => {
+                    S.bulk-rename();
+                }
+            }
+        }
+        if S.can-pair: VerticalLayout {
+            alignment: center;
+            Button {
+                variant: "ghost";
+                small: true;
+                has-icon: true;
+                icon: Icons.arrow-left-right;
+                text: Tx.tr("transfers.pairSelected");
+                clicked => {
+                    S.bulk-pair();
+                }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                variant: "danger";
+                small: true;
+                has-icon: true;
+                icon: Icons.trash-2;
+                text: Tx.tr("transactions.delete");
+                clicked => {
+                    S.bulk-delete();
+                }
+            }
+        }
+    }
+}

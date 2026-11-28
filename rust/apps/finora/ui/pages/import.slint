@@ -1,0 +1,453 @@
+// The Import page (Import.tsx, import-parts/): choose a file, review the rows, commit; earlier imports with Undo. The dialogs are in
+// import/dialogs.slint and the global in import/state.slint (exported from here, where app.slint imports it). The assistant's check is
+// not ported: its controls are here, disabled, where that batch plugs in.
+import { Theme, Icons, Label, Button, Card, CardHeader, PageHeader, Badge, Select, Segmented, Switch, DataTable, Scrollbar } from "@kb-ui";
+import { Tx } from "../tx.slint";
+import { ShellState } from "../state.slint";
+import { ImportState } from "import/state.slint";
+import { RowDialog, MappingDialog, UndoDialog } from "import/dialogs.slint";
+export { ImportState }
+
+component Hint inherits Label {
+    font-size: Theme.fs-ui;
+    lh: Theme.lh-ui;
+    color: Theme.muted;
+    wrap: word-wrap;
+    accessible-role: text;
+}
+
+component StartView inherits Rectangle {
+    fl := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: col.preferred-height + 8px;
+        interactive: false;
+        col := VerticalLayout {
+            spacing: 16px;
+            PageHeader {
+                title: Tx.tr("import.title");
+                subtitle: Tx.tr("import.subtitle");
+            }
+            if ImportState.done-visible: Card {
+                background: Theme.accent-soft;
+                height: done.preferred-height + 32px;
+                done := VerticalLayout {
+                    x: 16px;
+                    y: 14px;
+                    width: parent.width - 32px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Label {
+                            text: "✓";
+                            color: Theme.accent;
+                            accessible-role: none;
+                        }
+                        Label {
+                            horizontal-stretch: 1;
+                            text: ImportState.done-text;
+                            accessible-role: text;
+                            accessible-live-region: polite;
+                        }
+                        Button {
+                            variant: "ghost";
+                            small: true;
+                            has-icon: true;
+                            icon: Icons.undo-2;
+                            text: Tx.tr("import.undo");
+                            clicked => {
+                                ImportState.done-undo();
+                            }
+                        }
+                        Button {
+                            variant: "primary";
+                            small: true;
+                            text: Tx.tr("import.viewTransactions");
+                            clicked => {
+                                ImportState.done-view();
+                            }
+                        }
+                    }
+                    for line in ImportState.done-lines: Hint {
+                        text: line;
+                    }
+                    if ImportState.done-warning != "": Label {
+                        text: ImportState.done-warning;
+                        font-size: Theme.fs-xs;
+                        lh: Theme.lh-xs;
+                        color: Theme.warning;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+            }
+            if ImportState.loaded && !ImportState.has-accounts: Card {
+                height: need.preferred-height + 2px;
+                need := VerticalLayout {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    padding: 24px;
+                    spacing: 12px;
+                    Hint {
+                        text: Tx.tr("import.needAccount");
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        Button {
+                            variant: "primary";
+                            text: Tx.tr("import.addAccount");
+                            clicked => {
+                                ImportState.add-account-clicked();
+                            }
+                        }
+                    }
+                }
+            }
+            if ImportState.has-accounts: HorizontalLayout {
+                spacing: 12px;
+                Label {
+                    text: Tx.tr("import.intoAccount");
+                    font-weight: 500;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                Select {
+                    width: 256px;
+                    label: Tx.tr("import.intoAccount");
+                    model: ImportState.accounts;
+                    current-index <=> ImportState.account-index;
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+            }
+            if ImportState.has-accounts: Rectangle {
+                height: zone.preferred-height + 2px;
+                border-radius: Theme.r-xl;
+                border-width: 2px;
+                border-color: Theme.border;
+                background: Theme.surface;
+                zone := VerticalLayout {
+                    x: 2px;
+                    y: 2px;
+                    width: parent.width - 4px;
+                    padding: 48px;
+                    padding-top: 40px;
+                    padding-bottom: 40px;
+                    spacing: 8px;
+                    alignment: center;
+                    Label {
+                        text: Tx.tr("native.import.dropTitle");
+                        font-family: Theme.serif;
+                        font-size: Theme.fs-card-title;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        accessible-role: text;
+                    }
+                    Hint {
+                        text: Tx.tr("import.dropBody");
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Button {
+                            variant: "primary";
+                            has-icon: true;
+                            icon: Icons.file-up;
+                            text: ImportState.busy ? Tx.tr("auth.working") : Tx.tr("native.import.choose");
+                            enabled: !ImportState.busy && ImportState.account-index >= 0;
+                            clicked => {
+                                ImportState.choose-clicked();
+                            }
+                        }
+                        Button {
+                            text: Tx.tr("native.import.choosePdf");
+                            enabled: !ImportState.busy && ImportState.account-index >= 0;
+                            clicked => {
+                                ImportState.choose-pdf-clicked();
+                            }
+                        }
+                    }
+                    if ImportState.reading: HorizontalLayout {
+                        alignment: center;
+                        spacing: 12px;
+                        Label {
+                            text: ImportState.reading-text;
+                            accessible-role: text;
+                            vertical-alignment: center;
+                        }
+                        Button {
+                            text: Tx.tr("settings.cancel");
+                            clicked => {
+                                ImportState.pdf-cancel-clicked();
+                            }
+                        }
+                    }
+                }
+            }
+            if ImportState.has-accounts: Hint {
+                text: ImportState.any-bank;
+            }
+            if ImportState.batches.length > 0: Card {
+                height: list.preferred-height + 2px;
+                list := VerticalLayout {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    CardHeader {
+                        title: Tx.tr("import.recent");
+                    }
+                    for b[i] in ImportState.batches: Rectangle {
+                        height: 49px;
+                        HorizontalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            spacing: 12px;
+                            Label {
+                                horizontal-stretch: 1;
+                                text: b.title;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                accessible-role: text;
+                            }
+                            Label {
+                                text: b.detail;
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                                accessible-role: text;
+                            }
+                            if b.can-undo: VerticalLayout {
+                                alignment: center;
+                                Button {
+                                    variant: "ghost";
+                                    small: true;
+                                    has-icon: true;
+                                    icon: Icons.undo-2;
+                                    text: Tx.tr("import.undo");
+                                    description: b.undo-label;
+                                    clicked => {
+                                        ImportState.batch-undo(i);
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            y: parent.height - 1px;
+                            height: 1px;
+                            background: Theme.border;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Scrollbar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content-height: fl.content-height;
+        visible-height: fl.height;
+        content-y <=> fl.content-y;
+    }
+}
+
+component ReviewView inherits VerticalLayout {
+    spacing: 12px;
+    PageHeader {
+        title: Tx.tr("import.reviewTitle");
+        subtitle: ImportState.subtitle;
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                variant: ImportState.all-known ? "primary" : "secondary";
+                text: ImportState.all-known ? Tx.tr("import.discard") : Tx.tr("settings.cancel");
+                clicked => {
+                    ImportState.cancel-clicked();
+                }
+            }
+            if !ImportState.all-known: Button {
+                variant: "primary";
+                text: ImportState.commit-text;
+                enabled: ImportState.can-commit && !ImportState.committing;
+                busy: ImportState.committing;
+                clicked => {
+                    ImportState.commit-clicked();
+                }
+            }
+        }
+    }
+    if ImportState.all-known: Card {
+        background: Theme.accent-soft;
+        height: known.preferred-height + 24px;
+        known := Label {
+            x: 16px;
+            y: 12px;
+            width: parent.width - 32px;
+            text: ImportState.all-known-text;
+            font-weight: 500;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+    }
+    Card {
+        height: sum.preferred-height + 2px;
+        sum := VerticalLayout {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            padding: 16px;
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 12px;
+                Label {
+                    horizontal-stretch: 1;
+                    text: ImportState.summary;
+                    vertical-alignment: center;
+                    numeric: true;
+                    accessible-role: text;
+                }
+                // The assistant's check is batch B8.
+                Button {
+                    small: true;
+                    has-icon: true;
+                    icon: Icons.sparkles;
+                    text: ImportState.check-label;
+                    description: ImportState.ai-hint;
+                    enabled: false;
+                }
+                Button {
+                    small: true;
+                    has-icon: true;
+                    icon: Icons.columns-3;
+                    text: Tx.tr("import.columns");
+                    clicked => {
+                        ImportState.columns-clicked();
+                    }
+                }
+            }
+            if ImportState.banner != "": Label {
+                text: ImportState.banner;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: ImportState.banner-warn ? Theme.warning : Theme.accent;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+            for n in ImportState.notes: Hint {
+                text: "• " + n;
+            }
+            Hint {
+                text: ImportState.ai-hint;
+            }
+        }
+    }
+    if !ImportState.has-mapping: Card {
+        height: nomap.preferred-height + 2px;
+        nomap := Hint {
+            x: 20px;
+            y: 16px;
+            width: parent.width - 40px;
+            text: "⚠ " + Tx.tr("import.noMapping");
+        }
+    }
+    if ImportState.has-mapping: HorizontalLayout {
+        spacing: 16px;
+        Segmented {
+            label: Tx.tr("import.statusCol");
+            options: ImportState.filters;
+            current-index <=> ImportState.filter-index;
+            selected(i) => {
+                ImportState.filter-picked(i);
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        Switch {
+            checked <=> ImportState.save-profile;
+            label: Tx.tr("import.remember");
+        }
+        Label {
+            text: Tx.tr("import.remember");
+            color: Theme.muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if ImportState.has-mapping: Card {
+        vertical-stretch: 1;
+        DataTable {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            label: ImportState.table-label;
+            rows: ImportState.rows;
+            columns: ImportState.columns;
+            selected-count: ImportState.selected-count;
+            selection-rev: ImportState.selection-rev;
+            row-actions: ImportState.row-actions;
+            empty-text: ImportState.empty-text;
+            cursor <=> ImportState.cursor;
+            changed cursor => {
+                ImportState.cursor-changed(self.cursor);
+            }
+            is-selected(i) => {
+                ImportState.is-selected(i)
+            }
+            select(i, shift, toggle) => {
+                ImportState.select(i, shift, toggle);
+            }
+            select-all(on) => {
+                ImportState.select-all(on);
+            }
+            activated(i) => {
+                ImportState.activated(i);
+            }
+            row-action(i, a) => {
+                ImportState.row-action(i, a);
+            }
+            layout-requested(w) => {
+                ImportState.layout-requested(w);
+            }
+        }
+    }
+    if ImportState.has-mapping && ImportState.detail != "": Hint {
+        text: ImportState.detail;
+        accessible-live-region: polite;
+    }
+}
+
+export component ImportPage inherits Rectangle {
+    property <length> content-w: min(944px, root.width - 80px);
+    background: Theme.bg;
+    if ImportState.view == "start": StartView {
+        x: (parent.width - root.content-w) / 2;
+        y: 16px;
+        width: root.content-w;
+        height: parent.height - 24px;
+    }
+    if ImportState.view == "review": ReviewView {
+        x: (parent.width - root.content-w) / 2;
+        y: 16px;
+        width: root.content-w;
+        height: parent.height - 32px;
+    }
+    if ImportState.row-open: RowDialog {
+        width: root.width;
+        height: root.height;
+    }
+    for g in ImportState.map-instance: MappingDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if ImportState.undo-open: UndoDialog {
+        width: root.width;
+        height: root.height;
+    }
+}

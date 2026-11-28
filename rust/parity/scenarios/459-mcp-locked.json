@@ -1,0 +1,56 @@
+{
+  "name": "mcp.* setup operations need a login; nothing is written or run while locked",
+  "service": true,
+  "platform": "linux",
+  "exec": [
+    {
+      "ok": true
+    }
+  ],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{}"
+      }
+    },
+    {
+      "op": "@lock"
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRunning",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRemove",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeRemove",
+      "input": {}
+    },
+    {
+      "op": "@unlock"
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/home/.config/Claude/claude_desktop_config.json"
+  ]
+}

@@ -1,0 +1,21 @@
+[package]
+name = "kb-cli"
+version = "0.0.0"
+description = "Dev-only command line for the differential checks (never shipped)"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+hex.workspace = true
+kb-assistant.workspace = true
+kb-core.workspace = true
+kb-crypto.workspace = true
+kb-db.workspace = true
+kb-pdf.workspace = true
+kb-service.workspace = true
+kb-session.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+zeroize.workspace = true

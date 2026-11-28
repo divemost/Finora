@@ -1,0 +1,50 @@
+{
+  "name": "OpenAI-compatible: two tool calls streamed in pieces (the second without an id and arguments), the results go back as tool messages, then the answer",
+  "service": true,
+  "http": [
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Checking.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_a1\",\"type\":\"function\",\"function\":{\"name\":\"budgets_list\",\"arguments\":\"{\\\"mon\"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"th\\\":\\\"2026-11\\\"}\"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"\",\"type\":\"function\",\"function\":{\"name\":\"categories_list\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Nothing set.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+        "[DONE]"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "ollama",
+        "aiChatModel": "llama3.1"
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "budgets?"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

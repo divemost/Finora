@@ -1,0 +1,222 @@
+{
+  "nav": {
+    "settings": "Configuración"
+  },
+  "overview": {
+    "stepAccounts": "Agrega tus cuentas bancarias"
+  },
+  "transactions": {
+    "add": "Agregar movimiento",
+    "amount": "Monto"
+  },
+  "budgets": {
+    "invalid": "Escribe un monto como 150 o 150,00.",
+    "emptyHint": "Aún no hay presupuestos para este mes. Escribe un monto junto a una categoría o copia los del mes pasado.",
+    "add": "Agregar",
+    "addRule": "Agregar regla"
+  },
+  "import": {
+    "needAccount": "Agrega primero la cuenta bancaria, para que Kasboek sepa a dónde pertenecen estos movimientos.",
+    "addAccount": "Agregar una cuenta",
+    "noMapping": "Kasboek no pudo saber qué columnas tienen la fecha y el monto. Elígelas en Columnas.",
+    "issue": {
+      "amount_invalid": "monto ilegible",
+      "amount_zero": "el monto es cero"
+    },
+    "field": {
+      "amount": "Monto (+/−)"
+    },
+    "fixAmount": "Escribe el monto, negativo para una salida (p. ej. -12,50)",
+    "checked": "{{ai}} revisó el archivo. Mira las notas encima de las filas.",
+    "claudeOff": "Configura un asistente en Configuración para que revise los archivos.",
+    "checkPrivacyLocal": "Muestra lo que se envía a {{ai}} en esta computadora o esta red y pregunta antes de la primera revisión.",
+    "consent": {
+      "sendsLocal": "Esto envía a {{ai}} en esta computadora o esta red los nombres y descripciones de los pagos de este archivo y de tus movimientos aún sin categoría, las primeras filas del archivo tal como están escritas, la lista de tus categorías y reglas, y las notas que el asistente ha recordado. Los números de cuenta y de tarjeta se ocultan. Nada va a un servicio en línea."
+    }
+  },
+  "assistant": {
+    "tool": {
+      "settings_get": "Configuración"
+    },
+    "privacyLocal": "{{ai}} funciona en esta computadora o en tu red: tus mensajes y datos solo van allí."
+  },
+  "settings": {
+    "title": "Configuración",
+    "addAccount": "Agregar cuenta",
+    "accountAdded": "Cuenta agregada.",
+    "autoHint": "Copias cifradas en la carpeta que elijas. Una carpeta sincronizada (OneDrive, iCloud Drive, Dropbox) o una memoria USB va bien.",
+    "securityHint": "Cómo se protegen tus datos en esta computadora.",
+    "passwordlessExplain": "Desbloquearás Kasboek con {{name}} en lugar de una contraseña. Tu contraseña dejará de funcionar. Una contraseña es más segura: sin ella, todo depende de tu cuenta de la computadora.",
+    "twoFactorHint": "Un código de 6 dígitos de tu celular, en cada desbloqueo e importación.",
+    "recoveryHint": "Para una contraseña olvidada o un celular perdido. Crear una nueva hace que la anterior deje de funcionar en esta computadora.",
+    "autoLockHint": "También bloquea cuando se bloquea la pantalla o la computadora entra en suspensión.",
+    "keepInTray": "Mantener Kasboek en la bandeja al cerrar la ventana",
+    "keepInTrayHint": "Desactivado: al cerrar la ventana se cierra Kasboek. Activado: Kasboek sigue en la bandeja (la barra de menús en una Mac) para que Claude pueda seguir usándolo. Ábrelo de nuevo desde el icono o su acceso directo.",
+    "hideNumbers": "Ocultar los números de cuenta en pantalla",
+    "hideNumbersHint": "Mostrar solo el país y los últimos 4 caracteres de un número de cuenta (BE…1234), por si alguien está mirando. Mantén presionado el ojo junto a un número para verlo mientras presionas. Las exportaciones y los respaldos no cambian.",
+    "holdToShowNumber": "Mantén presionado para mostrar el número",
+    "holdToShowNumberOf": "Mantén presionado para mostrar el número de cuenta de {{name}}",
+    "keyStorageOsHint": "Los datos están ligados a esta computadora y esta cuenta de usuario.",
+    "rememberedHint": "Recordado en esta computadora hasta el {{date}}. Otras computadoras, importaciones y exportaciones siguen pidiendo el código.",
+    "forgetComputer": "Olvidar esta computadora",
+    "forgotten": "Esta computadora volverá a pedir el código.",
+    "negative": "Montos negativos",
+    "graphics": {
+      "hint": "Sin la tarjeta gráfica, Kasboek puede desplazarse con algo menos de fluidez, y se muestra bien en cualquier computadora. Un cambio se aplica tras reiniciar."
+    }
+  },
+  "auth": {
+    "welcomeBody": "Tu presupuesto se queda en esta computadora, cifrado. Primero, elige cómo lo desbloquearás.",
+    "choosePasswordBody": "La opción más segura. Funciona en cualquier computadora.",
+    "chooseImport": "Importar desde otra computadora",
+    "recoveryBody": "Si olvidas tu contraseña o pierdes el celular, esta clave es la única forma de volver a entrar. Solo se muestra una vez.",
+    "recoveryTip2": "No la guardes en un archivo de esta computadora.",
+    "recoveryTip3": "Kasboek no puede volver a mostrarla. Puedes crear una nueva en Configuración.",
+    "recoverySaved": "Guardé mi clave de recuperación en un lugar seguro.",
+    "totpBody": "Recomendada. Además de tu contraseña, escribirás un código de 6 dígitos de una app de tu celular.",
+    "totpLater": "Puedes cambiarlo más tarde en Configuración → Seguridad.",
+    "forgot": "¿Olvidaste la contraseña?",
+    "recoveredBody": "Desbloqueaste con tu clave de recuperación. Elige una nueva contraseña para mantener Kasboek seguro.",
+    "eraseTitle": "Borrar Kasboek en esta computadora",
+    "eraseBody": "Aparta todos los datos de Kasboek de esta computadora y empieza de cero. Todo, incluidas las copias de seguridad, se conserva cifrado en cuarentena durante 30 días. En ese plazo puedes restaurarlo desde la pantalla de configuración con la contraseña original o la clave de recuperación. Pasados los 30 días se elimina definitivamente. Las exportaciones y copias guardadas en otros sitios no se tocan.",
+    "deviceUnavailableHint": "Necesita Windows Hello o Touch ID, que no están disponibles en esta computadora.",
+    "rememberComputer": "Recordar esta computadora durante 30 días",
+    "rememberedNote": "Código de verificación recordado en esta computadora hasta el {{date}}."
+  },
+  "transfer": {
+    "title": "Pasar a otra computadora",
+    "hint": "Copiar la carpeta de datos de Kasboek no funciona: está ligada a esta computadora. Usa una exportación.",
+    "needsNewPassword": "Esta exportación usaba Windows Hello o Touch ID, que no están disponibles aquí. Elige una contraseña para esta computadora.",
+    "replaceWarning": "Esto sustituye todo lo que hay en Kasboek en esta computadora. Antes se hace una copia de seguridad de los datos actuales."
+  },
+  "claude": {
+    "addKey": "Agregar clave API"
+  },
+  "mcp": {
+    "hint": "Deja que las apps de Claude de esta computadora lean tu presupuesto y propongan cambios mientras Kasboek está abierto y desbloqueado. Los números de cuenta y de tarjeta quedan ocultos para ellas.",
+    "codeNotFound": "No se encontró Claude Code en esta computadora. Usa «Configurar a mano» más abajo.",
+    "state": {
+      "absent": "Sin agregar",
+      "current": "Agregado"
+    },
+    "addDesktop": "Agregar a Claude Desktop",
+    "addCode": "Agregar a Claude Code",
+    "addTitle": "Agregar Kasboek a Claude Desktop",
+    "addBody": "Kasboek solo agregará (o actualizará) su propia entrada en este archivo. Los demás servidores y ajustes se quedan como están.",
+    "backupNote": "Primero se guarda una copia del archivo al lado. Claude Desktop debe estar cerrado por completo mientras Kasboek se agrega (también desde la bandeja o la barra de menús); ábrelo de nuevo después.",
+    "confirmAdd": "Agregar",
+    "addedDesktop": "Agregado. Vuelve a abrir Claude Desktop: Kasboek aparece en Conectores y en el menú de herramientas de un chat nuevo.",
+    "codeAdded": "Agregado a Claude Code. Abre una nueva sesión de Claude Code para usarlo.",
+    "addAnyway": "Agregar de todos modos"
+  },
+  "fx": {
+    "noRate": "Aún no hay tipo de cambio: estos montos no cuentan en los totales. Descarga los tipos del BCE o agrega uno.",
+    "addRate": "Agregar un tipo",
+    "unconvertedHint": "No cuentan en estos totales. Agrega tipos en Configuración."
+  },
+  "ai": {
+    "chatTitle": "Modelo del chat",
+    "chatDesc": "Responde a tus preguntas y hace lo que le pides en el chat.",
+    "fileTitle": "Modelo para leer archivos",
+    "fileDesc": "Se usa cuando el asistente revisa una importación CSV o lee un extracto en PDF. Aquí basta un modelo más barato.",
+    "noModelList": "Este proveedor no muestra la lista de sus modelos. Escribe el nombre del modelo tal como lo escribe el proveedor.",
+    "reloadHint": "Pulsa el botón de recargar para obtener la lista de modelos.",
+    "reloadModels": "Recargar modelos",
+    "typeModel": "Escribe el nombre del modelo",
+    "filterModels": "Escribe para filtrar los modelos",
+    "modelsShowing_one": "Mostrando {{shown}} de {{count}} modelo",
+    "modelsShowing_other": "Mostrando {{shown}} de {{count}} modelos",
+    "clearFilter": "Borrar el filtro",
+    "noModelMatch": "Ningún modelo coincide",
+    "useTyped": "Usar «{{name}}»",
+    "providerLocal": "Funciona en esta computadora o en tu red. No va nada a un servicio en línea.",
+    "local": "en tu computadora",
+    "baseUrlLocalHint": "Déjala vacía para usar la predeterminada ({{url}}). Cámbiala si el servidor funciona en otro puerto o computadora.",
+    "baseUrlCustomHint": "La dirección compatible con OpenAI del servidor; en la mayoría termina en /v1. Usa https salvo que funcione en esta computadora o en tu red local."
+  },
+  "networth": {
+    "unconverted_one": "{{count}} cuenta no tiene tipo de cambio y no se cuenta. Agrega tipos en Configuración → Monedas.",
+    "unconverted_other": "{{count}} cuentas no tienen tipo de cambio y no se cuentan. Agrega tipos en Configuración → Monedas.",
+    "empty": "Agrega cuentas y movimientos para ver crecer tu patrimonio."
+  },
+  "defaultCategories": {
+    "Salary": "Sueldo"
+  },
+  "sync": {
+    "title": "Sincronizar entre computadoras",
+    "hint": "Mantén los mismos datos en varios computadoras mediante una carpeta en la nube que ya usas (OneDrive, Google Drive, Dropbox, iCloud Drive). No hay servidor de Kasboek: a esa carpeta solo van archivos cifrados.",
+    "join": "Unirse desde otra computadora",
+    "joinHint": "Elige la carpeta de sincronización que ya usa otra computadora. Esto sustituye los datos de aquí; necesitarás la contraseña y el código (o la clave de recuperación) de esos datos.",
+    "risk": "Los datos cifrados se quedan en tu carpeta de la nube. Si alguien entra en esa cuenta, lo que los protege es tu contraseña: que sea larga y única. El acceso sin contraseña se configura en cada computadora.",
+    "detachedHint": "Estos datos se sincronizan mediante una carpeta en la nube. Indica dónde está esa carpeta en esta computadora para seguir sincronizando.",
+    "thisComputer": "esta computadora",
+    "noOthers": "Aún no se ha unido ningún otra computadora.",
+    "conflictsHint": "Algo se cambió a la vez en dos computadoras. Se conservó el cambio más reciente; aquí ves lo que se sustituyó.",
+    "stop": "Dejar de sincronizar en esta computadora",
+    "stopHint": "Los datos se quedan aquí y en los demás computadoras, que siguen sincronizándose entre sí.",
+    "stopConfirm": "Esta computadora deja de enviar y recibir cambios. Sus datos se quedan como están. Para volver a sincronizar, únete de nuevo a la carpeta."
+  },
+  "balance": {
+    "why": "Así Kasboek conoce el saldo de esta cuenta y se da cuenta cuando falta un movimiento. También puedes agregarlo más tarde en Configuración → Cuentas."
+  },
+  "transfers": {
+    "hint": "Dinero que sale de una de tus cuentas y el mismo monto que entra en otra en 3 días. Emparejadas, ambas mitades cuentan como traspaso: ni ingreso ni gasto.",
+    "maybe": "mismo monto",
+    "maybeFx": "monto al tipo de ese día"
+  },
+  "splits": {
+    "add": "Agregar una parte"
+  },
+  "goals": {
+    "emptyBody": "Un viaje, un coche, un colchón: elige un monto y una fecha, y Kasboek muestra cuánto apartar cada mes.",
+    "target": "Monto",
+    "savedSoFar": "Ahorrado hasta ahora (monto)"
+  },
+  "export": {
+    "col": {
+      "amount": "Monto"
+    }
+  },
+  "permissions": {
+    "kind": {
+      "accounts": "Agregar cuentas"
+    },
+    "kindHint": {
+      "organise": "Agregar una categoría, fijar un presupuesto, crear una meta de ahorro, marcar un gasto fijo como no fijo."
+    }
+  },
+  "memory": {
+    "hint": "Datos y preferencias para conversaciones futuras, como cuándo cobras o en qué categoría va una tienda. Se guardan cifrados solo en esta computadora: no se sincronizan ni se dan a las apps de Claude por MCP. Se envían a {{name}} con cada mensaje para que pueda usarlos.",
+    "byYou": "Agregado por ti",
+    "add": "Agregar"
+  },
+  "update": {
+    "noFile": "Esta versión no tiene archivo para esta computadora. Descárgalo desde la página de la versión."
+  },
+  "welcome": {
+    "aiBody": "El asistente responde preguntas sobre tu dinero y puede hacer cambios por ti, que esperan tu aprobación. Elige un proveedor de IA, o sáltate este paso y configúralo más tarde en Configuración.",
+    "local": "{{name}} funciona en tu propio computadora y no necesita clave. Ábrelo antes de usar el asistente.",
+    "privacyLocal": "Todo se queda en tu computadora.",
+    "updatesPrivacy": "Kasboek pregunta a GitHub, donde se publica Kasboek, por la última versión. GitHub ve tu dirección IP; no se envía nada sobre tus datos. Puedes cambiarlo en Configuración.",
+    "introBody": "Una app de presupuesto que guarda tus finanzas en tu propio computadora. Unas cuantas elecciones y listo.",
+    "introPrivateHint": "Tus datos están cifrados y se quedan en esta computadora. Sin cuenta, sin servidor de Kasboek.",
+    "basicsBody": "Puedes cambiar todo esto más tarde en Configuración.",
+    "safetyBody": "Los datos de Kasboek solo están en esta computadora, así que una copia de seguridad en otro sitio es importante.",
+    "claudeNote": "Kasboek solo agrega su propia entrada a los ajustes de la app de Claude y guarda antes una copia del archivo. Cierra Claude Desktop por completo antes de agregarlo y ábrelo de nuevo después.",
+    "codeNotFound": "No se encontró Claude Code en esta computadora. Puedes configurarlo más tarde en Configuración.",
+    "formatHint": "Cómo se ven los importes, las fechas y las horas. Cada parte se ajusta por separado en Configuración.",
+    "syncHint": "Opcional. Mantén los mismos datos en tus otros computadoras mediante una carpeta en la nube que ya usas; allí solo van archivos cifrados. También puedes hacerlo más tarde en Configuración."
+  },
+  "tour": {
+    "step": {
+      "budgets": "Fija un monto por categoría y mes y ve cuánto queda. Las reglas que clasifican los movimientos automáticamente también están aquí.",
+      "goals": "Ahorra para algo: un monto para una fecha, con lo que debes apartar cada mes.",
+      "settings": "Cuentas, copias de seguridad, sincronización entre computadoras, el asistente, formatos y más.",
+      "settingsLocal": "Cuentas, copias de seguridad, sincronización entre computadoras, formatos y más."
+    }
+  },
+  "webdav": {
+    "urlHint": "En Nextcloud: Archivos → Configuración (abajo a la izquierda) → WebDAV. Debe empezar por https://, o http:// para un servidor de tu red doméstica.",
+    "passwordHint": "Mejor una contraseña de aplicación creada para Kasboek. Se guarda en tus datos cifrados, solo en esta computadora."
+  }
+}

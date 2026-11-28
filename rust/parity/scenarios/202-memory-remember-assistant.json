@@ -1,0 +1,14 @@
+{
+  "name": "memory.remember: source assistant, same text rules, a duplicate of a person's item changes nothing",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "Pays rent on the 1st"}},
+    {"op": "memory.remember", "input": {"text": "pays rent on the 1st"}, "actor": "assistant"},
+    {"op": "memory.remember", "input": {"text": "  Likes charts  "}, "actor": "assistant"},
+    {"op": "memory.remember", "input": {"text": "Likes charts"}, "actor": "assistant"},
+    {"op": "memory.add", "input": {"text": "Likes Charts"}},
+    {"op": "memory.list"},
+    {"op": "memory.remember", "input": {"text": "as the person"}, "actor": "user"},
+    {"op": "memory.remember", "input": {"text": "as the system"}, "actor": "system"},
+    {"op": "memory.list"}
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "assistant.setKey for another provider is checked at its own address (Mistral), stored under aiKey.<id>; assistant.models lists what can chat with tools",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.mistral.ai/v1/models",
+      "body": "{\"data\": [{\"id\": \"mistral-large-latest\"}]}"
+    },
+    {
+      "url": "https://api.mistral.ai/v1/models",
+      "body": "{\"data\": [{\"id\": \"mistral-large-latest\"}]}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.clearKey",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

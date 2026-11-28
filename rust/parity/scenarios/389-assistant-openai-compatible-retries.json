@@ -1,0 +1,50 @@
+{
+  "name": "assistant.setKey: a 429 or 5xx answer is tried again (after 1 s and 3 s, up to twice): a retry that works stores the key, three failures report the last answer",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.deepseek.com/v1/models",
+      "status": 429,
+      "body": "{\"error\":{\"message\":\"slow down\"}}"
+    },
+    {
+      "url": "https://api.deepseek.com/v1/models",
+      "body": "{\"data\":[{\"id\":\"deepseek-chat\"}]}"
+    },
+    {
+      "url": "https://api.deepseek.com/v1/models",
+      "status": 500,
+      "body": "a"
+    },
+    {
+      "url": "https://api.deepseek.com/v1/models",
+      "status": 502,
+      "body": "b"
+    },
+    {
+      "url": "https://api.deepseek.com/v1/models",
+      "status": 503,
+      "body": "{\"error\":{\"message\":\"still busy\"}}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "deepseek"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "deepseek"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

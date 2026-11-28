@@ -1,0 +1,89 @@
+{
+  "name": "OpenAI-compatible: a tool call whose arguments are not JSON is asked for again twice, then told; arguments cut off at the length limit are dropped and the model is asked to go on",
+  "service": true,
+  "http": [
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_x\",\"type\":\"function\",\"function\":{\"name\":\"budgets_list\",\"arguments\":\"{\\\"month\\\": \"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_x\",\"type\":\"function\",\"function\":{\"name\":\"budgets_list\",\"arguments\":\"{\\\"month\\\": \"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_x\",\"type\":\"function\",\"function\":{\"name\":\"budgets_list\",\"arguments\":\"{\\\"month\\\": \"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Part \"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_y\",\"type\":\"function\",\"function\":{\"name\":\"budgets_list\",\"arguments\":\"{\\\"month\\\": \\\"2026\"}}]},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Part two.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+        "[DONE]"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "ollama",
+        "aiChatModel": "llama3.1"
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "one"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "two"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

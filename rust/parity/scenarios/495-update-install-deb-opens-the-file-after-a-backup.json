@@ -1,0 +1,43 @@
+{
+  "name": "update.install for a .deb: a backup is made, the file is opened, state opened; a second install is not ready",
+  "service": true,
+  "platform": "linux",
+  "arch": "x64",
+  "exec": [],
+  "http": [
+    {
+      "url": "https://api.github.com/repos/divemost/finora/releases/latest",
+      "body": "{\"url\": \"https://api.github.com/repos/divemost/finora/releases/1\", \"html_url\": \"https://github.com/divemost/finora/releases/tag/v0.31.0\", \"id\": 1, \"tag_name\": \"v0.31.0\", \"name\": \"Finora 0.31.0\", \"draft\": false, \"prerelease\": false, \"published_at\": \"2026-11-13T09:00:00Z\", \"body\": \"## What is new\\n\\n- Fixes\\n- Faster start\\n\", \"assets\": [{\"name\": \"Finora-0.31.0-win-x64.msi\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-win-x64.msi\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}, {\"name\": \"Finora-0.31.0-win-arm64.msi\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-win-arm64.msi\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}, {\"name\": \"Finora-0.31.0-mac-x64.dmg\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-mac-x64.dmg\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}, {\"name\": \"Finora-0.31.0-mac-arm64.dmg\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-mac-arm64.dmg\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}, {\"name\": \"Finora-0.31.0-x86_64.AppImage\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-x86_64.AppImage\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}, {\"name\": \"Finora-0.31.0-arm64.AppImage\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-arm64.AppImage\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}, {\"name\": \"finora_0.31.0_amd64.deb\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/finora_0.31.0_amd64.deb\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}, {\"name\": \"finora_0.31.0_arm64.deb\", \"browser_download_url\": \"https://github.com/divemost/finora/releases/download/v0.31.0/finora_0.31.0_arm64.deb\", \"size\": 33, \"content_type\": \"application/octet-stream\", \"digest\": \"sha256:1bf03276b32e3fd70272af555b561b8b8ed23901f57634ae71d6cf214d62091c\"}]}"
+    },
+    {
+      "url": "https://github.com/divemost/finora/releases/download/v0.31.0/finora_0.31.0_amd64.deb",
+      "body": "example deb package bytes 0.31.0\n"
+    }
+  ],
+  "steps": [
+    {
+      "op": "update.check",
+      "input": {}
+    },
+    {
+      "op": "update.download",
+      "input": {}
+    },
+    {
+      "op": "update.install",
+      "input": {}
+    },
+    {
+      "op": "update.install",
+      "input": {}
+    },
+    {
+      "op": "update.status",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/updates/finora_0.31.0_amd64.deb",
+    "$tmp/updates/finora_0.31.0_amd64.deb.partial"
+  ]
+}

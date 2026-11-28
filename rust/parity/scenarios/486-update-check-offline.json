@@ -1,0 +1,18 @@
+{
+  "name": "update.check with no connection: error state with the plain message, checked time kept",
+  "service": true,
+  "platform": "linux",
+  "arch": "x64",
+  "exec": [],
+  "http": [],
+  "steps": [
+    {
+      "op": "update.check",
+      "input": {}
+    },
+    {
+      "op": "update.status",
+      "input": {}
+    }
+  ]
+}

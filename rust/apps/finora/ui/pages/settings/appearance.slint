@@ -1,0 +1,182 @@
+// Settings -> Appearance (AppearanceSection.tsx): theme, language, tray, hidden account numbers, graphics. Also the
+// card and the row the other sections of this tab are built from (`Row.tsx`): label and hint at the left, the control at the right.
+import { Theme, Icons, Label, Card, CardHeader, Segmented, SegmentOption, Select, Switch, Button } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+
+// `Card` + `CardHeader` + rows. The rows are the children.
+export component SettingsCard inherits Card {
+    in property <string> title;
+    in property <string> description;
+    height: col.preferred-height + 2px;
+    col := VerticalLayout {
+        padding: 1px;
+        CardHeader {
+            title: root.title;
+            description: root.description;
+        }
+        @children
+    }
+}
+
+// `Row.tsx`: `flex items-center justify-between gap-6 border-b border-border px-5 py-4 last:border-b-0`. The controls are the
+// children; give each a name of its own (the label here is only read as text).
+export component SettingsRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    // A line in the warning colour under the hint (what is still missing).
+    in property <string> warn;
+    // A setting that belongs to the row above it (the effort of a model): its label is set in a little, in the muted colour.
+    in property <bool> sub: false;
+    in property <bool> last: false;
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            padding-left: root.sub ? 16px : 0px;
+            Label {
+                text: root.label;
+                font-size: Theme.fs-body;
+                font-weight: root.sub ? 400 : 500;
+                color: root.sub ? Theme.muted : Theme.text;
+                lh: Theme.lh-body;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+            if root.hint != "": Label {
+                text: root.hint;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.muted;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+            if root.warn != "": Label {
+                text: root.warn;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.warning;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            alignment: end;
+            spacing: 8px;
+            @children
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+export global AppearanceState {
+    // 0 system, 1 light, 2 dark.
+    in-out property <int> theme-index: 0;
+    // The languages by their own names, in the order of `LANGUAGES`.
+    in property <[string]> languages;
+    in-out property <int> language-index: 0;
+    in-out property <bool> keep-in-tray: false;
+    in-out property <bool> hide-numbers: false;
+    in property <[string]> graphics-options;
+    in-out property <int> graphics-index: 0;
+    // What the graphics row says: the status and "a restart is needed".
+    in property <string> graphics-hint;
+    // The locale key of "Finora now draws ..." from `app.info` ("" until it is known); Rust puts it before the hint.
+    in property <string> graphics-now-key;
+    in property <bool> restart-needed: false;
+    callback theme-chosen(int);
+    callback language-chosen(int);
+    callback tray-toggled(bool);
+    callback hide-numbers-toggled(bool);
+    callback graphics-chosen(int);
+    callback restart();
+}
+
+export component AppearanceSection inherits SettingsCard {
+    property <[SegmentOption]> theme-options: [
+        { label: Tx.tr("settings.themeSystem"), icon: Icons.monitor, has-icon: true, disabled: false, tip: "" },
+        { label: Tx.tr("settings.themeLight"), icon: Icons.sun, has-icon: true, disabled: false, tip: "" },
+        { label: Tx.tr("settings.themeDark"), icon: Icons.moon, has-icon: true, disabled: false, tip: "" },
+    ];
+    title: Tx.tr("settings.appearance");
+    description: Tx.tr("settings.appearanceHint");
+
+    SettingsRow {
+        label: Tx.tr("settings.theme");
+        Segmented {
+            options: root.theme-options;
+            label: Tx.tr("settings.theme");
+            current-index <=> AppearanceState.theme-index;
+            selected(i) => {
+                AppearanceState.theme-chosen(i);
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.uiLanguage");
+        hint: Tx.tr("settings.languageHint");
+        Select {
+            width: 176px;
+            model: AppearanceState.languages;
+            label: Tx.tr("settings.uiLanguage");
+            current-index <=> AppearanceState.language-index;
+            selected(i) => {
+                AppearanceState.language-chosen(i);
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.keepInTray");
+        hint: Tx.tr("settings.keepInTrayHint");
+        Switch {
+            label: Tx.tr("settings.keepInTray");
+            checked <=> AppearanceState.keep-in-tray;
+            toggled(on) => {
+                AppearanceState.tray-toggled(on);
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.hideNumbers");
+        hint: Tx.tr("settings.hideNumbersHint");
+        Switch {
+            label: Tx.tr("settings.hideNumbers");
+            checked <=> AppearanceState.hide-numbers;
+            toggled(on) => {
+                AppearanceState.hide-numbers-toggled(on);
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.graphics.label");
+        hint: AppearanceState.graphics-hint;
+        last: true;
+        if AppearanceState.restart-needed: Button {
+            small: true;
+            text: Tx.tr("settings.graphics.restart");
+            clicked => {
+                AppearanceState.restart();
+            }
+        }
+        Select {
+            width: 224px;
+            model: AppearanceState.graphics-options;
+            label: Tx.tr("settings.graphics.label");
+            current-index <=> AppearanceState.graphics-index;
+            selected(i) => {
+                AppearanceState.graphics-chosen(i);
+            }
+        }
+    }
+}

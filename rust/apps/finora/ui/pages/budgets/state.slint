@@ -1,0 +1,105 @@
+// The state of the Budgets page: what Rust puts on screen and what the controls ask for. Texts that are plain words come from
+// `Tx.tr` in the components; texts with a number or a name in them are made in Rust and arrive here.
+
+// One category of the month: the budget as typed text (empty: not set), what was spent, and what is left.
+export struct BudgetItem {
+    name: string,
+    budget: string,
+    spent: string,
+    // "€12.00 left" / "€5.00 over"; empty without a budget.
+    left: string,
+    over: bool,
+    // Money in whole units, for the meter.
+    value: float,
+    limit: float,
+    input-label: string,
+    meter-label: string,
+}
+
+export struct CategoryItem {
+    name: string,
+    kind: string,
+    archived: bool,
+    archived-tag: string,
+    archive-text: string,
+    // Names the buttons for a screen reader: whose category.
+    owner: string,
+}
+
+// One rule. The text of the rule is shown with its numbers hidden (`*-hidden`) or as they are (`*-shown`); the eye of the list
+// reveals them while it is held.
+export struct RuleItem {
+    when: string,
+    pattern-hidden: string,
+    pattern-shown: string,
+    category: string,
+    label: string,
+    can-up: bool,
+    can-down: bool,
+}
+
+export global BudgetsState {
+    // ---- the page ----
+    in property <string> month-label;
+    in-out property <int> year;
+    in-out property <int> month;
+    in property <int> today-year;
+    in property <int> today-month;
+    in property <[string]> month-names;
+    in property <[BudgetItem]> rows;
+    in property <bool> loaded: false;
+    // No budget in this month: the hint with "Copy last month".
+    in property <bool> show-empty-hint: false;
+    in property <string> over-text;
+    in property <string> total-budget;
+    in property <string> total-spent;
+    in property <string> table-label;
+    callback month-changed(int, int);
+    callback set-budget(int, string);
+    callback copy-previous();
+    callback categories-clicked();
+    callback rules-clicked();
+
+    // ---- the dialogs: "" | "categories" | "rename" | "rules" | "rule-form" | "rule-delete" ----
+    in property <string> dialog: "";
+    callback dialog-close();
+
+    // ---- categories ----
+    in property <[CategoryItem]> categories;
+    in property <[string]> kinds;
+    in-out property <string> new-name;
+    callback category-add(string, int);
+    callback category-rename(int);
+    callback category-toggle(int);
+    in property <string> rename-start;
+    in property <bool> busy: false;
+    callback rename-submit(string);
+    callback rename-cancel();
+
+    // ---- rules ----
+    in property <[RuleItem]> rules;
+    in property <bool> hide-numbers: false;
+    in property <string> eye-label;
+    callback rule-new();
+    callback rule-edit(int);
+    callback rule-delete(int);
+    callback rule-move(int, int);
+    in property <bool> rule-editing: false;
+    in property <string> rule-pattern-start;
+    in property <[string]> rule-fields;
+    in property <int> rule-field-start: 0;
+    in property <[string]> rule-matches;
+    in property <int> rule-match-start: 0;
+    in property <[string]> rule-categories;
+    in property <int> rule-category-start: 0;
+    in property <bool> rule-apply-start: true;
+    in property <string> rule-preview;
+    in property <string> rule-examples-hidden;
+    in property <string> rule-examples-shown;
+    // Called whenever the form changes (the preview follows it), and to save it.
+    callback rule-changed(string, int, int, int);
+    callback rule-save(string, int, int, int, bool);
+    callback rules-back();
+    in property <string> rule-delete-message;
+    callback rule-delete-confirmed();
+}

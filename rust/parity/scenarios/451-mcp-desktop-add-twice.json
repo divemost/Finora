@@ -1,0 +1,30 @@
+{
+  "name": "mcp.desktopAdd twice: the same text, the state is current, a BOM and a trailing blank are accepted",
+  "service": true,
+  "platform": "linux",
+  "exec": [],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "﻿{\"a\":1}\n\n"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/home/.config/Claude/claude_desktop_config.json"
+  ]
+}

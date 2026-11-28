@@ -1,0 +1,93 @@
+{
+  "name": "A config that is not JSON, not an object, or has a wrong mcpServers is refused and left alone",
+  "service": true,
+  "platform": "linux",
+  "exec": [],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{ not json"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRemove",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "[1,2]"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "null"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":[]}"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopRemove",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":null}"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "   \n"
+      }
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/home/.config/Claude/claude_desktop_config.json"
+  ]
+}

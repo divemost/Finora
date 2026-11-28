@@ -1,0 +1,67 @@
+{
+  "loading": {
+    "opening": "Deine Daten werden geöffnet",
+    "migrating": "Deine Daten werden aktualisiert",
+    "transactions": "Transaktionen werden geladen",
+    "overview": "Die Übersicht wird vorbereitet",
+    "unlocking": "Wird entsperrt…"
+  },
+  "native": {
+    "import": {
+      "dropTitle": "CSV- oder XML-Export hier auswählen",
+      "choose": "CSV- oder XML-Datei auswählen…",
+      "choosePdf": "PDF-Kontoauszug auswählen…",
+      "skipRow": "Diese Zeile überspringen",
+      "openTitle": "Bankdatei auswählen",
+      "fileFilter": "CSV- oder XML-Kontoauszug",
+      "tooBig": "Diese Datei ist größer als {{mb}} MB.",
+      "unreadable": "Die Datei konnte nicht gelesen werden.",
+      "undoBatch": "Den Import von {{file}} rückgängig machen"
+    },
+    "notPortedTitle": "In dieser Version noch nicht verfügbar",
+    "notPortedBody": "{{page}} wird noch in die neue native App übertragen. Deine Daten bleiben unberührt: Öffne Kasboek 0.22, um diese Seite zu nutzen.",
+    "opNotPorted": "{{op}} ist in dieser Version noch nicht verfügbar.",
+    "holdToShowNumbers": "Gedrückt halten, um die Kontonummern anzuzeigen",
+    "assistantNote": "Der Assistent ist in dieser Version noch nicht verfügbar.",
+    "tx": {
+      "minus": "minus",
+      "loading": "Wird geladen",
+      "type": "Art",
+      "allTypes": "Alle Arten",
+      "from": "Ab Datum",
+      "to": "Bis Datum",
+      "clearFilters": "Filter löschen",
+      "actionEdit": "Bearbeiten",
+      "actionRule": "Regel erstellen…",
+      "tooMany": "Wählen Sie höchstens {{count}} Buchungen für eine Aktion aus.",
+      "ruleTitle": "Regel erstellen",
+      "rulePattern": "Text, nach dem beim Zahlungspartner gesucht wird",
+      "rulePreview": "{{matches}} Buchungen passen, {{uncategorised}} ohne Kategorie, {{other}} in einer anderen Kategorie.",
+      "exportCancelled": "Export abgebrochen. Es wurde keine Datei gespeichert."
+    },
+    "budgets": {
+      "overAlert_one": "Über dem Budget: {{names}}.",
+      "overAlert_other": "Über dem Budget in {{count}} Kategorien: {{names}}.",
+      "meterLabel": "{{name}}: {{spent}} von {{budget}} ausgegeben",
+      "archivedTag": "Archiviert",
+      "editRule": "Regel bearbeiten",
+      "applyExisting": "Auch die passenden Umsätze ohne Kategorie in diese Kategorie legen",
+      "deleteRuleMessage": "Die Regel „{{rule}}“ löschen? Umsätze, die sie schon einer Kategorie zugeordnet hat, behalten diese. Das lässt sich nicht rückgängig machen.",
+      "ruleDeleted": "Regel gelöscht.",
+      "ruleUpdated_one": "Regel gespeichert. Noch {{count}} Umsatz einer Kategorie zugeordnet.",
+      "ruleUpdated_other": "Regel gespeichert. Noch {{count}} Umsätze einer Kategorie zugeordnet."
+    },
+    "networth": {
+      "deleteLabel": "Eintrag vom {{date}} löschen",
+      "deleteValueTitle": "Diesen Wert löschen?",
+      "deleteValueMessage": "Der Wert von {{name}} am {{date}} ({{amount}}) wird entfernt. Das kann nicht rückgängig gemacht werden.",
+      "deleteBalanceTitle": "Diesen Kontostand löschen?",
+      "deleteBalanceMessage": "Der Bankkontostand von {{name}} am {{date}} ({{amount}}) wird entfernt. Das kann nicht rückgängig gemacht werden."
+    },
+    "about": {
+      "notices": "Hinweise zu Drittanbietern",
+      "noticesHint": "Die Lizenzen der Bibliotheken, die Finora enthält.",
+      "noticesFailed": "Die Hinweise konnten nicht geöffnet werden."
+    }
+  }
+}

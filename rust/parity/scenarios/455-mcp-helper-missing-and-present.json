@@ -1,0 +1,41 @@
+{
+  "name": "setupStatus: helperFound follows the helper program in the resources folder, the entry names it and the data folder",
+  "service": true,
+  "platform": "linux",
+  "exec": [],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/resources/finora-mcp",
+        "text": ""
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/resources/finora-mcp",
+        "text": null
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    }
+  ]
+}

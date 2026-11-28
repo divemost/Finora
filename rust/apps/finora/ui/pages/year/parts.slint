@@ -1,0 +1,107 @@
+// Pieces the Year and the Net worth pages share: the stat card (the Overview's, which is private to it) and the year arrows.
+import { Theme, Card, Label, PressTarget } from "@kb-ui";
+
+export component Stat inherits Card {
+    in property <string> label;
+    in property <string> value;
+    in property <string> tone;
+    in property <string> hint;
+    // The cards of one row are as tall as the tallest.
+    in property <length> min-h: 0px;
+    height: max(col.preferred-height + 2px, root.min-h);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label + ": " + root.value + (root.hint != "" ? ", " + root.hint : "");
+    col := VerticalLayout {
+        padding: 21px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        Label {
+            text: root.label;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+        }
+        Rectangle {
+            height: 4px;
+        }
+        Label {
+            text: root.value;
+            numeric: true;
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: -0.52px;
+            lh: 39px;
+            color: root.tone == "accent" ? Theme.accent : root.tone == "negative" ? Theme.negative : Theme.text;
+        }
+        if root.hint != "": Label {
+            text: root.hint;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+        }
+    }
+}
+
+// A 32px square with a glyph, as the arrows of the month picker.
+component Arrow inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    callback clicked();
+    width: 32px;
+    height: 32px;
+    border-radius: Theme.r-md;
+    background: tgt.hovered ? Theme.surface-2 : transparent;
+    Label {
+        text: root.glyph;
+        color: tgt.hovered ? Theme.text : Theme.muted;
+        horizontal-alignment: center;
+        accessible-role: none;
+    }
+    tgt := PressTarget {
+        label: root.label;
+        ring-radius: 8px;
+        activated => {
+            root.clicked();
+        }
+    }
+}
+
+// `inline-flex rounded-lg border bg-surface p-0.5`: previous year, the year, next year.
+export component YearNav inherits Rectangle {
+    in property <int> year;
+    in property <string> previous-label;
+    in property <string> next-label;
+    callback changed(int);
+    width: row.preferred-width + 6px;
+    height: 38px;
+    border-radius: Theme.r-lg;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    row := HorizontalLayout {
+        padding: 2px;
+        Arrow {
+            glyph: "‹";
+            label: root.previous-label;
+            clicked => {
+                root.changed(root.year - 1);
+            }
+        }
+        Label {
+            width: 80px;
+            text: root.year;
+            numeric: true;
+            font-size: 13px;
+            font-weight: 500;
+            horizontal-alignment: center;
+            accessible-role: AccessibleRole.text;
+        }
+        Arrow {
+            glyph: "›";
+            label: root.next-label;
+            clicked => {
+                root.changed(root.year + 1);
+            }
+        }
+    }
+}

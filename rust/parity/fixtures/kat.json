@@ -1,0 +1,246 @@
+{
+  "note": "Invented known-answer fixtures made by the TypeScript side (finora-format.ts and the reference core). The keys and passwords protect nothing real. Regenerate with gen-fixtures.spec.ts.",
+  "dbKeyHex": "5a5a5a5a5a5a5a5a00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff",
+  "masterHex": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "password": "invented fixture password ✓",
+  "recoveryKey": "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6723",
+  "kdfVectors": {
+    "argon2id": {
+      "default": {
+        "m": 131072,
+        "t": 3,
+        "p": 4,
+        "keyHex": "0f35638d6e96fc6739434a4e984aa659eaf7288dbc965e985b99a6cf8aee93c8"
+      },
+      "cheap": {
+        "m": 64,
+        "t": 1,
+        "p": 1,
+        "keyHex": "f6e531895292ae770c1bfa178be458b63ab1a831a2e623960e743456be758a03"
+      }
+    },
+    "scrypt": {
+      "N": 16384,
+      "r": 8,
+      "p": 1,
+      "keyHex": "51aa8134521b366d53a8ab2195383e6d23a296891f3d32f7a857a87a559a35a6"
+    },
+    "hkdf": {
+      "info": "finora:slot",
+      "keyHex": "c414f3c44e24a7545d6d18a0d90ca232262d20c5ea63b2bd9dd3d989a6adfb72"
+    },
+    "saltHex": "000102030405060708090a0b0c0d0e0f",
+    "password": "invented fixture password ✓"
+  },
+  "slots": {
+    "passwordDefault": {
+      "kdf": {
+        "name": "argon2id",
+        "m": 131072,
+        "t": 3,
+        "p": 4,
+        "salt": "huAF4qBQ7tOI0uXOAchpxg=="
+      },
+      "sealed": {
+        "iv": "ADiOIWwMVi7hLvJ6",
+        "ct": "X75WAtXcMMVWDv3Z6eoN2pTDnTZVpLY6ayXHu09Q5M+EWHZhwBi9nZYeqAe08HDd"
+      }
+    },
+    "passwordCheap": {
+      "kdf": {
+        "name": "argon2id",
+        "m": 64,
+        "t": 1,
+        "p": 1,
+        "salt": "jg8BqoCI+K/eOhsoRFqbzQ=="
+      },
+      "sealed": {
+        "iv": "ijZYZ/2v1Vu7Io6o",
+        "ct": "Wn3NpIg+b7TderHrs813SUKJP1T/T0Sii0/hGs8B4ME7KOy9d78PWesCRZ+YC9c9"
+      }
+    },
+    "recovery": {
+      "kdf": {
+        "name": "hkdf",
+        "salt": "rJ2oZg6r76bC8EQAknrSUA=="
+      },
+      "sealed": {
+        "iv": "pQmQcH5sESmH+ZhO",
+        "ct": "mQfvV5w/emasBDM4nnN8nDL3cCd8ovClXdIExCqQNm4pU/JpWUeKfYBUxml0cfOy"
+      }
+    },
+    "scrypt": {
+      "kdf": {
+        "name": "scrypt",
+        "N": 16384,
+        "r": 8,
+        "p": 1,
+        "salt": "oKGio6SlpqeoqaqrrK2urw=="
+      },
+      "sealed": {
+        "iv": "Ysl+fm4D7rw1UDsX",
+        "ct": "+/xq7oLfqGS1nn09zTYR12WpiwaqI3ZLL+S0DVXbyQDG+61MJZMjXDqp9G9GJ5yD"
+      }
+    }
+  },
+  "vault": {
+    "plain": {
+      "dbKey": "5a5a5a5a5a5a5a5a00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff",
+      "totp": {
+        "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        "lastStep": -1
+      }
+    },
+    "sealed": {
+      "iv": "MUaJhAsA+VBrtx+w",
+      "ct": "krCIffQq8L5QRrL3lXLHfPSbYTllB7803iWW8f76k5xjzt7yjNsSn8EqMyDgFDDE0Svh3QXzWu6pv3v5r7DpLKlH/1hodrCUWbeS4i3nZGzHxS7f82S+8NaD+zyA/x0mRDgpSUUvULZ6/UKlxPfmv0FIcVnGMeEEe2Y9fGPihgVatYH750R4AnyBkNBwjcPftJWvRJ1hNFmeXK7OkHPt"
+    }
+  },
+  "totp": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "rfc6238Sha1Digits8": [
+      [
+        59,
+        "94287082"
+      ],
+      [
+        1111111109,
+        "07081804"
+      ],
+      [
+        1111111111,
+        "14050471"
+      ],
+      [
+        1234567890,
+        "89005924"
+      ],
+      [
+        2000000000,
+        "69279037"
+      ],
+      [
+        20000000000,
+        "65353130"
+      ]
+    ]
+  },
+  "transfer": {
+    "file": "export.finora",
+    "file2fa": "export-2fa.finora",
+    "dbSha256": "1318c8d6eaff3bca27a4a123330186191f1e023e32786965069e112857499e5a",
+    "appVersion": "0.0.0-fixture",
+    "schemaVersion": 1,
+    "totpNow": 1234567890,
+    "totpCode": "005924"
+  },
+  "sync": {
+    "file": "changes.kbsync",
+    "keyHex": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+    "header": {
+      "v": 1,
+      "account": "fixture-account",
+      "device": "fixture-device",
+      "seq": 3
+    },
+    "payload": {
+      "changes": [
+        {
+          "tbl": "accounts",
+          "uid": "fixture-uid-1",
+          "data": {
+            "name": "Invented current account ✓",
+            "currency": "EUR",
+            "opening_balance_cents": 120000
+          }
+        },
+        {
+          "tbl": "transactions",
+          "uid": "fixture-uid-2",
+          "data": {
+            "description": "Zażółć gęślą jaźń",
+            "amount_cents": -1250,
+            "ratio": 0.125,
+            "note": null
+          }
+        }
+      ]
+    }
+  },
+  "db": {
+    "schema1": {
+      "file": "schema1.db",
+      "userVersion": 1,
+      "tables": {
+        "accounts": 4,
+        "audit_log": 1,
+        "budgets": 12,
+        "categories": 18,
+        "csv_profiles": 1,
+        "import_batches": 1,
+        "settings": 2,
+        "transactions": 48
+      }
+    },
+    "schema15": {
+      "file": "schema15.db",
+      "userVersion": 15,
+      "tables": {
+        "accounts": 4,
+        "audit_log": 1,
+        "budgets": 12,
+        "categories": 18,
+        "csv_profiles": 1,
+        "fx_rates": 4,
+        "goals": 0,
+        "import_batches": 1,
+        "insight_feedback": 0,
+        "insights": 0,
+        "memories": 0,
+        "recurring_marks": 0,
+        "rules": 4,
+        "secrets": 1,
+        "settings": 2,
+        "sync_conflicts": 0,
+        "sync_flags": 1,
+        "sync_meta": 0,
+        "sync_outbox": 0,
+        "sync_pending": 0,
+        "sync_rows": 0,
+        "transaction_splits": 0,
+        "transactions": 48,
+        "valuations": 1
+      }
+    },
+    "schema1MigratedByTs": {
+      "file": "schema1-migrated-by-ts.db",
+      "userVersion": 15,
+      "tables": {
+        "accounts": 4,
+        "audit_log": 1,
+        "budgets": 12,
+        "categories": 18,
+        "csv_profiles": 1,
+        "fx_rates": 0,
+        "goals": 0,
+        "import_batches": 1,
+        "insight_feedback": 0,
+        "insights": 0,
+        "memories": 0,
+        "recurring_marks": 0,
+        "rules": 0,
+        "secrets": 0,
+        "settings": 2,
+        "sync_conflicts": 0,
+        "sync_flags": 1,
+        "sync_meta": 0,
+        "sync_outbox": 0,
+        "sync_pending": 0,
+        "sync_rows": 0,
+        "transaction_splits": 0,
+        "transactions": 48,
+        "valuations": 0
+      }
+    }
+  }
+}

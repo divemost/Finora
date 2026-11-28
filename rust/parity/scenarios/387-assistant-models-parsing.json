@@ -1,0 +1,92 @@
+{
+  "name": "assistant.models: the models that can chat with tools, once each under the name that follows new versions, sorted; Gemini prefixes dropped; empty and odd lists",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.mistral.ai/v1/models",
+      "body": "{\"data\": [{\"id\": \"mistral-large-2411\", \"aliases\": [\"mistral-large-latest\"], \"capabilities\": {\"completion_chat\": true, \"function_calling\": true}}, {\"id\": \"mistral-large-latest\", \"aliases\": [\"mistral-large-2411\"], \"capabilities\": {\"completion_chat\": true, \"function_calling\": true}}, {\"id\": \"mistral-small-2503\", \"aliases\": [\"mistral-small-latest\"], \"capabilities\": {\"completion_chat\": true, \"function_calling\": true}}, {\"id\": \"mistral-small-latest\", \"aliases\": [\"mistral-small-2503\"], \"capabilities\": {\"completion_chat\": true, \"function_calling\": true}}, {\"id\": \"mistral-embed\", \"capabilities\": {\"completion_chat\": false, \"function_calling\": false}}, {\"id\": \"mistral-ocr-latest\", \"capabilities\": {\"completion_chat\": false, \"function_calling\": true}}, {\"id\": \"codestral\", \"capabilities\": {\"completion_chat\": true, \"function_calling\": true}, \"deprecation\": \"2026-01-01\"}, {\"id\": \"ministral-8b\", \"capabilities\": {\"completion_chat\": true, \"function_calling\": true}, \"deprecation\": null}]}"
+    },
+    {
+      "url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+      "body": "{\"data\": [{\"id\": \"models/gemini-2.5-flash\"}, {\"id\": \"models/gemini-2.5-pro\"}, {\"id\": \"models/embedding-001\"}]}"
+    },
+    {
+      "url": "https://api.together.xyz/v1/models",
+      "body": "{\"models\": [{\"name\": \"b-model\"}, {\"name\": \"a-model\"}, {\"id\": \"a-model\"}, {\"id\": \"\"}, {\"id\": null, \"name\": null}]}"
+    },
+    {
+      "url": "https://api.deepseek.com/v1/models",
+      "body": "{\"data\": []}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "body": "{\"object\": \"list\"}"
+    },
+    {
+      "url": "https://api.fireworks.ai/inference/v1/models",
+      "body": "{\"data\": [{\"id\": \"Zed\"}, {\"id\": \"alpha\"}, {\"id\": \"Beta\"}, \"stray\", 5]}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "gemini"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "together"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "deepseek"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "groq"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "fireworks"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    }
+  ]
+}

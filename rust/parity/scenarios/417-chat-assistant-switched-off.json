@@ -1,0 +1,95 @@
+{
+  "name": "With the assistant switched off the four chat operations are refused (before their input is looked at); switching it off in the middle of an answer stops it and clears the conversation",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 200,
+      "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Starting a long ans\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+      "hang": true
+    },
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 200,
+      "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Back again.\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+    }
+  ],
+  "steps": [
+    {
+      "op": "@sql",
+      "input": {
+        "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+      }
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "long one"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {
+        "until": "text"
+      }
+    },
+    {
+      "op": "settings.update",
+      "input": {
+        "assistantEnabled": false
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "x"
+      }
+    },
+    {
+      "op": "assistant.confirm",
+      "input": {}
+    },
+    {
+      "op": "assistant.stop",
+      "input": {
+        "x": 1
+      }
+    },
+    {
+      "op": "assistant.reset",
+      "input": {}
+    },
+    {
+      "op": "settings.update",
+      "input": {
+        "assistantEnabled": true
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "again"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

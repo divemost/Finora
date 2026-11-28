@@ -1,0 +1,63 @@
+{
+  "name": "assistant.setKey: a 429 or 5xx answer is tried once more (as the SDK does): a retry that works stores the key, one that fails reports the second answer",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 503,
+      "body": "overloaded"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "body": "{\"data\":[]}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 429,
+      "body": "{}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 429,
+      "body": "{}"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 500,
+      "body": "x"
+    },
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "status": 502,
+      "body": "y"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.clearKey",
+      "input": {}
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

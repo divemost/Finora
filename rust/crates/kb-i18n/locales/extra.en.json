@@ -1,0 +1,79 @@
+{
+  "loading": {
+    "opening": "Opening your data",
+    "migrating": "Updating your data",
+    "transactions": "Loading transactions",
+    "overview": "Preparing the overview",
+    "unlocking": "Unlocking…"
+  },
+  "native": {
+    "import": {
+      "dropTitle": "Drop a CSV or XML export here",
+      "choose": "Choose a CSV or XML file…",
+      "choosePdf": "Choose a PDF statement…",
+      "skipRow": "Skip this row",
+      "openTitle": "Choose a bank file",
+      "fileFilter": "CSV or XML statement",
+      "tooBig": "This file is larger than {{mb}} MB.",
+      "unreadable": "The file could not be read.",
+      "undoBatch": "Undo the import of {{file}}"
+    },
+    "notPortedTitle": "Not available in this version yet",
+    "notPortedBody": "{{page}} is still being moved to the new native app. Your data is not affected: open Kasboek 0.22 to use this page.",
+    "opNotPorted": "{{op}} is not available in this version yet.",
+    "holdToShowNumbers": "Hold to show the account numbers",
+    "assistantNote": "The assistant is not available in this version yet.",
+    "devPreview": "Developer preview",
+    "accountsBody": "A temporary page to try the new app on real data: add an account and a transaction, then look at the Overview. The real Accounts and Transactions pages replace it.",
+    "noAccounts": "No accounts yet.",
+    "addAccount": "Add account",
+    "accountName": "Account name",
+    "openingBalance": "Opening balance",
+    "addTransaction": "Add transaction",
+    "date": "Date (YYYY-MM-DD)",
+    "description": "Description",
+    "amount": "Amount (negative for spending)",
+    "badAmount": "Enter an amount like -12.50.",
+    "saved": "Saved.",
+    "tx": {
+      "minus": "minus",
+      "loading": "Loading",
+      "type": "Type",
+      "allTypes": "All types",
+      "from": "From date",
+      "to": "To date",
+      "clearFilters": "Clear filters",
+      "actionEdit": "Edit",
+      "actionRule": "Create rule…",
+      "tooMany": "Select at most {{count}} transactions for one action.",
+      "ruleTitle": "Create a rule",
+      "rulePattern": "Text to look for in the counterparty",
+      "rulePreview": "{{matches}} transactions match, {{uncategorised}} without a category, {{other}} in another category.",
+      "exportCancelled": "Export cancelled. No file was saved."
+    },
+    "budgets": {
+      "overAlert_one": "Over budget: {{names}}.",
+      "overAlert_other": "Over budget in {{count}} categories: {{names}}.",
+      "meterLabel": "{{name}}: {{spent}} spent of {{budget}}",
+      "archivedTag": "Archived",
+      "editRule": "Edit rule",
+      "applyExisting": "Also put the uncategorised transactions that match in this category",
+      "deleteRuleMessage": "Delete the rule “{{rule}}”? Transactions it already categorised keep their category. This cannot be undone.",
+      "ruleDeleted": "Rule deleted.",
+      "ruleUpdated_one": "Rule saved. {{count}} more transaction categorised.",
+      "ruleUpdated_other": "Rule saved. {{count}} more transactions categorised."
+    },
+    "networth": {
+      "deleteLabel": "Delete the entry of {{date}}",
+      "deleteValueTitle": "Delete this value?",
+      "deleteValueMessage": "The value of {{name}} on {{date}} ({{amount}}) will be removed. This cannot be undone.",
+      "deleteBalanceTitle": "Delete this balance?",
+      "deleteBalanceMessage": "The bank balance of {{name}} on {{date}} ({{amount}}) will be removed. This cannot be undone."
+    },
+    "about": {
+      "notices": "Third-party notices",
+      "noticesHint": "The licences of the libraries Finora contains.",
+      "noticesFailed": "The notices could not be opened."
+    }
+  }
+}

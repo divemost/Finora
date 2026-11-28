@@ -1,0 +1,92 @@
+{
+  "name": "OpenAI-compatible (Ollama): the request has the reasoning level, the answer streams with reasoning, a second message sends the converted history back",
+  "service": true,
+  "http": [
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"Thinking \"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"about it.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello, \"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"I am Ollama.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+        "[DONE]"
+      ]
+    },
+    {
+      "url": "http://localhost:11434/v1/chat/completions",
+      "status": 200,
+      "sse": [
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Fine.\"},\"finish_reason\":null}]}",
+        "{\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}",
+        "[DONE]"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "ollama",
+        "aiChatModel": "llama3.1"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiReasoning": "low"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "Hi"
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.send",
+      "input": {
+        "text": "And now?",
+        "pageContext": {
+          "page": "transactions",
+          "filters": {
+            "search": "bakker",
+            "month": "2026-11"
+          },
+          "selectedIds": [
+            3,
+            4
+          ],
+          "openId": 3,
+          "rows": [
+            {
+              "id": 3,
+              "amountCents": -4250
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "@settle",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

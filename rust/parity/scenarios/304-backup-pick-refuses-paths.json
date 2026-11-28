@@ -1,0 +1,110 @@
+{
+  "name": "backup.pick takes a name, never a path: anything that is not a name Finora gave a backup, or is not there, is backup.not_found",
+  "service": true,
+  "dialogs": [
+    "$tmp"
+  ],
+  "steps": [
+    {
+      "op": "backup.chooseFolder"
+    },
+    {
+      "op": "backup.runNow"
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "../finora-backup-2026-11-14_100000.finora"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "..\\finora-backup-2026-11-14_100000.finora"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "/etc/passwd"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "finora-backup-2026-11-14_100000.finora/.."
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "finora-backup-.finora"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "finora-export-2026-11-14_100000.finora"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "finora-backup-2026-11-14_100000.finora.partial"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "finora-backup-2026-11-14_100000.finora\n"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "finora-backup-1.finora"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "finora.db"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "account.json"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "FINORA-BACKUP-2026-11-14_100000.FINORA"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": ""
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "op": "backup.pick",
+      "input": {}
+    },
+    {
+      "op": "backup.pick",
+      "input": {
+        "name": "a",
+        "path": "/x"
+      }
+    }
+  ]
+}

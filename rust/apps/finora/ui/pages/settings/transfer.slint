@@ -1,0 +1,308 @@
+// Settings -> Transfer (TransferSection.tsx): export, and import with its dialog. The dialog (ImportFlow.tsx with `replacing`) is
+// also the one of "Restore a backup" (backups.slint), so `TransferState` holds both. The dialogs of the Data tab are drawn over the
+// whole window by `DataDialogs`, which `SettingsDialogs` (accounts.slint) places at the root of the window.
+import { Theme, Icons, Label, Button, Field, Input, PasswordInput, CodeInput, FormDialog, Modal } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { StrengthMeter } from "../../parts.slint";
+import { RuleRow } from "../../state.slint";
+import { SettingsCard, SettingsRow } from "appearance.slint";
+import { MemoryDialogs } from "memory.slint";
+
+export global TransferState {
+    in-out property <bool> dialog-open: false;
+    in property <string> dialog-title;
+    // "choose" (nothing picked yet) | "login" (the file's login details) | "notice" (the import is done and left something out).
+    in property <string> step: "choose";
+    in property <string> file-name;
+    in property <string> file-info;
+    in property <bool> has-password;
+    in property <bool> two-factor;
+    in property <bool> needs-new-password;
+    in property <bool> use-recovery;
+    in-out property <string> password;
+    in-out property <string> code;
+    in-out property <string> recovery-key;
+    in-out property <string> new-a;
+    in-out property <string> new-b;
+    in property <int> strength;
+    in property <string> strength-text;
+    in property <[RuleRow]> rules;
+    in property <bool> can-submit: false;
+    in property <bool> busy: false;
+    in property <string> notice;
+    callback export();
+    callback import-open();
+    callback choose-file();
+    // Something was typed: the button is worked out again.
+    callback fields-edited();
+    callback new-password-edited(string);
+    callback toggle-recovery();
+    callback submit();
+    callback cancel();
+    callback notice-done();
+}
+
+// The warning of ImportFlow: `rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning`.
+component Warning inherits Rectangle {
+    in property <string> text;
+    height: lbl.preferred-height + 16px;
+    border-radius: Theme.r-lg;
+    background: Theme.warning-soft;
+    lbl := Label {
+        x: 12px;
+        y: 8px;
+        width: parent.width - 24px;
+        text: root.text;
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.warning;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+component ChooseDialog inherits FormDialog {
+    open: true;
+    title: TransferState.dialog-title;
+    primary-text: Tx.tr("transfer.chooseFile");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: TransferState.busy;
+    busy-label: Tx.tr("auth.working");
+    close-requested => {
+        TransferState.cancel();
+    }
+    submitted => {
+        TransferState.choose-file();
+    }
+
+    Label {
+        text: Tx.tr("transfer.importIntro");
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    Warning {
+        text: Tx.tr("transfer.replaceWarning");
+    }
+}
+
+component LoginDialog inherits FormDialog {
+    open: true;
+    title: TransferState.dialog-title;
+    primary-text: Tx.tr("transfer.importConfirm");
+    secondary-text: Tx.tr("settings.cancel");
+    primary-enabled: TransferState.can-submit;
+    busy: TransferState.busy;
+    busy-label: Tx.tr("auth.working");
+    dirty: TransferState.password != "" || TransferState.code != "" || TransferState.recovery-key != "" || TransferState.new-a != "" || TransferState.new-b != "";
+    close-requested => {
+        TransferState.cancel();
+    }
+    submitted => {
+        TransferState.submit();
+    }
+
+    VerticalLayout {
+        spacing: 2px;
+        Label {
+            text: TransferState.file-name;
+            font-size: Theme.fs-ui;
+            font-weight: 500;
+            lh: Theme.lh-ui;
+            overflow: elide;
+            accessible-role: AccessibleRole.text;
+        }
+        Label {
+            text: TransferState.file-info;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+    if TransferState.use-recovery: Field {
+        label: Tx.tr("auth.recoveryKey");
+        Input {
+            text <=> TransferState.recovery-key;
+            label: Tx.tr("auth.recoveryKey");
+            placeholder: "XXXX-XXXX-XXXX-…";
+            enabled: !TransferState.busy;
+            init => {
+                self.focus();
+            }
+            edited(t) => {
+                TransferState.fields-edited();
+            }
+        }
+    }
+    if !TransferState.use-recovery: Field {
+        label: Tx.tr("auth.password");
+        PasswordInput {
+            text <=> TransferState.password;
+            label: Tx.tr("auth.password");
+            eye-label: Tx.tr("auth.holdToShowPassword");
+            enabled: !TransferState.busy;
+            init => {
+                self.focus();
+            }
+            edited(t) => {
+                TransferState.fields-edited();
+            }
+        }
+    }
+    if !TransferState.use-recovery && TransferState.two-factor: Field {
+        label: Tx.tr("auth.code");
+        CodeInput {
+            text <=> TransferState.code;
+            label: Tx.tr("auth.code");
+            enabled: !TransferState.busy;
+            edited(t) => {
+                TransferState.fields-edited();
+            }
+        }
+    }
+    if TransferState.has-password: HorizontalLayout {
+        alignment: start;
+        Button {
+            small: true;
+            variant: "ghost";
+            text: TransferState.use-recovery ? Tx.tr("auth.usePasswordInstead") : Tx.tr("auth.useRecoveryInstead");
+            enabled: !TransferState.busy;
+            clicked => {
+                TransferState.toggle-recovery();
+            }
+        }
+    }
+    if TransferState.needs-new-password: VerticalLayout {
+        spacing: 12px;
+        Label {
+            text: Tx.tr("transfer.needsNewPassword");
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+        Field {
+            label: Tx.tr("auth.newPassword");
+            PasswordInput {
+                text <=> TransferState.new-a;
+                label: Tx.tr("auth.newPassword");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                enabled: !TransferState.busy;
+                edited(t) => {
+                    TransferState.new-password-edited(t);
+                }
+            }
+        }
+        StrengthMeter {
+            strength: TransferState.strength;
+            has-text: TransferState.new-a != "";
+            text: TransferState.strength-text;
+            rules: TransferState.rules;
+        }
+        Field {
+            label: Tx.tr("auth.repeatPassword");
+            error: TransferState.new-b != "" && TransferState.new-a != TransferState.new-b ? Tx.tr("auth.passwordMismatch") : "";
+            PasswordInput {
+                text <=> TransferState.new-b;
+                label: Tx.tr("auth.repeatPassword");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                invalid: TransferState.new-b != "" && TransferState.new-a != TransferState.new-b;
+                enabled: !TransferState.busy;
+                edited(t) => {
+                    TransferState.fields-edited();
+                }
+            }
+        }
+    }
+    Warning {
+        text: Tx.tr("transfer.replaceWarning");
+    }
+}
+
+// After an import that left some settings out: only "Continue" closes it (the data is replaced by then).
+component NoticeDialog inherits Modal {
+    open: true;
+    title: TransferState.dialog-title;
+    dismissible: false;
+    VerticalLayout {
+        spacing: 16px;
+        Warning {
+            text: TransferState.notice;
+        }
+        HorizontalLayout {
+            alignment: end;
+            Button {
+                variant: "primary";
+                text: Tx.tr("auth.continue");
+                clicked => {
+                    TransferState.notice-done();
+                }
+            }
+        }
+    }
+}
+
+component ImportDialog inherits Rectangle {
+    if TransferState.step == "choose": ChooseDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if TransferState.step == "login": LoginDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if TransferState.step == "notice": NoticeDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+}
+
+// The dialogs of the Data and Assistant tabs (import and restore, forget everything), drawn over the whole window.
+export component DataDialogs inherits Rectangle {
+    if TransferState.dialog-open: ImportDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    MemoryDialogs {
+        width: parent.width;
+        height: parent.height;
+    }
+}
+
+export component TransferSection inherits SettingsCard {
+    title: Tx.tr("transfer.title");
+    description: Tx.tr("transfer.hint");
+
+    SettingsRow {
+        label: Tx.tr("transfer.export");
+        hint: Tx.tr("transfer.exportHint");
+        Button {
+            small: true;
+            variant: "primary";
+            has-icon: true;
+            icon: Icons.download;
+            text: Tx.tr("transfer.exportButton");
+            clicked => {
+                TransferState.export();
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("transfer.import");
+        hint: Tx.tr("transfer.importHint");
+        last: true;
+        Button {
+            small: true;
+            has-icon: true;
+            icon: Icons.upload;
+            text: Tx.tr("transfer.importButton");
+            clicked => {
+                TransferState.import-open();
+            }
+        }
+    }
+}

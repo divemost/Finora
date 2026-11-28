@@ -1,0 +1,433 @@
+{
+  "nav": {
+    "networth": "Patrimônio",
+    "settings": "Configurações"
+  },
+  "overview": {
+    "stepBackupBody": "Criptografadas, diárias, para a pasta ou unidade que escolher.",
+    "stepImport": "Importe um arquivo CSV",
+    "stepImportBody": "O Kasboek o lê e mostra cada linha antes de salvar o que quer que seja.",
+    "review": "Revisar com {{ai}}",
+    "reviewPrompt": "Revise {{month}} comigo (use summary_review para {{iso}}). Como se comparam receitas e despesas com os meses anteriores, que categorias mudaram mais, que orçamentos foram ultrapassados e que pagamentos se destacam? Termine com uma ou duas dicas práticas. Seja breve."
+  },
+  "transactions": {
+    "emptyBody": "Importe um arquivo CSV do seu banco para começar.",
+    "amount": "Valor",
+    "amountHint": "Negativo para dinheiro que sai, ex.: -12,50",
+    "delete": "Excluir",
+    "deleteConfirm_one": "Excluir este movimento?",
+    "deleteConfirm_other": "Excluir {{count}} movimentos?",
+    "rename": "Renomear"
+  },
+  "budgets": {
+    "invalid": "Digite um valor como 150 ou 150,00.",
+    "emptyHint": "Ainda sem orçamentos para este mês. Escreva um valor ao lado de uma categoria ou copie os do mês passado.",
+    "renameShort": "Renomear",
+    "rulesHint": "As regras colocam os movimentos em uma categoria automaticamente quando o texto corresponde. Aplicam-se às importações e, ao serem criadas, aos movimentos sem categoria.",
+    "reachOther_one": "{{count}} já está em outra categoria e fica lá.",
+    "reachOther_other": "{{count}} já estão em outra categoria e ficam lá."
+  },
+  "import": {
+    "subtitle": "Traga arquivos CSV ou extratos em PDF do seu banco. Nada é salvo sem a sua aprovação.",
+    "dropTitle": "Solte aqui um arquivo CSV ou um extrato em PDF",
+    "dropBody": "O Kasboek lê o arquivo, reconhece o formato, marca duplicados e problemas e sugere categorias. Você revisa tudo antes de ser salvo.",
+    "choose": "Escolher arquivo CSV, PDF ou XML…",
+    "undo": "Desfazer",
+    "reviewTitle": "Revisar importação",
+    "source": {
+      "saved": "Formato salvo",
+      "assistant": "Revisado por {{ai}}"
+    },
+    "checkWithClaude": "Revisar com {{ai}}",
+    "noMapping": "O Kasboek não conseguiu perceber que colunas têm a data e o valor. Escolha-as em Colunas.",
+    "issue": {
+      "amount_invalid": "valor ilegível",
+      "amount_zero": "o valor é zero"
+    },
+    "remember": "Lembrar este formato",
+    "field": {
+      "amount": "Valor (+/−)",
+      "direction": "Saída ou entrada (ex.: Débito/Crédito)"
+    },
+    "invert": "Inverter sinais (as saídas são positivas neste arquivo)",
+    "reset": "Redefinir",
+    "fixDate": "Digite a data ({{format}})",
+    "fixAmount": "Digite o valor, negativo para uma saída (ex.: -12,50)",
+    "checking": "{{ai}} está revisando…",
+    "checked": "{{ai}} revisou o arquivo. Veja as notas por cima das linhas.",
+    "checkPrivacy": "Mostra o que é enviado para {{aiCompany}} e pergunta antes da primeira verificação.",
+    "claudeOff": "Configure um assistente nas Configurações para revisar arquivos.",
+    "anyBank": "Funciona com arquivos CSV de qualquer banco: o Kasboek lê os nomes das colunas (neerlandês, francês, inglês ou alemão) e lembra cada formato após a primeira importação. Os extratos XML (CAMT.053, oferecidos por muitos bancos europeus) também são lidos neste computador.",
+    "checkPrivacyLocal": "Mostra o que é enviado para {{ai}} neste computador ou nesta rede e pergunta antes da primeira verificação.",
+    "checkSlowHint": "Os arquivos grandes são revistos por partes, algumas de cada vez. Cada parte para sozinha ao fim de 4 minutos.",
+    "allKnown": "Tudo neste arquivo já está no Kasboek ({{from}} – {{to}}).",
+    "undoPart": "Desfazer",
+    "check": {
+      "nothingChanged": "Nada neste arquivo precisava de mudar.",
+      "saved": "Salvo: {{rules}} regra(s) e {{count}} movimento(s) classificado(s). Anular a verificação não os anula; altere-os em Regras ou Movimentos."
+    },
+    "checkingGroups": "{{ai}} está revisando: {{done}} de {{total}} grupos…",
+    "lockedWhileAssisting": "{{ai}} está trabalhando nestas linhas. Alterações feitas agora seriam perdidas, então a edição fica desativada até terminar.",
+    "pdf": {
+      "ai": {
+        "replaces": "As alterações que você fez até agora nas linhas são substituídas pela leitura do assistente.",
+        "edited_one": "{{count}} linha que você editou será substituída.",
+        "edited_many": "{{count}} linhas que você editou serão substituídas.",
+        "edited_other": "{{count}} linhas que você editou serão substituídas."
+      },
+      "askBank": "Peça ao seu banco um CSV deste extrato, ou um PDF com uma tabela de lançamentos."
+    },
+    "consent": {
+      "title": "Verificar este arquivo com {{ai}}",
+      "intro": "{{ai}} pode verificar este arquivo: ler as colunas, apontar linhas que parecem erradas e sugerir categorias, nomes legíveis e regras.",
+      "sendsRemote": "Isto envia para {{aiCompany}} os nomes e descrições dos pagamentos deste arquivo e das suas transações ainda sem categoria, as primeiras linhas do arquivo como estão escritas, a lista das suas categorias e regras, e as anotações que o assistente memorizou. Os números de conta e de cartão ficam ocultos.",
+      "sendsLocal": "Isto envia para {{ai}} neste computador ou nesta rede os nomes e descrições dos pagamentos deste arquivo e das suas transações ainda sem categoria, as primeiras linhas do arquivo como estão escritas, a lista das suas categorias e regras, e as anotações que o assistente memorizou. Os números de conta e de cartão ficam ocultos. Nada vai para um serviço online.",
+      "notSent": "Não é enviado: o resto do arquivo, as transações que já têm categoria, as suas outras contas.",
+      "again": "Perguntamos de novo se você trocar de provedor, endereço ou modelo. Nada é salvo antes de você ver o resultado.",
+      "stats": "Linhas: {{rows}} · cerca de {{tokens}} tokens · solicitações: {{parts}} · {{address}} · {{model}}",
+      "show": "Mostrar exatamente o que é enviado",
+      "send": "Enviar para {{aiCompany}}",
+      "sendLocal": "Enviar para {{ai}}"
+    },
+    "anyBankLocal": "Funciona com arquivos CSV de qualquer banco: o Kasboek lê os nomes das colunas (neerlandês, francês, inglês ou alemão) e lembra cada formato após a primeira importação. Os extratos em PDF com uma tabela de lançamentos são lidos neste computador; nada é enviado para lugar nenhum. Os extratos XML (CAMT.053, oferecidos por muitos bancos europeus) também são lidos neste computador."
+  },
+  "assistant": {
+    "example3": "Coloque meus movimentos sem categoria na categoria certa.",
+    "setupBody": "Conecte um assistente de IA (Claude, Mistral, Gemini, um modelo local e outros) para fazer perguntas sobre o seu orçamento, definir orçamentos, classificar movimentos e revisar arquivos CSV.",
+    "thinking": "{{ai}} está trabalhando…",
+    "thinkingTool": "{{ai}} está trabalhando… ({{tool}})",
+    "waitingApproval": "Aguardando a sua aprovação acima.",
+    "tool": {
+      "settings_get": "Configurações",
+      "import_raw": "Arquivo CSV"
+    },
+    "thinkingLive": "Pensando…",
+    "thinkingJump": "Ir para o mais recente",
+    "checkRunning": "Revisando {{file}}…",
+    "checkRunningGroups": "Revisando {{file}}: {{done}} de {{total}} grupos…",
+    "checkDone": "{{file}} revisado: {{categorised}} classificados, {{renamed}} renomeados, {{rules}} regras e {{existing}} grupos anteriores sugeridos. Veja a tela de importação."
+  },
+  "settings": {
+    "title": "Configurações",
+    "accountNamePlaceholder": "ex.: Conta corrente",
+    "save": "Salvar",
+    "appearance": "Aparência",
+    "appearanceHint": "Escolha a aparência do Kasboek.",
+    "languageHint": "Também usado nos nomes dos meses. Os formatos de números e datas são definidos à parte.",
+    "backupsHint": "Cópias automáticas e criptografadas, no mesmo formato que uma exportação. Só abrem com Importar e os seus dados de acesso.",
+    "changePassword": "Alterar senha",
+    "backupSaved": "Cópia salva em {{file}}",
+    "autoHint": "Cópias criptografadas para a pasta que escolher. Uma pasta sincronizada (OneDrive, iCloud Drive, Dropbox) ou um pendrive funciona bem.",
+    "encryption": "Criptografia da base de dados",
+    "signInPassword": "Desbloquear com a sua senha.",
+    "signInDevice": "Sem senha: desbloquear com {{name}}.",
+    "usePassword": "Usar uma senha",
+    "passwordlessExplain": "Vai desbloquear o Kasboek com {{name}} em vez de uma senha. A sua senha deixa de funcionar. Uma senha é mais segura: sem ela, tudo depende da sua conta no computador.",
+    "passwordlessOn": "O acesso sem senha está ativo.",
+    "oldExportsNote": "As exportações e cópias feitas antes continuam abrindo com a senha daquela época.",
+    "twoFactorHint": "Um código de 6 dígitos do celular, em cada desbloqueio e importação.",
+    "twoFactorOffBody": "Digite um código atual para confirmar.",
+    "on": "Ativada",
+    "recoveryHint": "Para uma senha esquecida ou um celular perdido. Criar uma nova faz a antiga deixar de funcionar neste computador.",
+    "newRecoveryBody": "A chave de recuperação atual deixa de funcionar aqui. As exportações feitas antes continuam abrindo com a antiga.",
+    "autoLockHint": "Também bloqueia quando a tela bloqueia ou o computador entra em suspensão.",
+    "keepInTray": "Manter o Kasboek na bandeja ao fechar a janela",
+    "keepInTrayHint": "Desativado: fechar a janela fecha o Kasboek. Ativado: o Kasboek continua na bandeja (a barra de menus no Mac) para o Claude poder continuar usando. Abra de novo pelo ícone ou pelo atalho.",
+    "hideNumbers": "Ocultar os números de conta na tela",
+    "hideNumbersHint": "Mostrar apenas o país e os últimos 4 caracteres de um número de conta (BE…1234), caso alguém esteja olhando. Mantenha pressionado o olho ao lado de um número para vê-lo enquanto pressiona. As exportações e os backups não mudam.",
+    "holdToShowNumber": "Mantenha pressionado para mostrar o número",
+    "holdToShowNumberOf": "Mantenha pressionado para mostrar o número da conta de {{name}}",
+    "encryptionHint": "Os dados do seu orçamento estão criptografados no disco.",
+    "keyStorageOsHint": "Os dados estão vinculados a este computador e a esta conta de usuário.",
+    "rememberedHint": "Lembrado neste computador até {{date}}. Outros computadores, importações e exportações continuam pedindo o código.",
+    "forgotten": "Este computador vai pedir de novo o código.",
+    "whenBackupHint": "Pouco depois de importações, restauros e grandes alterações, no máximo de hora a hora após outras alterações, diariamente em qualquer caso, e quando o Kasboek bloqueia ou fecha. Salvas: tudo das últimas 24 horas, uma por dia durante 30 dias, uma por mês durante um ano.",
+    "accountSaved": "Conta salva.",
+    "formatsHint": "Cada parte é definida separadamente. Exemplo: {{value}}",
+    "negative": "Valores negativos",
+    "accountKindInvestment": "Registre o valor de vez em quando na página Patrimônio; os aportes e saques vêm dos movimentos.",
+    "fxCostHint": "Opcional. O que este banco cobra além da taxa de câmbio quando converte dinheiro para outra moeda, ex.: 1,5. Ajuda o Kasboek a reconhecer transferências entre as suas contas em moedas diferentes.",
+    "graphics": {
+      "nowOff": {
+        "failed": "O Kasboek desenha agora sem a placa gráfica: ela não mostrou o Kasboek em um arranque anterior."
+      }
+    }
+  },
+  "auth": {
+    "welcome": "Boas-vindas ao Kasboek",
+    "welcomeBody": "O seu orçamento fica neste computador, criptografado. Primeiro, escolha como o vai desbloquear.",
+    "choosePassword": "Usar uma senha",
+    "chooseDeviceBody": "Sem senha: desbloqueie com o rosto, a impressão digital ou o PIN.",
+    "chooseImportBody": "Abrir uma exportação feita com o Kasboek, com os respectivos dados de acesso.",
+    "newPassword": "Nova senha",
+    "repeatPassword": "Repita a senha",
+    "currentPassword": "Senha atual",
+    "holdToShowPassword": "Mantenha pressionado para mostrar a senha",
+    "password": "Senha",
+    "passwordMismatch": "As senhas não coincidem.",
+    "passwordChanged": "Senha alterada.",
+    "recoveryBody": "Se esquecer a senha ou perder o celular, esta chave é a única forma de voltar a entrar. Só é mostrada uma vez.",
+    "recoveryTip1": "Anote-a em papel ou salve-a em um gerenciador de senhas.",
+    "recoveryTip2": "Não a salve em um arquivo neste computador.",
+    "recoveryTip3": "O Kasboek não a pode mostrar outra vez. Pode criar uma nova nas Configurações.",
+    "recoverySaved": "Salvei a minha chave de recuperação em um local seguro.",
+    "copied": "Copiada. Cole-a em um local seguro e depois limpe a área de transferência.",
+    "copyFailed": "Não foi possível copiar. Anote-a à mão.",
+    "totpBody": "Recomendada. Além da senha, vai digitar um código de 6 dígitos de um aplicativo no celular.",
+    "totpStep1": "Abra um aplicativo de autenticação (Microsoft Authenticator, Google Authenticator, 1Password, …).",
+    "totpStep2": "Escaneie este código ou escreva a chave.",
+    "totpStep3": "Digite o código de 6 dígitos que o aplicativo mostra",
+    "totpManual": "Não consegue escanear? Digite esta chave:",
+    "totpLater": "Pode alterar isto mais tarde em Configurações → Segurança.",
+    "qrAlt": "Código QR para o seu aplicativo de autenticação",
+    "forgot": "Esqueceu a senha?",
+    "recoveryUnlockBody": "Digite a chave de recuperação que salvou ao configurar o Kasboek. Depois vai escolher uma nova senha.",
+    "usePasswordInstead": "Usar a senha",
+    "recoveredTitle": "Escolha uma nova senha",
+    "recoveredBody": "Desbloqueou com a chave de recuperação. Escolha uma nova senha para manter o Kasboek seguro.",
+    "eraseBody": "Separa todos os dados do Kasboek neste computador e começa do zero. Tudo, inclusive as cópias de segurança, fica criptografado em quarentena por 30 dias. Nesse prazo você pode restaurar na tela de configuração com a senha original ou a chave de recuperação. Depois de 30 dias, é excluído permanentemente. Exportações e cópias salvas em outro lugar não são afetadas.",
+    "choosePasswordless": "Sem senha",
+    "ruleCommon": "Não ser uma senha comum nem conter «Kasboek»",
+    "strength": "Força da senha",
+    "weakTitle": "Escolha uma senha mais forte",
+    "weakBody": "O Kasboek agora pede senhas mais fortes para proteger os seus dados, sobretudo em cópias e exportações. Escolha uma nova para continuar.",
+    "rememberComputer": "Lembrar este computador durante 30 dias",
+    "rememberedNote": "Código de dois fatores lembrado neste computador até {{date}}.",
+    "deviceChecking": "Procurando Windows Hello ou Touch ID…",
+    "recoveryHidden": "A chave está agora oculta: procure-a onde a salvou."
+  },
+  "transfer": {
+    "hint": "Copiar a pasta de dados do Kasboek não funciona: está vinculada a este computador. Use uma exportação.",
+    "exportHint": "Um único arquivo criptografado. Só abre com Importar no Kasboek e os seus dados de acesso: senha e código, ou a chave de recuperação.",
+    "importIntro": "Escolha um arquivo .kasboek. Precisa dos dados de acesso com que foi criado.",
+    "chooseFile": "Escolher arquivo…",
+    "needsNewPassword": "Esta exportação usava o Windows Hello ou o Touch ID, que não estão disponíveis aqui. Escolha uma senha para este computador."
+  },
+  "claude": {
+    "apiKeyHint": "Salva nos seus dados criptografados. Nunca mais é mostrada.",
+    "keyHelp": "Crie uma chave na Anthropic Console e cole-a aqui. O Kasboek a verifica uma vez com a Anthropic.",
+    "checking": "Verificando…",
+    "keySaved": "Chave API salva.",
+    "csvHint": "Revisa e corrige arquivos do banco antes da importação."
+  },
+  "mcp": {
+    "hint": "Deixe os aplicativos Claude deste computador ler o seu orçamento e propor alterações enquanto o Kasboek está aberto e desbloqueado. Os números de conta e de cartão ficam ocultos para elas.",
+    "note": "Só funciona enquanto o Kasboek está aberto e desbloqueado. Cada alteração aparece aqui para a aprovar. O que o Claude lê é enviado para a Anthropic por esse aplicativo.",
+    "requestBody": "Um aplicativo Claude conectado via MCP quer fazer esta alteração:",
+    "addBody": "O Kasboek só adiciona (ou atualiza) a sua própria entrada neste arquivo. Os outros servidores e definições ficam como estão.",
+    "removeBody": "O Kasboek só remove a sua própria entrada deste arquivo.",
+    "backupNote": "Primeiro é salva uma cópia do arquivo ao lado. O Claude Desktop tem de estar fechado por completo enquanto o Kasboek se adiciona (também na área de notificação ou na barra de menus); volte a abri-lo depois."
+  },
+  "fx": {
+    "hint": "Cada conta mantém a sua própria moeda. Totais, orçamentos e patrimônio são mostrados na moeda principal, à taxa de câmbio da data de cada movimento.",
+    "noRate": "Ainda sem taxa de câmbio: estes valores ficam fora dos totais. Baixe as taxas do BCE ou adicione uma taxa.",
+    "sourceManual": "digitada",
+    "ecbHint": "Baixa a lista pública de taxas do Banco Central Europeu. Nada sobre os seus dados é enviado.",
+    "ecbLast": "Último download: {{date}}. Só é baixada a lista pública de taxas; nada sobre os seus dados é enviado.",
+    "download": "Baixar taxas",
+    "downloading": "Baixando…",
+    "rateSaved": "Taxa salva.",
+    "unconvertedHint": "Ficam fora destes totais. Adicione taxas nas Configurações."
+  },
+  "ai": {
+    "chatTitle": "Modelo do chat",
+    "chatDesc": "Responde às suas perguntas e faz o que você pede no chat.",
+    "fileTitle": "Modelo para ler arquivos",
+    "fileDesc": "Usado quando o assistente confere uma importação CSV ou lê um extrato em PDF. Aqui um modelo mais barato basta.",
+    "pdfDesc": "Usado quando o assistente lê para você o texto de um extrato em PDF. Um modelo mais barato funciona bem aqui.",
+    "defaultModel": "Padrão ({{model}})",
+    "noModelList": "Este fornecedor não lista os seus modelos. Digite o nome do modelo como o fornecedor o escreve.",
+    "reloadHint": "Use o botão de recarregar para buscar a lista de modelos.",
+    "reloadModels": "Recarregar modelos",
+    "typeModel": "Digite o nome do modelo",
+    "filterModels": "Digite para filtrar os modelos",
+    "modelsShowing_one": "Mostrando {{shown}} de {{count}} modelo",
+    "modelsShowing_other": "Mostrando {{shown}} de {{count}} modelos",
+    "clearFilter": "Limpar o filtro",
+    "noModelMatch": "Nenhum modelo corresponde",
+    "useTyped": "Usar «{{name}}»",
+    "hint": "Escolha a IA que responde na conversa do Kasboek e revisa arquivos CSV. Usa a sua própria conta e chave nesse fornecedor.",
+    "providerCloud": "Funciona em {{company}}, com a sua própria chave API e cobrança.",
+    "baseUrlLocalHint": "Deixe vazio para o predefinido ({{url}}). Altere-o se o servidor funcionar em outra porta ou computador.",
+    "keyHint": "A sua chave API da {{name}}, salva criptografada na base de dados.",
+    "keyHelp": "Crie uma chave na sua conta da {{name}} e cole-a aqui. O Kasboek a verifica uma vez com a {{name}}.",
+    "note": "Escolha um modelo que suporte ferramentas (function calling); modelos locais pequenos podem responder de forma menos confiável. As alterações propostas pelo assistente continuam aguardando a sua aprovação."
+  },
+  "accountKind": {
+    "current": "Conta corrente",
+    "cash": "Dinheiro",
+    "loan": "Empréstimo ou financiamento imobiliário"
+  },
+  "networth": {
+    "title": "Patrimônio",
+    "total": "Patrimônio",
+    "unconverted_one": "{{count}} conta não tem taxa de câmbio e não é contada. Adicione taxas em Configurações → Moedas.",
+    "unconverted_other": "{{count}} contas não têm taxa de câmbio e não são contadas. Adicione taxas em Configurações → Moedas.",
+    "history": "Patrimônio ao longo do tempo",
+    "empty": "Adicione contas e movimentos para ver o seu patrimônio crescer.",
+    "valueHelp": "Digite quanto valia a conta em um dia, tal como o seu banco ou corretora mostra. Os aportes e saques depois desse dia somam-se até digitar um novo valor.",
+    "saveValue": "Salvar valor",
+    "valueSaved": "Valor salvo.",
+    "recorded": "Valores registrados"
+  },
+  "defaultCategories": {
+    "Subscriptions": "Assinaturas",
+    "Fees & taxes": "Tarifas e impostos"
+  },
+  "sync": {
+    "hint": "Mantenha os mesmos dados em vários computadores através de uma pasta na nuvem que já usa (OneDrive, Google Drive, Dropbox, iCloud Drive). Não há servidor do Kasboek: só vão arquivos criptografados para essa pasta.",
+    "startHint": "Escolha uma pasta que o seu aplicativo de nuvem sincroniza. O Kasboek coloca lá dentro uma pasta «Kasboek sync».",
+    "joinHint": "Escolha a pasta de sincronização que outro computador já usa. Isto substitui os dados daqui; precisa da senha e do código (ou da chave de recuperação) desses dados.",
+    "risk": "Os dados criptografados ficam na sua pasta na nuvem. Se alguém entrar nessa conta, é a sua senha que os protege: mantenha-a longa e única. O acesso sem senha configura-se em cada computador."
+  },
+  "balance": {
+    "help": "Indique o saldo que o seu banco mostra (na app ou em um extrato) no fim de um dia. O Kasboek calcula o saldo da conta a partir dele e compara-o com o que esperava, assim nota-se um movimento em falta ou duplicado.",
+    "save": "Salvar saldo",
+    "recorded": "Saldos registrados",
+    "readFromCsv": "Saldo do arquivo no fim de {{date}}: {{amount}}.",
+    "saved": "Saldo bancário de {{date}} salvo.",
+    "skip": "Pular",
+    "why": "Assim o Kasboek conhece o saldo desta conta e percebe quando falta um movimento. Você também pode adicioná-lo mais tarde em Configurações → Contas."
+  },
+  "transfers": {
+    "hint": "Dinheiro que sai de uma das suas contas e o mesmo valor que entra em outra em 3 dias. Emparelhadas, as duas metades contam como transferência: nem receita nem despesa.",
+    "maybe": "mesmo valor",
+    "costSaved": "Custo de câmbio salvo",
+    "maybeFx": "valor à taxa desse dia"
+  },
+  "splits": {
+    "save": "Salvar a divisão"
+  },
+  "recurring": {
+    "subtitle": "Assinaturas, aluguel, seguros e receitas que se repetem, encontrados nos seus movimentos.",
+    "emptyBody": "Após alguns meses de movimentos, o Kasboek encontra aqui as suas assinaturas e outros custos fixos."
+  },
+  "goals": {
+    "title": "Metas de economia",
+    "subtitle": "Economize para algo e veja quanto reservar por mês.",
+    "emptyBody": "Umas férias, um carro, uma reserva: escolha um valor e uma data, e o Kasboek mostra quanto reservar por mês.",
+    "saved": "{{saved}} economizados ({{pct}}%)",
+    "perMonth": "Reserve {{amount}} por mês para o atingir até {{date}}.",
+    "target": "Valor",
+    "trackWith": "Economizado até agora",
+    "byHand": "Eu mesmo atualizo",
+    "savedSoFar": "Economizado até agora (valor)",
+    "deleteConfirm": "Excluir o objetivo «{{name}}»?"
+  },
+  "searches": {
+    "label": "Pesquisas salvas",
+    "save": "Salvar pesquisa",
+    "delete": "Excluir esta pesquisa salva"
+  },
+  "export": {
+    "csvHint": "Salvar estes movimentos como arquivo CSV (para uma folha de cálculo ou o seu contabilista)",
+    "saved_one": "{{count}} linha salva.",
+    "saved_other": "{{count}} linhas salvas.",
+    "pdfSaved": "Relatório salvo.",
+    "col": {
+      "amount": "Valor"
+    }
+  },
+  "permissions": {
+    "trustNote": "Continua a perguntar primeiro: salvar uma importação lida de um PDF e as alterações pedidas através do Claude Desktop ou do Claude Code (a não ser que você desligue isso abaixo). O assistente nunca pode alterar configurações, chaves, endereços nem as suas próprias permissões.",
+    "kind": {
+      "memory": "Lembrar"
+    },
+    "kindHint": {
+      "import": "Salvar as linhas prontas da importação aberta.",
+      "memory": "Salvar ou esquecer algo na memória do assistente. O que lembra é enviado com cada conversa."
+    }
+  },
+  "memory": {
+    "title": "O que o assistente lembra",
+    "hint": "Factos e preferências para conversas futuras, como quando recebe o salário ou em que categoria fica uma loja. Salvos cifrados só neste computador: não são sincronizados nem dados às apps Claude por MCP. São enviados a {{name}} com cada mensagem, para que os possa usar.",
+    "enabled": "Lembrar entre conversas",
+    "enabledHint": "Desligado: nada é lembrado e nada da memória é enviado. O que está salvo fica até o apagar.",
+    "items": "Lembrado: {{count}} de {{limit}}",
+    "byAssistant": "Salvo por {{name}}",
+    "save": "Salvar",
+    "noNumbers": "Sem números de conta ou cartão, senhas ou outros segredos: o Kasboek recusa números que parecem uma conta ou um cartão.",
+    "forgetAllText": "Tudo o que está lembrado ({{count}}) é apagado. Não pode ser desfeito.",
+    "refused": "O Kasboek não lembra números de conta ou de cartão. Retire o número."
+  },
+  "update": {
+    "downloadingShort": "Baixando… {{percent}} %",
+    "current": "Você tem a versão {{version}}.",
+    "downloading": "Baixando… {{percent}} % de {{size}}",
+    "readyRestart": "Baixado e verificado. O Kasboek fecha, mostra o progresso da instalação em uma janela própria e volta a abrir. Demora cerca de um minuto.",
+    "preparing": "Preparando a atualização… Primeiro uma cópia de segurança dos seus dados.",
+    "installing": "Instalando… O Kasboek fecha, mostra o progresso e volta a abrir em instantes.",
+    "helper": {
+      "waiting": "Aguardando o Kasboek fechar…",
+      "installing": "Instalando o Kasboek {{version}}…",
+      "starting": "Iniciando o Kasboek…",
+      "failed": "Não foi possível instalar a atualização. O Kasboek vai iniciar de novo.",
+      "cancelled": "A atualização foi cancelada. O Kasboek vai iniciar de novo.",
+      "notClosed": "O Kasboek não fechou a tempo, então a atualização não foi instalada. O Kasboek vai abrir de novo."
+    },
+    "ready": {
+      "dmg": "Baixado e verificado. O Kasboek abre a imagem de disco; arraste o Kasboek para Aplicações e substitua a versão antiga.",
+      "deb": "Baixado e verificado. O Kasboek abre o pacote no instalador de software."
+    },
+    "noFile": "Esta versão não tem arquivo para este computador. Baixe-o a partir da página da versão.",
+    "safety": "O Kasboek faz primeiro uma cópia de segurança dos seus dados e verifica o arquivo com a soma de verificação que o GitHub publica.",
+    "download": "Baixar",
+    "downloadSize": "Baixar ({{size}})",
+    "checking": "Procurando…",
+    "upToDate": "Você tem a versão mais recente (verificado {{when}})."
+  },
+  "welcome": {
+    "aiBody": "O assistente responde a perguntas sobre o seu dinheiro e pode fazer alterações por você, que aguardam a sua aprovação. Escolha um fornecedor de IA, ou pule esta etapa e configure-o mais tarde nas Configurações.",
+    "keySaved": "Chave salva ({{hint}}).",
+    "skip": "Pular por enquanto",
+    "next": "Próximo",
+    "updatesBody": "O Kasboek pode avisar você quando sair uma nova versão. Você decide quando a instala.",
+    "updatesPrivacy": "O Kasboek pergunta ao GitHub, onde o Kasboek é publicado, pela versão mais recente. O GitHub vê o seu endereço IP; nada sobre os seus dados é enviado. Você pode alterar isso nas Configurações.",
+    "introTitle": "Boas-vindas ao Kasboek",
+    "introBody": "Um aplicativo de orçamento que guarda as suas finanças no seu próprio computador. Algumas escolhas e pronto.",
+    "introPrivate": "Privado desde a origem",
+    "introPrivateHint": "Os seus dados são criptografados e ficam neste computador. Sem conta, sem servidor do Kasboek.",
+    "introImportHint": "Solte um arquivo CSV ou um extrato em PDF do seu banco; o Kasboek mostra cada linha antes de salvar alguma coisa.",
+    "introPlan": "Planejar e acompanhar",
+    "introPlanHint": "Orçamentos, custos fixos, metas de economia, uma visão anual e o seu patrimônio.",
+    "basicsBody": "Você pode alterar tudo isso mais tarde nas Configurações.",
+    "safetyBody": "Os dados do Kasboek estão só neste computador, por isso uma cópia de segurança em outro lugar é importante.",
+    "safetyRecovery": "Guarde a sua chave de recuperação em um lugar seguro: sem a sua senha ou essa chave ninguém consegue abrir os seus dados, nem o Kasboek.",
+    "noTour": "Pular a visita",
+    "tour": "Mostrar o aplicativo",
+    "claudeBody": "Já usa um aplicativo Claude? Pode ler o seu orçamento e propor alterações enquanto o Kasboek está aberto e desbloqueado. As alterações aguardam a sua aprovação no Kasboek. Opcional.",
+    "claudeNote": "O Kasboek só adiciona a sua própria entrada às definições do aplicativo Claude e guarda primeiro uma cópia do arquivo. Feche o Claude Desktop por completo antes de o adicionar e volte a abri-lo depois.",
+    "codeNotFound": "O Claude Code não foi encontrado neste computador. Pode configurá-lo mais tarde nas Configurações.",
+    "formatHint": "O aspeto dos valores, datas e horas. Cada parte é definida à parte nas Configurações.",
+    "ecbHint": "Para contas ou pagamentos noutras moedas: as taxas de referência diárias do Banco Central Europeu, baixadas agora e mantidas atualizadas. Só as taxas são obtidas; nada sobre si é enviado.",
+    "syncHint": "Opcional. Mantenha os mesmos dados nos seus outros computadores através de uma pasta na nuvem que já usa; só vão para lá arquivos criptografados. Também pode fazê-lo mais tarde nas Configurações."
+  },
+  "tour": {
+    "skip": "Pular",
+    "next": "Próximo",
+    "settingsHint": "Uma volta rápida por cada parte do aplicativo.",
+    "step": {
+      "overview": "Este mês de relance: receitas, despesas, o que resta nos orçamentos, avisos e os primeiros passos.",
+      "transactions": "Cada pagamento. Pesquise, filtre, defina categorias, renomeie, divida um pagamento ou junte transferências entre as suas contas.",
+      "budgets": "Defina um valor por categoria e por mês e veja quanto resta. As regras que classificam movimentos automaticamente também estão aqui.",
+      "recurring": "Assinaturas, aluguel, seguros e salário, encontrados nos seus movimentos, com o que ainda falta pagar este mês.",
+      "goals": "Economize para algo: um valor até uma data, com o que deve reservar por mês.",
+      "year": "O ano inteiro por mês e categoria, com exportação CSV e PDF para os impostos ou o contador.",
+      "import": "Traga um arquivo CSV ou um extrato em PDF do seu banco. Deixe o assistente verificá-lo antes de salvar.",
+      "lock": "Bloqueie o Kasboek quando se ausentar. Também bloqueia sozinho depois de um tempo.",
+      "importLocal": "Traga um arquivo CSV ou um extrato em PDF do seu banco. Nada é salvo até você aprovar."
+    }
+  },
+  "webdav": {
+    "intro": "Sincronize através do seu próprio servidor WebDAV: Nextcloud, ownCloud, Synology, QNAP, Koofr, pCloud ou outro. O Kasboek cria lá uma pasta «Kasboek sync»; só vão para lá arquivos criptografados. Um celular também pode sincronizar assim.",
+    "urlHint": "No Nextcloud: Arquivos → Configurações (em baixo à esquerda) → WebDAV. Tem de começar por https://, ou http:// para um servidor da sua rede doméstica.",
+    "user": "Nome de usuário",
+    "password": "Senha",
+    "passwordHint": "De preferência uma senha de aplicativo criada para o Kasboek. Fica salva nos seus dados criptografados, só neste computador."
+  },
+  "insights": {
+    "consent": {
+      "stats": "Cerca de {{tokens}} tokens · 1 solicitação · {{address}} · {{model}}"
+    }
+  }
+}

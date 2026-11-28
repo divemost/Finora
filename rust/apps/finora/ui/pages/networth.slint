@@ -1,0 +1,293 @@
+// The Net worth page (NetWorth.tsx): what there is and what is owed, the history as a line, the accounts by group with a button to
+// record a value (investments) or the bank's balance, and the dialogs for both (networth/value.slint, networth/balance.slint). The
+// global is in networth/state.slint (exported from here, where app.slint imports it).
+import { Theme, Icons, Label, Button, Card, CardHeader, PageHeader, Segmented, TrendLine, Scrollbar } from "@kb-ui";
+import { Tx } from "../tx.slint";
+import { NetworthState, AccountLine } from "networth/state.slint";
+import { ValueDialog, DeleteDialog } from "networth/value.slint";
+import { BankBalanceDialog } from "networth/balance.slint";
+import { Stat } from "year/parts.slint";
+export { NetworthState }
+
+component AccountRow inherits Rectangle {
+    in property <AccountLine> line;
+    in property <bool> last: false;
+    height: 61px;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Label {
+                text: root.line.name;
+                font-size: 13px;
+                font-weight: 500;
+                lh: 20px;
+                color: root.line.archived ? Theme.muted : Theme.text;
+                overflow: elide;
+                accessible-role: text;
+            }
+            Label {
+                text: root.line.subtitle;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                overflow: elide;
+                accessible-role: text;
+            }
+        }
+        if root.line.has-gain: VerticalLayout {
+            alignment: center;
+            Label {
+                text: Tx.tr("networth.gain");
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                horizontal-alignment: right;
+                accessible-role: text;
+            }
+            Label {
+                text: root.line.gain;
+                numeric: true;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                font-weight: 500;
+                color: root.line.gain-negative ? Theme.negative : Theme.accent;
+                horizontal-alignment: right;
+                accessible-role: text;
+            }
+        }
+        VerticalLayout {
+            width: 144px;
+            alignment: center;
+            Label {
+                text: root.line.value;
+                numeric: true;
+                font-size: 13px;
+                font-weight: 500;
+                lh: 20px;
+                horizontal-alignment: right;
+                accessible-role: text;
+            }
+            if root.line.approx != "": Label {
+                text: root.line.approx;
+                numeric: true;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                horizontal-alignment: right;
+                accessible-role: text;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                small: true;
+                variant: "ghost";
+                text: root.line.action;
+                description: root.line.owner;
+                clicked => {
+                    if (root.line.investment) {
+                        NetworthState.value-clicked(root.line.id);
+                    } else {
+                        NetworthState.balance-clicked(root.line.id);
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+export component NetworthPage inherits Rectangle {
+    property <length> content-w: min(944px, root.width - 80px);
+    background: Theme.bg;
+
+    flick := Flickable {
+        width: parent.width - 10px;
+        height: parent.height;
+        content-height: page.preferred-height + 16px + 64px;
+        interactive: false;
+        page := VerticalLayout {
+            alignment: start;
+            x: (parent.width - root.content-w) / 2;
+            y: 14px;
+            width: root.content-w;
+            PageHeader {
+                title: Tx.tr("networth.title");
+                subtitle: Tx.tr("networth.subtitle");
+            }
+            Rectangle {
+                height: 29px;
+            }
+            if NetworthState.error != "": Card {
+                height: err.preferred-height + 2px;
+                err := VerticalLayout {
+                    padding: 20px;
+                    Label {
+                        text: NetworthState.error;
+                        font-size: Theme.fs-ui;
+                        lh: Theme.lh-ui;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+            }
+            if NetworthState.error == "": HorizontalLayout {
+                spacing: 16px;
+                stat1 := Stat {
+                    label: Tx.tr("networth.total");
+                    value: NetworthState.total;
+                    hint: NetworthState.total-hint;
+                }
+                Stat {
+                    label: Tx.tr("networth.assets");
+                    value: NetworthState.assets;
+                    min-h: stat1.height;
+                }
+                Stat {
+                    label: Tx.tr("networth.debts");
+                    value: NetworthState.debts;
+                    min-h: stat1.height;
+                }
+            }
+            if NetworthState.error == "" && NetworthState.unconverted-text != "": VerticalLayout {
+                padding-top: 12px;
+                Label {
+                    text: NetworthState.unconverted-text;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.warning;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+            }
+            if NetworthState.error == "" && NetworthState.loaded: VerticalLayout {
+                Rectangle {
+                    height: 16px;
+                }
+                Card {
+                    height: chart.preferred-height + 2px;
+                    chart := VerticalLayout {
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        CardHeader {
+                            title: Tx.tr("networth.history");
+                            description: Tx.tr("networth.historyHint");
+                            Segmented {
+                                options: NetworthState.ranges;
+                                current-index: NetworthState.range-index;
+                                label: Tx.tr("networth.range");
+                                selected(i) => {
+                                    NetworthState.range-picked(i);
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            padding-top: 16px;
+                            padding-bottom: 16px;
+                            if NetworthState.points.length > 0: TrendLine {
+                                data: NetworthState.points;
+                                lo: NetworthState.lo;
+                                hi: NetworthState.hi;
+                                ticks: NetworthState.ticks;
+                                tick-texts: NetworthState.tick-texts;
+                                label: Tx.tr("networth.history");
+                                summary: NetworthState.chart-summary;
+                            }
+                            if NetworthState.points.length == 0: Label {
+                                text: Tx.tr("networth.empty");
+                                font-size: Theme.fs-body;
+                                color: Theme.muted;
+                                accessible-role: text;
+                            }
+                            if NetworthState.starts-at != "": VerticalLayout {
+                                padding-top: 8px;
+                                Label {
+                                    text: NetworthState.starts-at;
+                                    font-size: Theme.fs-xs;
+                                    lh: Theme.lh-xs;
+                                    color: Theme.muted;
+                                    wrap: word-wrap;
+                                    accessible-role: text;
+                                }
+                            }
+                        }
+                    }
+                }
+                for g in NetworthState.groups: VerticalLayout {
+                    Rectangle {
+                        height: 16px;
+                    }
+                    Card {
+                        height: grp.preferred-height + 2px;
+                        grp := VerticalLayout {
+                            x: 1px;
+                            y: 1px;
+                            width: parent.width - 2px;
+                            CardHeader {
+                                title: g.title;
+                                Rectangle {
+                                    width: total.preferred-width;
+                                    total := Label {
+                                        text: g.total;
+                                        numeric: true;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                        accessible-role: text;
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                accessible-role: list;
+                                accessible-label: g.title;
+                                for a[i] in g.accounts: AccountRow {
+                                    line: a;
+                                    last: i == g.accounts.length - 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                if NetworthState.no-accounts: VerticalLayout {
+                    padding-top: 16px;
+                    Label {
+                        text: Tx.tr("settings.noAccounts");
+                        font-size: Theme.fs-body;
+                        color: Theme.muted;
+                        accessible-role: text;
+                    }
+                }
+            }
+        }
+    }
+    Scrollbar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content-height: flick.content-height;
+        visible-height: flick.height;
+        content-y <=> flick.content-y;
+    }
+    if NetworthState.dialog == "value": ValueDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if NetworthState.dialog == "balance": BankBalanceDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if NetworthState.delete-open: DeleteDialog {
+        width: root.width;
+        height: root.height;
+    }
+}

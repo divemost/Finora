@@ -1,0 +1,63 @@
+// The dialog of the Recurring page: change the category of all payments of one fixed cost, with a rule for later ones.
+import { Theme, Label, Select, Field, Checkbox, FormDialog } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { RecurringState as S } from "state.slint";
+
+export component CategoryDialog inherits FormDialog {
+    property <int> category: S.category-index;
+    property <bool> rule: false;
+    open: true;
+    title: Tx.tr("recurring.categoryTitle");
+    primary-text: Tx.tr("recurring.categorySave");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: S.category-busy;
+    primary-enabled: S.category-changed;
+    dirty: root.category != S.category-index || root.rule;
+    dialog-width: min(480px, self.width - 48px);
+    opened => {
+        picker.focus();
+    }
+    submitted => {
+        S.category-save(root.category, root.rule && root.category > 0);
+    }
+    close-requested => {
+        S.category-close();
+    }
+    Label {
+        text: S.category-intro;
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+    Field {
+        label: Tx.tr("recurring.categoryTitle");
+        picker := Select {
+            label: Tx.tr("recurring.categoryTitle");
+            model: S.categories;
+            current-index <=> root.category;
+            selected(i) => {
+                S.category-picked(i, root.rule);
+            }
+        }
+    }
+    Checkbox {
+        text: Tx.tr("recurring.categoryRule");
+        label: Tx.tr("recurring.categoryRule");
+        enabled: root.category > 0;
+        checked: root.rule && root.category > 0;
+        toggled(on) => {
+            root.rule = on;
+            S.category-picked(root.category, on);
+        }
+    }
+    if S.reach != "": Label {
+        text: S.reach;
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-live-region: polite;
+    }
+}

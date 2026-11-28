@@ -1,0 +1,118 @@
+{
+ "name": "Every AI job operation is refused with assistant.disabled while the assistant is switched off, also with invalid input",
+ "service": true,
+ "steps": [
+  {
+   "op": "@sql",
+   "input": {
+    "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+   }
+  },
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "import.analyze",
+   "input": {
+    "fileName": "bank.csv",
+    "contentBase64": "RGF0ZTtEZXNjcmlwdGlvbjtDb3VudGVycGFydHk7QW1vdW50CjAzLzExLzIwMjY7Q2FyZCBwYXltZW50IERFTEhBSVpFIExFVVZFTiAwMi8xMSA0ODcxIDA5WFggMTIzNDtEZWxoYWl6ZTstNDUsMTAKMDUvMTEvMjAyNjtDYXJkIHBheW1lbnQgREVMSEFJWkUgTEVVVkVOIDA0LzExO0RlbGhhaXplOy0xMiwwMAowNy8xMS8yMDI2O1NhbGFyeSBOb3ZlbWJlcjtJbnZlbnRlZCBFbXBsb3llcjsyMDAwLDAwCjA4LzExLzIwMjY7TmV0ZmxpeCBzdWJzY3JpcHRpb247TmV0ZmxpeDstMTUsOTkKMDkvMTEvMjAyNjtUT1RBTCBvZiB0aGUgbW9udGg7OzE5MjYsOTEKMTAvMTEvMjAyNjtUcmFuc2ZlciB0byBzYXZpbmdzIEJFNzEwOTYxMjM0NTY3NjkgbWFpbCBqYW5AZXhhbXBsZS5vcmc7T3duIHNhdmluZ3M7LTEwMCwwMAo=",
+    "accountId": 1
+   }
+  },
+  {
+   "op": "settings.update",
+   "input": {
+    "assistantEnabled": false
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session",
+    "consent": true
+   }
+  },
+  {
+   "op": "import.assistPreview",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.assistStatus",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.assistCancel",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.pdfAssistPreview",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.pdfAssist",
+   "input": {
+    "sessionId": "$session",
+    "consent": true
+   }
+  },
+  {
+   "op": "insights.run",
+   "input": {
+    "month": "2026-11",
+    "consent": true
+   }
+  },
+  {
+   "op": "insights.status",
+   "input": {}
+  },
+  {
+   "op": "insights.cancel",
+   "input": {}
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "bad": 1
+   }
+  },
+  {
+   "op": "insights.run",
+   "input": {}
+  },
+  {
+   "op": "settings.update",
+   "input": {
+    "assistantEnabled": true
+   }
+  },
+  {
+   "op": "import.assistStatus",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "insights.status",
+   "input": {}
+  },
+  {
+   "op": "insights.cancel",
+   "input": {}
+  }
+ ]
+}

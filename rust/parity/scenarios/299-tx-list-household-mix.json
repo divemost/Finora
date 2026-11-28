@@ -1,0 +1,29 @@
+{
+  "name": "transactions.list: a mixed week: imports-like batches, edits, a search, an account filter and paging, repeated after each step",
+  "steps": [
+    {"op": "accounts.create", "input": {"name": "Main"}},
+    {"op": "accounts.create", "input": {"name": "Dollar", "currency": "USD"}},
+    {"op": "accounts.create", "input": {"name": "Savings"}},
+    {"op": "@sql", "input": {"sql": "INSERT INTO fx_rates (currency, date, per_eur, source) VALUES ('USD','2026-01-01',1.10,'ecb'),('USD','2026-04-01',1.20,'ecb'),('USD','2026-04-01',1.25,'manual')"}},
+    {"op": "@fxReload"},
+    {"op": "@sql", "input": {"sql": "INSERT INTO transactions (account_id, booking_date, amount_cents, currency, description, counterparty_name, fingerprint) VALUES (1,'2026-06-01',-1200,'EUR','Rent','Landlord','m1'),(1,'2026-06-01',-350,'EUR','Coffee','Cafe','m2'),(2,'2026-06-01',-4000,'USD','Hotel','Hotel_X','m3'),(3,'2026-06-02',150000,'EUR','Salary','Employer','m4'),(1,'2026-06-02',-999,'EUR','Books','Shop','m5')"}},
+    {"op": "transactions.list", "input": {"limit": 2}},
+    {"op": "transactions.list", "input": {"limit": 2, "offset": 2}},
+    {"op": "transactions.list", "input": {"search": "o", "limit": 3}},
+    {"op": "transactions.list", "input": {"accountId": 1, "limit": 2}},
+    {"op": "transactions.update", "input": {"id": 3, "amountCents": -8000, "description": "Hotel two nights"}},
+    {"op": "transactions.list", "input": {"limit": 2}},
+    {"op": "transactions.list", "input": {"search": "o", "limit": 3}},
+    {"op": "transactions.list", "input": {"accountId": 2}},
+    {"op": "transactions.create", "input": {"accountId": 2, "bookingDate": "2026-06-03", "amountCents": 1000, "description": "Refund"}},
+    {"op": "transactions.list", "input": {"limit": 2}},
+    {"op": "transactions.list", "input": {"search": "o", "limit": 3, "offset": 3}},
+    {"op": "transactions.list", "input": {"accountId": 2}},
+    {"op": "transactions.delete", "input": {"ids": [1]}},
+    {"op": "transactions.list", "input": {"limit": 2}},
+    {"op": "transactions.list", "input": {"search": "o", "limit": 3}},
+    {"op": "transactions.list", "input": {"accountId": 1, "limit": 2}},
+    {"op": "transactions.list", "input": {"direction": "out"}},
+    {"op": "transactions.list", "input": {"direction": "in"}}
+  ]
+}

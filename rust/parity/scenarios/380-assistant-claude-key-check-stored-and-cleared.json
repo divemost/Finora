@@ -1,0 +1,42 @@
+{
+  "name": "assistant.setKey: Claude key checked against the recorded API, stored only in secrets, hint shown; clearKey forgets it",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.anthropic.com/v1/models?limit=1",
+      "body": "{\"data\":[{\"type\":\"model\",\"id\":\"claude-sonnet-5-5\"}],\"has_more\":false,\"first_id\":null,\"last_id\":null}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "  sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1  "
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.clearKey",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.clearKey",
+      "input": {}
+    }
+  ]
+}

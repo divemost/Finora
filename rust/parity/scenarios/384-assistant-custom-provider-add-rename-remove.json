@@ -1,0 +1,111 @@
+{
+  "name": "addProvider, renameProvider, removeProvider: the new provider is used at once, the old values are saved under its id, a rename keeps the rest, removing hands over to Claude and deletes its key",
+  "service": true,
+  "http": [
+    {
+      "url": "https://llm.example.com/v1/models",
+      "body": "{\"data\":[{\"id\":\"m2\"}]}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "  Home server ",
+        "baseUrl": "http://localhost:8080/v1",
+        "chatModel": "llama-3",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.renameProvider",
+      "input": {
+        "id": "$custom",
+        "name": "Study"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "Second",
+        "baseUrl": "https://llm.example.com/v1",
+        "chatModel": "m2",
+        "csvModel": "m3"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "anthropic"
+      }
+    },
+    {
+      "op": "assistant.renameProvider",
+      "input": {
+        "id": "$custom",
+        "name": "Renamed second"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "$custom"
+      }
+    },
+    {
+      "op": "assistant.removeProvider",
+      "input": {
+        "id": "$custom"
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.removeProvider",
+      "input": {
+        "id": "$custom"
+      }
+    },
+    {
+      "op": "assistant.renameProvider",
+      "input": {
+        "id": "$custom",
+        "name": "x"
+      }
+    },
+    {
+      "op": "assistant.removeProvider",
+      "input": {
+        "id": "mistral"
+      }
+    },
+    {
+      "op": "assistant.renameProvider",
+      "input": {
+        "id": "custom",
+        "name": "x"
+      }
+    },
+    {
+      "op": "settings.get",
+      "input": {}
+    }
+  ]
+}

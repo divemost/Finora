@@ -1,0 +1,69 @@
+{
+ "name": "import.assist: the lines above the header (name, address, account number) are never sent, and a plan cannot move the header above the one found",
+ "service": true,
+ "http": [
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "status": 200,
+   "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"{\\\"mapping\\\":{\\\"headerRow\\\":0,\\\"dateOrder\\\":\\\"DMY\\\",\\\"decimal\\\":\\\",\\\",\\\"invertSign\\\":false,\\\"columns\\\":{\\\"bookingDate\\\":0,\\\"valueDate\\\":null,\\\"amount\\\":3,\\\"debit\\\":null,\\\"credit\\\":null,\\\"direction\\\":null,\\\"currency\\\":null,\\\"counterpartyName\\\":2,\\\"counterpartyIban\\\":null,\\\"communication\\\":null,\\\"bankReference\\\":null,\\\"status\\\":null,\\\"balance\\\":null,\\\"description\\\":[1]}},\\\"fixes\\\":[],\\\"groups\\\":[],\\\"rules\\\":[],\\\"notes\\\":[\\\"Moved the header up.\\\"]}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+  }
+ ],
+ "steps": [
+  {
+   "op": "@sql",
+   "input": {
+    "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+   }
+  },
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "import.analyze",
+   "input": {
+    "fileName": "bank.csv",
+    "contentBase64": "QWNjb3VudCBob2xkZXI6IEphbiBKYW5zc2VucwpLZXJrc3RyYWF0IDEsIDgwMDAgQnJ1Z2dlCklCQU4gQkU2OCA1MzkwIDA3NTQgNzAzNApEYXRlO0Rlc2NyaXB0aW9uO0NvdW50ZXJwYXJ0eTtBbW91bnQKMDMvMTEvMjAyNjtDYXJkIHBheW1lbnQgREVMSEFJWkUgTEVVVkVOIDAyLzExIDQ4NzEgMDlYWCAxMjM0O0RlbGhhaXplOy00NSwxMAowNS8xMS8yMDI2O0NhcmQgcGF5bWVudCBERUxIQUlaRSBMRVVWRU4gMDQvMTE7RGVsaGFpemU7LTEyLDAwCjA3LzExLzIwMjY7U2FsYXJ5IE5vdmVtYmVyO0ludmVudGVkIEVtcGxveWVyOzIwMDAsMDAK",
+    "accountId": 1
+   }
+  },
+  {
+   "op": "import.raw",
+   "input": {
+    "from": 0,
+    "count": 3
+   }
+  },
+  {
+   "op": "import.assistPreview",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session",
+    "consent": true
+   }
+  },
+  {
+   "op": "import.assistStatus",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "assistant.status",
+   "input": {}
+  },
+  {
+   "op": "import.current"
+  }
+ ]
+}

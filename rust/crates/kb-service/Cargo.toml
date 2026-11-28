@@ -1,0 +1,34 @@
+[package]
+name = "kb-service"
+version = "0.0.0"
+description = "AppService: the seam between the native screens and the core (operations by name, events), with a fixture and a kb-core implementation"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+flate2.workspace = true
+kb-assistant.workspace = true
+kb-core.workspace = true
+kb-crypto.workspace = true
+kb-db.workspace = true
+kb-import.workspace = true
+kb-i18n = { path = "../kb-i18n" }
+kb-mcp.workspace = true
+kb-oseal = { path = "../kb-oseal" }
+kb-pdf.workspace = true
+kb-session.workspace = true
+kb-sync.workspace = true
+kb-update.workspace = true
+rustls.workspace = true
+rustls-platform-verifier = "0.7"
+rusqlite.workspace = true
+sha2.workspace = true
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+ureq.workspace = true
+zeroize.workspace = true

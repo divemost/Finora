@@ -1,0 +1,104 @@
+{
+  "name": "With assistantEnabled off all eight assistant operations are assistant.disabled (before their input is looked at), configure with only mcpEnabled still works, and they work again when it is on",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "settings.update",
+      "input": {
+        "assistantEnabled": false
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.clearKey",
+      "input": {}
+    },
+    {
+      "op": "assistant.addProvider",
+      "input": {
+        "name": "A",
+        "baseUrl": "https://a.example.com/v1",
+        "chatModel": "m",
+        "csvModel": ""
+      }
+    },
+    {
+      "op": "assistant.renameProvider",
+      "input": {
+        "id": "custom-0123456789ab",
+        "name": "n"
+      }
+    },
+    {
+      "op": "assistant.removeProvider",
+      "input": {
+        "id": "custom-0123456789ab"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatModel": "claude-opus-5-5"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": ""
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "mcpEnabled": true
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "mcpEnabled": false,
+        "chatEffort": "low"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "mcpEnabled": "yes"
+      }
+    },
+    {
+      "op": "settings.update",
+      "input": {
+        "assistantEnabled": true
+      }
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatEffort": "high"
+      }
+    }
+  ]
+}

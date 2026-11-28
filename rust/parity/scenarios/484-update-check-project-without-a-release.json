@@ -1,0 +1,24 @@
+{
+  "name": "update.check: 404 means no release yet: none, latest null",
+  "service": true,
+  "platform": "linux",
+  "arch": "x64",
+  "exec": [],
+  "http": [
+    {
+      "url": "https://api.github.com/repos/divemost/finora/releases/latest",
+      "status": 404,
+      "body": "{\"message\": \"Not Found\"}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "update.check",
+      "input": {}
+    },
+    {
+      "op": "update.status",
+      "input": {}
+    }
+  ]
+}

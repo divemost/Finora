@@ -1,0 +1,67 @@
+{
+  "loading": {
+    "opening": "Je gegevens openen",
+    "migrating": "Je gegevens bijwerken",
+    "transactions": "Transacties laden",
+    "overview": "Het overzicht voorbereiden",
+    "unlocking": "Ontgrendelen…"
+  },
+  "native": {
+    "import": {
+      "dropTitle": "Kies hier een CSV- of XML-export",
+      "choose": "Kies een CSV- of XML-bestand…",
+      "choosePdf": "Kies een PDF-afschrift…",
+      "skipRow": "Deze rij overslaan",
+      "openTitle": "Kies een bankbestand",
+      "fileFilter": "CSV- of XML-afschrift",
+      "tooBig": "Dit bestand is groter dan {{mb}} MB.",
+      "unreadable": "Het bestand kon niet worden gelezen.",
+      "undoBatch": "De import van {{file}} ongedaan maken"
+    },
+    "notPortedTitle": "Nog niet beschikbaar in deze versie",
+    "notPortedBody": "{{page}} wordt nog naar de nieuwe native app verplaatst. Je gegevens blijven ongemoeid: open Kasboek 0.22 om deze pagina te gebruiken.",
+    "opNotPorted": "{{op}} is nog niet beschikbaar in deze versie.",
+    "holdToShowNumbers": "Houd ingedrukt om de rekeningnummers te tonen",
+    "assistantNote": "De assistent is nog niet beschikbaar in deze versie.",
+    "tx": {
+      "minus": "min",
+      "loading": "Laden",
+      "type": "Soort",
+      "allTypes": "Alle soorten",
+      "from": "Vanaf datum",
+      "to": "Tot datum",
+      "clearFilters": "Filters wissen",
+      "actionEdit": "Bewerken",
+      "actionRule": "Regel maken…",
+      "tooMany": "Selecteer hoogstens {{count}} transacties voor één actie.",
+      "ruleTitle": "Regel maken",
+      "rulePattern": "Tekst om te zoeken bij de tegenpartij",
+      "rulePreview": "{{matches}} transacties passen, {{uncategorised}} zonder categorie, {{other}} in een andere categorie.",
+      "exportCancelled": "Export geannuleerd. Er is geen bestand opgeslagen."
+    },
+    "budgets": {
+      "overAlert_one": "Over budget: {{names}}.",
+      "overAlert_other": "Over budget in {{count}} categorieën: {{names}}.",
+      "meterLabel": "{{name}}: {{spent}} uitgegeven van {{budget}}",
+      "archivedTag": "Gearchiveerd",
+      "editRule": "Regel bewerken",
+      "applyExisting": "Zet ook de transacties zonder categorie die passen in deze categorie",
+      "deleteRuleMessage": "De regel “{{rule}}” verwijderen? Transacties die hij al een categorie gaf, houden die. Dit kan niet ongedaan worden gemaakt.",
+      "ruleDeleted": "Regel verwijderd.",
+      "ruleUpdated_one": "Regel opgeslagen. Nog {{count}} transactie van een categorie voorzien.",
+      "ruleUpdated_other": "Regel opgeslagen. Nog {{count}} transacties van een categorie voorzien."
+    },
+    "networth": {
+      "deleteLabel": "Verwijder de invoer van {{date}}",
+      "deleteValueTitle": "Deze waarde verwijderen?",
+      "deleteValueMessage": "De waarde van {{name}} op {{date}} ({{amount}}) wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
+      "deleteBalanceTitle": "Dit saldo verwijderen?",
+      "deleteBalanceMessage": "Het banksaldo van {{name}} op {{date}} ({{amount}}) wordt verwijderd. Dit kan niet ongedaan worden gemaakt."
+    },
+    "about": {
+      "notices": "Licenties van derden",
+      "noticesHint": "De licenties van de bibliotheken die in Finora zitten.",
+      "noticesFailed": "De licenties konden niet worden geopend."
+    }
+  }
+}

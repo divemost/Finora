@@ -1,0 +1,78 @@
+{
+  "name": "Claude Code through a faked claude command: status from `mcp get`, add runs remove then add, remove, failures carry its output",
+  "service": true,
+  "platform": "linux",
+  "exec": [
+    {
+      "ok": false,
+      "err": "No MCP server found with name: finora"
+    },
+    {
+      "ok": true,
+      "out": "finora:\n  Scope: User config\n  Command: C:/OTHER/finora-mcp.exe\n"
+    },
+    {
+      "ok": true,
+      "out": "finora:\n  Command: $tmp/resources/FINORA-MCP --data-dir $tmp\n"
+    },
+    {
+      "ok": true
+    },
+    {
+      "ok": true,
+      "out": "Added stdio MCP server finora"
+    },
+    {
+      "ok": true
+    },
+    {
+      "ok": false,
+      "out": "partial ",
+      "err": "Failed to add\n"
+    },
+    {
+      "ok": true,
+      "out": "Removed"
+    },
+    {
+      "ok": false
+    }
+  ],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.local/bin/claude",
+        "text": ""
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeRemove",
+      "input": {}
+    },
+    {
+      "op": "mcp.codeRemove",
+      "input": {}
+    }
+  ]
+}

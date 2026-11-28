@@ -1,0 +1,132 @@
+{
+  "name": "assistant.setKey for Groq: the provider status becomes assistant.bad_key with the text for 401, 403, 404, 400, 422 and others, the provider message in brackets cut at 300 characters; assistant.models maps to assistant.models",
+  "service": true,
+  "http": [
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 401,
+      "body": "{\"error\":{\"message\":\"Invalid API Key\"}}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 403,
+      "body": "{\"error\":{\"message\":\"forbidden here\"}}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 404,
+      "body": "{\"error\":\"no such route\"}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 400,
+      "body": "{\"message\":\"bad things\"}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 422,
+      "body": "not json at all"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 418,
+      "body": "{\"error\":{\"message\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"}}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 401,
+      "body": ""
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 400,
+      "body": "{\"error\":{\"message\":null},\"message\":\"fallback\"}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 401,
+      "body": "{\"error\":{\"message\":\"expired\"}}"
+    },
+    {
+      "url": "https://api.groq.com/openai/v1/models",
+      "status": 404,
+      "body": "{\"error\":\"x\"}"
+    }
+  ],
+  "steps": [
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.setKey",
+      "input": {
+        "apiKey": "mk-5d1f9a3c7e20b84a6d13",
+        "provider": "groq"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "groq"
+      }
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.models",
+      "input": {}
+    },
+    {
+      "op": "assistant.status",
+      "input": {}
+    }
+  ]
+}

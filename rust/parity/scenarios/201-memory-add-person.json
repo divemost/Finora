@@ -1,0 +1,13 @@
+{
+  "name": "memory.add: trims and collapses spaces, source person, order by id, duplicates ignored without regard to case",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "  Prefers   short\tanswers \n "}},
+    {"op": "memory.add", "input": {"text": "prefers short answers"}},
+    {"op": "memory.add", "input": {"text": "PREFERS SHORT ANSWERS"}},
+    {"op": "memory.add", "input": {"text": "Salary on the 25th"}},
+    {"op": "memory.add", "input": {"text": "a b c　d"}},
+    {"op": "memory.add", "input": {"text": "x​y"}},
+    {"op": "memory.add", "input": {"text": "Lidl = groceries"}},
+    {"op": "memory.list"}
+  ]
+}

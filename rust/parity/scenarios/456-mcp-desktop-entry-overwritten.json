@@ -1,0 +1,74 @@
+{
+  "name": "An entry of another helper, another data folder or another key order is outdated; adding puts the current one in its place",
+  "service": true,
+  "platform": "linux",
+  "exec": [],
+  "steps": [
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\": {\"first\": {\"command\": \"f\"}, \"finora\": {\"command\": \"/elsewhere/finora-mcp\", \"args\": [\"--data-dir\", \"/elsewhere\"]}, \"last\": {}}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "mcp.desktopAdd",
+      "input": {}
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"finora\":{\"args\":[\"--data-dir\",\"$tmp\"],\"command\":\"$tmp/resources/finora-mcp\"}}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"finora\":{\"command\":\"$tmp/resources/finora-mcp\",\"args\":[\"--data-dir\",\"$tmp\"],\"env\":{}}}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"finora\":0}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    },
+    {
+      "op": "@writeFile",
+      "input": {
+        "path": "$tmp/home/.config/Claude/claude_desktop_config.json",
+        "text": "{\"mcpServers\":{\"finora\":\"text\"}}"
+      }
+    },
+    {
+      "op": "mcp.setupStatus",
+      "input": {}
+    }
+  ],
+  "readFiles": [
+    "$tmp/home/.config/Claude/claude_desktop_config.json"
+  ]
+}

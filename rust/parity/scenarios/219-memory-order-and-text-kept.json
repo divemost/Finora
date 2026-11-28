@@ -1,0 +1,13 @@
+{
+  "name": "memory: items keep their id order and the stored text is the cleaned text, not the raw one",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "zeta"}},
+    {"op": "memory.add", "input": {"text": "Alpha"}},
+    {"op": "memory.add", "input": {"text": "beta    gamma"}},
+    {"op": "memory.remember", "input": {"text": "  Delta epsilon  "}, "actor": "assistant"},
+    {"op": "memory.update", "input": {"id": 1, "text": "  zeta\t2  "}},
+    {"op": "memory.forget", "input": {"ids": [2]}},
+    {"op": "memory.add", "input": {"text": "Omega"}},
+    {"op": "memory.list"}
+  ]
+}

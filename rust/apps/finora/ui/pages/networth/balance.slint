@@ -1,0 +1,177 @@
+// The bank balance dialog (BankBalance.tsx, `BankBalanceModal`): the balances recorded from the bank for one account, each compared
+// with what Finora expected, and the form to add one. It reads and writes `NetworthState` only, so that another page can open it
+// the same way (Settings → Accounts has the same button in the renderer).
+import { Theme, Icons, Icon, Label, IconButton, Badge, AmountInput, DateInput, Field, FormDialog, Scrollbar } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { NetworthState as S } from "state.slint";
+
+// "Matches what Finora counted." in the accent colour, or the difference in the warning colour.
+component Verdict inherits Rectangle {
+    in property <string> text;
+    in property <bool> ok;
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        spacing: 6px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 3px;
+            Icon {
+                source: root.ok ? Icons.circle-check : Icons.triangle-exclamation-point;
+                size: 14px;
+                tint: root.ok ? Theme.accent : Theme.warning;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.text;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: root.ok ? Theme.accent : Theme.warning;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+            accessible-live-region: polite;
+        }
+    }
+}
+
+export component BankBalanceDialog inherits FormDialog {
+    open: true;
+    title: S.balance-title;
+    primary-text: Tx.tr("balance.save");
+    secondary-text: Tx.tr("mcp.close");
+    error: S.balance-error;
+    busy: S.balance-busy;
+    primary-enabled: S.balance-amount != "" && S.balance-date != "";
+    dirty: S.balance-amount != "";
+    dialog-width: min(560px, self.width - 48px);
+    opened => {
+        amount.focus();
+    }
+    submitted => {
+        S.balance-save();
+    }
+    close-requested => {
+        S.dialog-close();
+    }
+
+    Label {
+        text: Tx.tr("balance.help");
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Field {
+            label: S.balance-amount-label;
+            amount := AmountInput {
+                text <=> S.balance-amount;
+                label: S.balance-amount-label;
+                placeholder: "0,00";
+            }
+        }
+        Field {
+            label: Tx.tr("balance.onDate");
+            DateInput {
+                value <=> S.balance-date;
+                label: Tx.tr("balance.onDate");
+                example: S.example-date;
+                max: S.example-date;
+            }
+        }
+    }
+    if S.balance-result != "": Verdict {
+        text: S.balance-result;
+        ok: S.balance-result-ok;
+    }
+    if S.balances.length > 0: VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+        Label {
+            text: Tx.tr("balance.recorded");
+            font-size: Theme.fs-ui;
+            font-weight: 500;
+            lh: Theme.lh-ui;
+            accessible-role: text;
+        }
+        Rectangle {
+            height: min(entries.preferred-height, 220px);
+            fl := Flickable {
+                width: parent.width - 10px;
+                height: parent.height;
+                content-height: entries.preferred-height;
+                interactive: false;
+                accessible-role: list;
+                accessible-label: Tx.tr("balance.recorded");
+                entries := VerticalLayout {
+                    for b[i] in S.balances: VerticalLayout {
+                        accessible-role: list-item;
+                        accessible-label: b.date + ": " + b.amount + (b.note != "" ? ", " + b.note : "") + (b.status != "" ? ", " + b.status : "") + (b.verdict != "" ? ". " + b.verdict : "");
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            height: 32px;
+                            padding-right: 4px;
+                            spacing: 12px;
+                            Label {
+                                width: 112px;
+                                text: b.date;
+                                numeric: true;
+                                font-size: Theme.fs-ui;
+                                color: Theme.muted;
+                            }
+                            Label {
+                                horizontal-stretch: 1;
+                                text: b.amount;
+                                numeric: true;
+                                font-size: Theme.fs-ui;
+                                font-weight: 500;
+                            }
+                            if b.note != "": VerticalLayout {
+                                alignment: center;
+                                Badge {
+                                    text: b.note;
+                                }
+                            }
+                            if b.status != "": Label {
+                                text: b.status;
+                                font-size: Theme.fs-xs;
+                                color: b.status-ok ? Theme.accent : Theme.warning;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                IconButton {
+                                    icon: Icons.trash;
+                                    label: b.label;
+                                    clicked => {
+                                        S.balance-delete(i);
+                                    }
+                                }
+                            }
+                        }
+                        if b.verdict != "": HorizontalLayout {
+                            padding-left: 124px;
+                            Verdict {
+                                text: b.verdict;
+                                ok: false;
+                            }
+                        }
+                    }
+                }
+            }
+            Scrollbar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content-height: fl.content-height;
+                visible-height: fl.height;
+                content-y <=> fl.content-y;
+            }
+        }
+    }
+}

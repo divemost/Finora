@@ -1,0 +1,148 @@
+{
+  "name": "assistant.configure: switching provider saves and restores each provider's address and models, a model that cannot stop thinking gets low instead of off, permissions and the other settings are stored; the audit rows hold the parsed input",
+  "service": true,
+  "http": [],
+  "steps": [
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiChatModel": "  mistral-small-latest ",
+        "aiReasoning": "low",
+        "aiCsvReasoning": "high",
+        "aiPdfModel": "pdf-1"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "ollama",
+        "aiBaseUrl": "http://localhost:9999/v1"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "mistral"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "ollama"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "anthropic"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiProvider": "anthropic"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatModel": "claude-opus-5-5",
+        "chatEffort": "off"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatEffort": "off"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatModel": "claude-sonnet-5-5",
+        "chatEffort": "off"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "chatModel": "claude-fable-5-2"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "csvModel": "claude-opus-5-5"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "csvEffort": "off"
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "csvModel": "claude-haiku-5-5",
+        "csvEffort": "xhigh",
+        "mcpEnabled": true,
+        "pageContextEnabled": false
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "custom",
+          "rules": {
+            "memory": "allow",
+            "rules": "allow",
+            "balances": "ask"
+          },
+          "mcpAlwaysAsk": false
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "permissions": {
+          "mode": "trust",
+          "rules": {},
+          "mcpAlwaysAsk": true
+        }
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiBaseUrl": null
+      }
+    },
+    {
+      "op": "assistant.configure",
+      "input": {}
+    },
+    {
+      "op": "assistant.configure",
+      "input": {
+        "aiChatModel": "",
+        "pageContextEnabled": true,
+        "mcpEnabled": false,
+        "csvEffort": "max",
+        "aiReasoning": "default"
+      }
+    },
+    {
+      "op": "settings.get",
+      "input": {}
+    }
+  ]
+}

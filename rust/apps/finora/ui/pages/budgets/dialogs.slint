@@ -1,0 +1,438 @@
+// The dialogs of the Budgets page: the categories, the name of one, the rules, one rule, and the question before a rule is
+// deleted. Each is instantiated only while it is open; `BudgetsState.dialog` says which one (one at a time, as in the renderer,
+// where the list gives way to the form).
+import { Theme, Icons, Label, Button, IconButton, Input, Select, Field, Badge, Checkbox, FormDialog, ConfirmDialog, Scrollbar } from "@kb-ui";
+import { HoldEye } from "../../parts.slint";
+import { Tx } from "../../tx.slint";
+import { BudgetsState as S, RuleItem } from "state.slint";
+
+export component CategoriesDialog inherits FormDialog {
+    property <int> kind: 0;
+    open: true;
+    title: Tx.tr("budgets.categories");
+    primary-text: Tx.tr("budgets.add");
+    secondary-text: Tx.tr("modal.close");
+    primary-enabled: S.new-name != "";
+    dialog-width: min(560px, self.width - 48px);
+    opened => {
+        field.focus();
+    }
+    submitted => {
+        S.category-add(S.new-name, root.kind);
+    }
+    close-requested => {
+        S.dialog-close();
+    }
+
+    Rectangle {
+        height: min(S.categories.length * 41px, 328px);
+        fl := Flickable {
+            width: parent.width - 10px;
+            height: parent.height;
+            content-height: S.categories.length * 41px;
+            interactive: false;
+            accessible-role: list;
+            accessible-label: Tx.tr("budgets.categories");
+            for c[i] in S.categories: Rectangle {
+                y: i * 41px;
+                height: 41px;
+                HorizontalLayout {
+                    padding-right: 4px;
+                    spacing: 8px;
+                    Label {
+                        horizontal-stretch: 1;
+                        text: c.name;
+                        font-size: Theme.fs-body;
+                        color: c.archived ? Theme.muted : Theme.text;
+                        overflow: elide;
+                        accessible-role: text;
+                    }
+                    if c.archived: Label {
+                        text: c.archived-tag;
+                        font-size: Theme.fs-xs;
+                        color: Theme.muted;
+                        accessible-role: text;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Badge {
+                            text: c.kind;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            small: true;
+                            variant: "ghost";
+                            text: Tx.tr("budgets.renameShort");
+                            description: c.owner;
+                            clicked => {
+                                S.category-rename(i);
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            small: true;
+                            variant: "ghost";
+                            text: c.archive-text;
+                            description: c.owner;
+                            clicked => {
+                                S.category-toggle(i);
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: i == S.categories.length - 1 ? transparent : Theme.border;
+                }
+            }
+        }
+        Scrollbar {
+            x: parent.width - self.width;
+            height: parent.height;
+            content-height: fl.content-height;
+            visible-height: fl.height;
+            content-y <=> fl.content-y;
+        }
+    }
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        field := Input {
+            horizontal-stretch: 1;
+            text <=> S.new-name;
+            label: Tx.tr("budgets.newCategory");
+            placeholder: Tx.tr("budgets.newCategory");
+        }
+        Select {
+            width: 144px;
+            label: Tx.tr("budgets.kind");
+            model: S.kinds;
+            current-index <=> root.kind;
+        }
+    }
+}
+
+export component RenameDialog inherits FormDialog {
+    property <string> value: S.rename-start;
+    open: true;
+    title: Tx.tr("budgets.renameShort");
+    primary-text: Tx.tr("budgets.renameShort");
+    secondary-text: Tx.tr("settings.cancel");
+    primary-enabled: root.value != "";
+    busy: S.busy;
+    opened => {
+        field.focus();
+    }
+    submitted => {
+        S.rename-submit(root.value);
+    }
+    close-requested => {
+        S.rename-cancel();
+    }
+    Field {
+        label: Tx.tr("budgets.rename");
+        field := Input {
+            label: Tx.tr("budgets.rename");
+            text <=> root.value;
+        }
+    }
+}
+
+component RuleLine inherits Rectangle {
+    in property <RuleItem> item;
+    in property <bool> reveal: false;
+    in property <bool> last: false;
+    callback up();
+    callback down();
+    callback edit();
+    callback remove();
+    height: 41px;
+    HorizontalLayout {
+        padding-right: 4px;
+        spacing: 4px;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Label {
+                text: root.item.when;
+                font-size: Theme.fs-ui;
+                color: Theme.muted;
+                accessible-role: text;
+            }
+            Label {
+                horizontal-stretch: 1;
+                text: "“" + (root.reveal ? root.item.pattern-shown : root.item.pattern-hidden) + "” →";
+                font-size: Theme.fs-ui;
+                overflow: elide;
+                accessible-role: text;
+            }
+            Label {
+                text: root.item.category;
+                font-size: Theme.fs-ui;
+                font-weight: 500;
+                accessible-role: text;
+            }
+        }
+        IconButton {
+            icon: Icons.arrow-up;
+            label: Tx.tr("budgets.moveUp");
+            description: root.item.label;
+            enabled: root.item.can-up;
+            size: 28px;
+            icon-size: 14px;
+            clicked => {
+                root.up();
+            }
+        }
+        IconButton {
+            icon: Icons.arrow-down;
+            label: Tx.tr("budgets.moveDown");
+            description: root.item.label;
+            enabled: root.item.can-down;
+            size: 28px;
+            icon-size: 14px;
+            clicked => {
+                root.down();
+            }
+        }
+        IconButton {
+            icon: Icons.pencil;
+            label: Tx.tr("settings.edit");
+            description: root.item.label;
+            size: 28px;
+            icon-size: 14px;
+            clicked => {
+                root.edit();
+            }
+        }
+        IconButton {
+            icon: Icons.trash-2;
+            label: Tx.tr("transactions.delete");
+            description: root.item.label;
+            danger: true;
+            size: 28px;
+            icon-size: 14px;
+            clicked => {
+                root.remove();
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: root.last ? transparent : Theme.border;
+    }
+}
+
+export component RulesDialog inherits FormDialog {
+    property <bool> reveal: !S.hide-numbers || eye.held;
+    open: true;
+    title: Tx.tr("budgets.rules");
+    primary-text: Tx.tr("budgets.addRule");
+    secondary-text: Tx.tr("modal.close");
+    dialog-width: min(640px, self.width - 48px);
+    submitted => {
+        S.rule-new();
+    }
+    close-requested => {
+        S.dialog-close();
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        Label {
+            horizontal-stretch: 1;
+            text: Tx.tr("budgets.rulesHint");
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+        eye := HoldEye {
+            visible: S.hide-numbers;
+            width: self.visible ? 32px : 0px;
+            label: S.eye-label;
+        }
+    }
+    if S.rules.length == 0: Label {
+        text: Tx.tr("budgets.noRules");
+        font-size: Theme.fs-ui;
+        color: Theme.muted;
+        accessible-role: text;
+    }
+    if S.rules.length > 0: Rectangle {
+        height: min(S.rules.length * 41px, 288px);
+        fl := Flickable {
+            width: parent.width - 10px;
+            height: parent.height;
+            content-height: S.rules.length * 41px;
+            interactive: false;
+            accessible-role: list;
+            accessible-label: Tx.tr("budgets.rules");
+            for r[i] in S.rules: RuleLine {
+                y: i * 41px;
+                item: r;
+                reveal: root.reveal;
+                last: i == S.rules.length - 1;
+                up => {
+                    S.rule-move(i, -1);
+                }
+                down => {
+                    S.rule-move(i, 1);
+                }
+                edit => {
+                    S.rule-edit(i);
+                }
+                remove => {
+                    S.rule-delete(i);
+                }
+            }
+        }
+        Scrollbar {
+            x: parent.width - self.width;
+            height: parent.height;
+            content-height: fl.content-height;
+            visible-height: fl.height;
+            content-y <=> fl.content-y;
+        }
+    }
+    if S.rules.length > 1: Label {
+        text: Tx.tr("budgets.rulesOrder");
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+}
+
+export component RuleFormDialog inherits FormDialog {
+    property <string> pattern: S.rule-pattern-start;
+    property <int> field: S.rule-field-start;
+    property <int> match: S.rule-match-start;
+    property <int> category: S.rule-category-start;
+    property <bool> apply: S.rule-apply-start;
+    property <bool> iban: root.field == 3;
+    open: true;
+    title: S.rule-editing ? Tx.tr("native.budgets.editRule") : Tx.tr("budgets.addRule");
+    primary-text: S.rule-editing ? Tx.tr("settings.save") : Tx.tr("budgets.addRule");
+    secondary-text: Tx.tr("settings.cancel");
+    primary-enabled: root.pattern.character-count >= 2 && root.category >= 0;
+    busy: S.busy;
+    dialog-width: min(560px, self.width - 48px);
+    opened => {
+        first.focus();
+    }
+    submitted => {
+        S.rule-save(root.pattern, root.field, root.match, root.category, root.apply);
+    }
+    close-requested => {
+        S.rules-back();
+    }
+
+    Field {
+        label: Tx.tr("budgets.whenText");
+        first := Input {
+            label: Tx.tr("budgets.whenText");
+            text <=> root.pattern;
+            placeholder: root.iban ? "BE68 5390 0754 7034" : "Delhaize";
+            edited(t) => {
+                S.rule-changed(t, root.field, root.match, root.category);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Field {
+            horizontal-stretch: 1;
+            label: Tx.tr("budgets.appearsIn");
+            Select {
+                label: Tx.tr("budgets.appearsIn");
+                model: S.rule-fields;
+                current-index <=> root.field;
+                selected(i) => {
+                    S.rule-changed(root.pattern, i, root.match, root.category);
+                }
+            }
+        }
+        if !root.iban: Field {
+            horizontal-stretch: 1;
+            label: Tx.tr("budgets.howMatch");
+            Select {
+                label: Tx.tr("budgets.howMatch");
+                model: S.rule-matches;
+                current-index <=> root.match;
+                selected(i) => {
+                    S.rule-changed(root.pattern, root.field, i, root.category);
+                }
+            }
+        }
+    }
+    if root.iban: Label {
+        text: Tx.tr("budgets.ibanHint");
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+    Field {
+        label: Tx.tr("budgets.putIn");
+        Select {
+            label: Tx.tr("budgets.putIn");
+            model: S.rule-categories;
+            current-index <=> root.category;
+            selected(i) => {
+                S.rule-changed(root.pattern, root.field, root.match, i);
+            }
+        }
+    }
+    Checkbox {
+        text: Tx.tr("native.budgets.applyExisting");
+        checked <=> root.apply;
+    }
+    if S.rule-preview != "": VerticalLayout {
+        spacing: 2px;
+        Label {
+            text: S.rule-preview;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: text;
+            accessible-live-region: polite;
+        }
+        if (S.hide-numbers ? S.rule-examples-hidden : S.rule-examples-shown) != "": Label {
+            text: S.hide-numbers ? S.rule-examples-hidden : S.rule-examples-shown;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            color: Theme.muted;
+            overflow: elide;
+            accessible-role: text;
+        }
+    }
+}
+
+export component RuleDeleteDialog inherits ConfirmDialog {
+    open: true;
+    title: Tx.tr("transactions.delete");
+    message: S.rule-delete-message;
+    confirm-text: Tx.tr("transactions.delete");
+    cancel-text: Tx.tr("settings.cancel");
+    destructive: true;
+    confirmed => {
+        S.rule-delete-confirmed();
+    }
+    close-requested => {
+        S.rules-back();
+    }
+}

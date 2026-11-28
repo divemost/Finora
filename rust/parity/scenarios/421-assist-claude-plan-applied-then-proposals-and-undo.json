@@ -1,0 +1,76 @@
+{
+ "name": "import.assist with Claude: a valid plan is applied, the rule is proposed, Apply and Undo work, the consent is recorded",
+ "service": true,
+ "http": [
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "status": 200,
+   "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"Looking at the rows. \"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"sig-1\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"{\\\"mapping\\\":null,\\\"fixes\\\":[{\\\"index\\\":4,\\\"action\\\":\\\"skip\\\",\\\"bookingDate\\\":null,\\\"amountCents\\\":null,\\\"description\\\":null,\\\"reason\\\":\\\"total line\\\"},{\\\"index\\\":5,\\\"action\\\":\\\"fix\\\",\\\"bookingDate\\\":null,\\\"amountCents\\\":null,\\\"description\\\":\\\"Transfer to savings\\\",\\\"reason\\\":\\\"clean text\\\"}],\\\"groups\\\":[{\\\"group\\\":0,\\\"categoryId\\\":3,\\\"name\\\":\\\"Delhaize\\\",\\\"description\\\":\\\"Card payment, Leuven\\\"},{\\\"group\\\":1,\\\"categoryId\\\":12,\\\"name\\\":\\\"Invented Employer\\\",\\\"description\\\":null},{\\\"group\\\":2,\\\"categoryId\\\":null,\\\"name\\\":\\\"Netflix\\\",\\\"description\\\":\\\"Streaming\\\"}],\\\"rules\\\":[{\\\"group\\\":0,\\\"field\\\":\\\"counterparty\\\",\\\"match\\\":\\\"contains\\\",\\\"pattern\\\":\\\"DELHAIZE\\\",\\\"categoryId\\\":3}],\\\"notes\\\":[\\\"Checked the file.\\\",\\\"Skipped the total.\\\"]}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+  }
+ ],
+ "steps": [
+  {
+   "op": "@sql",
+   "input": {
+    "sql": "INSERT INTO secrets (key, value) VALUES ('anthropicApiKey', 'sk-ant-api03-Qm4ZtR8vLx2NcB7yWd9HfKe1')"
+   }
+  },
+  {
+   "op": "accounts.create",
+   "input": {
+    "name": "Checking",
+    "bank": "Invented Bank",
+    "currency": "EUR",
+    "iban": "BE68539007547034"
+   }
+  },
+  {
+   "op": "import.analyze",
+   "input": {
+    "fileName": "bank.csv",
+    "contentBase64": "RGF0ZTtEZXNjcmlwdGlvbjtDb3VudGVycGFydHk7QW1vdW50CjAzLzExLzIwMjY7Q2FyZCBwYXltZW50IERFTEhBSVpFIExFVVZFTiAwMi8xMSA0ODcxIDA5WFggMTIzNDtEZWxoYWl6ZTstNDUsMTAKMDUvMTEvMjAyNjtDYXJkIHBheW1lbnQgREVMSEFJWkUgTEVVVkVOIDA0LzExO0RlbGhhaXplOy0xMiwwMAowNy8xMS8yMDI2O1NhbGFyeSBOb3ZlbWJlcjtJbnZlbnRlZCBFbXBsb3llcjsyMDAwLDAwCjA4LzExLzIwMjY7TmV0ZmxpeCBzdWJzY3JpcHRpb247TmV0ZmxpeDstMTUsOTkKMDkvMTEvMjAyNjtUT1RBTCBvZiB0aGUgbW9udGg7OzE5MjYsOTEKMTAvMTEvMjAyNjtUcmFuc2ZlciB0byBzYXZpbmdzIEJFNzEwOTYxMjM0NTY3NjkgbWFpbCBqYW5AZXhhbXBsZS5vcmc7T3duIHNhdmluZ3M7LTEwMCwwMAo=",
+    "accountId": 1
+   }
+  },
+  {
+   "op": "import.assist",
+   "input": {
+    "sessionId": "$session",
+    "consent": true
+   }
+  },
+  {
+   "op": "import.assistStatus",
+   "input": {
+    "sessionId": "$session"
+   }
+  },
+  {
+   "op": "assistant.status",
+   "input": {}
+  },
+  {
+   "op": "import.current"
+  },
+  {
+   "op": "settings.get"
+  },
+  {
+   "op": "import.checkUndo",
+   "input": {
+    "sessionId": "$session",
+    "part": "names"
+   }
+  },
+  {
+   "op": "import.checkUndo",
+   "input": {
+    "sessionId": "$session",
+    "part": "all"
+   }
+  },
+  {
+   "op": "import.current"
+  }
+ ]
+}

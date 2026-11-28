@@ -1,0 +1,19 @@
+{
+  "name": "memory: runs of 13 or more digits are refused, with one space or hyphen between digits",
+  "steps": [
+    {"op": "memory.add", "input": {"text": "card 4111 1111 1111 1111"}},
+    {"op": "memory.add", "input": {"text": "4111-1111-1111-1111"}},
+    {"op": "memory.add", "input": {"text": "4111111111111"}},
+    {"op": "memory.add", "input": {"text": "411111111111"}},
+    {"op": "memory.add", "input": {"text": "1 2 3 4 5 6 7 8 9 0 1 2 3"}},
+    {"op": "memory.add", "input": {"text": "1 2 3 4 5 6 7 8 9 0 1 2 a 3"}},
+    {"op": "memory.add", "input": {"text": "1234  5678  9012  3456"}},
+    {"op": "memory.add", "input": {"text": "1234 5678 9012 -3456"}},
+    {"op": "memory.add", "input": {"text": "12-34-56-78-90-12-3"}},
+    {"op": "memory.add", "input": {"text": "phone 0612345678 and 0698765432"}},
+    {"op": "memory.add", "input": {"text": "٠١٢٣٤٥٦٧٨٩٠١٢٣"}},
+    {"op": "memory.add", "input": {"text": "１２３４５６７８９０１２３"}},
+    {"op": "memory.add", "input": {"text": "12345678901234567890"}},
+    {"op": "memory.list"}
+  ]
+}

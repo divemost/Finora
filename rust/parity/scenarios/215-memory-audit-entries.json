@@ -1,0 +1,17 @@
+{
+  "name": "memory: every mutating call is logged with the actor and the parsed input; list and failed calls are not",
+  "steps": [
+    {"op": "memory.list"},
+    {"op": "memory.add", "input": {"text": "  logged   text  "}, "actor": "user"},
+    {"op": "memory.remember", "input": {"text": "by the assistant"}, "actor": "assistant"},
+    {"op": "memory.update", "input": {"id": 1, "text": "edited"}, "actor": "user"},
+    {"op": "memory.update", "input": {"id": 9, "text": "x"}},
+    {"op": "memory.forget", "input": {"ids": [2, 7]}, "actor": "assistant"},
+    {"op": "memory.setEnabled", "input": {"enabled": false}, "actor": "system"},
+    {"op": "memory.remember", "input": {"text": "refused while off"}, "actor": "assistant"},
+    {"op": "memory.forgetAll", "actor": "user"},
+    {"op": "memory.forgetAll", "actor": "assistant"},
+    {"op": "memory.list", "actor": "assistant"},
+    {"op": "memory.add", "input": {"text": "a b"}, "actor": "system"}
+  ]
+}

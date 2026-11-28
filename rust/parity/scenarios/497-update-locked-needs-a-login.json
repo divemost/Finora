@@ -1,0 +1,40 @@
+{
+  "name": "update.* need a login: nothing is asked of GitHub while locked, and openPage opens nothing",
+  "service": true,
+  "platform": "linux",
+  "arch": "x64",
+  "exec": [],
+  "http": [],
+  "steps": [
+    {
+      "op": "@lock"
+    },
+    {
+      "op": "update.status",
+      "input": {}
+    },
+    {
+      "op": "update.check",
+      "input": {}
+    },
+    {
+      "op": "update.download",
+      "input": {}
+    },
+    {
+      "op": "update.install",
+      "input": {}
+    },
+    {
+      "op": "update.openPage",
+      "input": {}
+    },
+    {
+      "op": "@unlock"
+    },
+    {
+      "op": "update.status",
+      "input": {}
+    }
+  ]
+}
