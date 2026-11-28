@@ -4,7 +4,7 @@
 //!
 //! | OS | Seal | Blob | Where the key lives |
 //! |---|---|---|---|
-//! | Windows | [`dpapi::DpapiSeal`] | `KBD1 \|\| DPAPI blob` (user scope, entropy `kasboek:oseal:dpapi:v1`) | the user's DPAPI master key |
+//! | Windows | [`dpapi::DpapiSeal`] | `KBD1 \|\| DPAPI blob` (user scope, entropy `finora:oseal:dpapi:v1`) | the user's DPAPI master key |
 //! | macOS | [`wrap::WrapKeySeal`] over [`keychain::MacKeychain`] | `KBK1 \|\| iv(12) \|\| ct \|\| tag(16)`, AES-256-GCM | Keychain item `Finora Wrap Key` / `Finora` |
 //! | Linux | [`wrap::WrapKeySeal`] over [`secret_service::SecretService`] | as macOS | Secret Service item `service=Finora`, `account=wrap-key` |
 //!

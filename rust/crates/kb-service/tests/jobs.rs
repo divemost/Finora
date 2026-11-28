@@ -179,10 +179,10 @@ fn a_name_registered_twice_is_a_programming_error() {
 
 #[test]
 fn the_fake_desktop_answers_from_its_queue_and_remembers_the_calls() {
-    let desktop = FakeDesktop::new(vec![Some(PathBuf::from("/tmp/out.csv")), None, Some(PathBuf::from("/tmp/in.kasboek"))]);
+    let desktop = FakeDesktop::new(vec![Some(PathBuf::from("/tmp/out.csv")), None, Some(PathBuf::from("/tmp/in.finora"))]);
     assert_eq!(desktop.save_file("Export", "a.csv", &[("CSV", &["csv"])]), Some(PathBuf::from("/tmp/out.csv")));
     assert_eq!(desktop.open_file("Open", &[]), None);
-    assert_eq!(desktop.pick_folder("Folder"), Some(PathBuf::from("/tmp/in.kasboek")));
+    assert_eq!(desktop.pick_folder("Folder"), Some(PathBuf::from("/tmp/in.finora")));
     assert_eq!(desktop.pick_folder("Folder"), None, "an empty queue cancels");
     assert!(desktop.open_path(Path::new("/tmp")) && desktop.open_url("https://example.org"));
     assert_eq!(

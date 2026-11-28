@@ -82,9 +82,9 @@ mod tests {
         Hkdf::<Sha256>::new(Some(&salt), &ikm).expand(&(0xf0u8..=0xf9).collect::<Vec<_>>(), &mut okm).unwrap();
         assert_eq!(hex::encode(okm), "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865");
         // Our wrapper takes a string info: a plain ASCII case is checked against the same primitive.
-        let ours = hkdf(&ikm, &salt, "kasboek:slot");
+        let ours = hkdf(&ikm, &salt, "finora:slot");
         let mut direct = [0u8; 32];
-        Hkdf::<Sha256>::new(Some(&salt), &ikm).expand(b"kasboek:slot", &mut direct).unwrap();
+        Hkdf::<Sha256>::new(Some(&salt), &ikm).expand(b"finora:slot", &mut direct).unwrap();
         assert_eq!(*ours, direct);
     }
 }

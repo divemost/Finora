@@ -1,5 +1,5 @@
 {
-  "note": "Invented known-answer fixtures made by the TypeScript core. The keys and passwords protect nothing real. Regenerate with gen-fixtures.spec.ts.",
+  "note": "Invented known-answer fixtures made by the TypeScript side (finora-format.ts and the reference core). The keys and passwords protect nothing real. Regenerate with gen-fixtures.spec.ts.",
   "dbKeyHex": "5a5a5a5a5a5a5a5a00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff",
   "masterHex": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
   "password": "invented fixture password ✓",
@@ -26,8 +26,8 @@
       "keyHex": "51aa8134521b366d53a8ab2195383e6d23a296891f3d32f7a857a87a559a35a6"
     },
     "hkdf": {
-      "info": "kasboek:slot",
-      "keyHex": "78f3f8b8a91ea7345cf5c4b3379d24e9011efe788e1f293935981b84bca07877"
+      "info": "finora:slot",
+      "keyHex": "c414f3c44e24a7545d6d18a0d90ca232262d20c5ea63b2bd9dd3d989a6adfb72"
     },
     "saltHex": "000102030405060708090a0b0c0d0e0f",
     "password": "invented fixture password ✓"
@@ -39,11 +39,11 @@
         "m": 131072,
         "t": 3,
         "p": 4,
-        "salt": "whdzF6sU6pnGuWYBQb6q9w=="
+        "salt": "huAF4qBQ7tOI0uXOAchpxg=="
       },
       "sealed": {
-        "iv": "Om1vyVVw/t4ZDaO7",
-        "ct": "tIM+6bDO6J71g7x/5l7M+6O0ZcX9NPQ4FwQ7vnr2GkUL9J530/qytMZC9BHdjKaw"
+        "iv": "ADiOIWwMVi7hLvJ6",
+        "ct": "X75WAtXcMMVWDv3Z6eoN2pTDnTZVpLY6ayXHu09Q5M+EWHZhwBi9nZYeqAe08HDd"
       }
     },
     "passwordCheap": {
@@ -52,21 +52,21 @@
         "m": 64,
         "t": 1,
         "p": 1,
-        "salt": "NwQKauTBWCmMQp95bO0gwA=="
+        "salt": "jg8BqoCI+K/eOhsoRFqbzQ=="
       },
       "sealed": {
-        "iv": "BQkYF2aD/9NUUzGT",
-        "ct": "NXFnelfhEu3J203Bn6Bw/epjIFRfb7CKd8JlxEDyhzHzMYJnGSniW1X0A4dW6D3N"
+        "iv": "ijZYZ/2v1Vu7Io6o",
+        "ct": "Wn3NpIg+b7TderHrs813SUKJP1T/T0Sii0/hGs8B4ME7KOy9d78PWesCRZ+YC9c9"
       }
     },
     "recovery": {
       "kdf": {
         "name": "hkdf",
-        "salt": "oCqBiOwHbOLZdQw+5SgkEw=="
+        "salt": "rJ2oZg6r76bC8EQAknrSUA=="
       },
       "sealed": {
-        "iv": "kMCmAy/K9VOcZprc",
-        "ct": "WaC9ZpwLgMtXIgCbDnmTlM5iv9BEvwM65Gr2XGpAX9txeiaIJsAO6qw2l3CiLh83"
+        "iv": "pQmQcH5sESmH+ZhO",
+        "ct": "mQfvV5w/emasBDM4nnN8nDL3cCd8ovClXdIExCqQNm4pU/JpWUeKfYBUxml0cfOy"
       }
     },
     "scrypt": {
@@ -78,8 +78,8 @@
         "salt": "oKGio6SlpqeoqaqrrK2urw=="
       },
       "sealed": {
-        "iv": "FplOxpyrJtmpwxMw",
-        "ct": "eOPf4z4ZXORUNazco+CCZRM4nqimP8ApsXbNh54gWPvZBSUc3jsc8ArVww0fjF08"
+        "iv": "Ysl+fm4D7rw1UDsX",
+        "ct": "+/xq7oLfqGS1nn09zTYR12WpiwaqI3ZLL+S0DVXbyQDG+61MJZMjXDqp9G9GJ5yD"
       }
     }
   },
@@ -92,8 +92,8 @@
       }
     },
     "sealed": {
-      "iv": "SkzipOejvE26znU6",
-      "ct": "s2mZWfgL6fewoSKPJni6KeN2KZPK8sv7mz0iUXY3gNMXX4dHjcUtgNsXFMbOnGbyigtq0yXsKW93G7RSfenTGZ7eO/gtgQB6RDRb8wtDtFb8PIibTquFKabThqmo1Kl6gtyZoiS4IxRmQ8SrBlrObogqmieWlo4vqpDgoNJEqtYvouykYfQj2WnIUqmHvQ6WR2F4+6mGAiFUhfTeqWB4"
+      "iv": "MUaJhAsA+VBrtx+w",
+      "ct": "krCIffQq8L5QRrL3lXLHfPSbYTllB7803iWW8f76k5xjzt7yjNsSn8EqMyDgFDDE0Svh3QXzWu6pv3v5r7DpLKlH/1hodrCUWbeS4i3nZGzHxS7f82S+8NaD+zyA/x0mRDgpSUUvULZ6/UKlxPfmv0FIcVnGMeEEe2Y9fGPihgVatYH750R4AnyBkNBwjcPftJWvRJ1hNFmeXK7OkHPt"
     }
   },
   "totp": {
@@ -126,8 +126,8 @@
     ]
   },
   "transfer": {
-    "file": "export.kasboek",
-    "file2fa": "export-2fa.kasboek",
+    "file": "export.finora",
+    "file2fa": "export-2fa.finora",
     "dbSha256": "1318c8d6eaff3bca27a4a123330186191f1e023e32786965069e112857499e5a",
     "appVersion": "0.0.0-fixture",
     "schemaVersion": 1,

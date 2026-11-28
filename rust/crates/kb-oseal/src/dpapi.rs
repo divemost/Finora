@@ -10,7 +10,7 @@ use kb_session::seal::{OsSeal, SEAL_OS_NATIVE};
 use zeroize::Zeroizing;
 
 pub const DPAPI_MAGIC: &[u8; 4] = b"KBD1";
-pub const ENTROPY: &[u8] = b"kasboek:oseal:dpapi:v1";
+pub const ENTROPY: &[u8] = b"finora:oseal:dpapi:v1";
 
 pub trait DpapiApi: Send + Sync {
     fn protect(&self, plain: &[u8], entropy: Option<&[u8]>) -> Result<Vec<u8>, OsealError>;

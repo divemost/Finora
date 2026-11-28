@@ -1,7 +1,7 @@
 //! A seal made of a random 32-byte wrap key that lives in the operating system's secret store (macOS Keychain, Linux
 //! Secret Service) and AES-256-GCM. The store is behind [`SecretStore`] so the logic is tested with a fake.
 //!
-//! Blob: `"KBK1" || iv(12) || ciphertext || tag(16)`, AAD `kasboek:oseal:wrap:v1` (the `kb_crypto::aead` layout, as the
+//! Blob: `"KBK1" || iv(12) || ciphertext || tag(16)`, AAD `finora:oseal:wrap:v1` (the `kb_crypto::aead` layout, as the
 //! test `FileSeal` uses). The wrap key is created on the first `seal`, only when none exists (never replaced); a lost
 //! key means `auth.other_device`, like a copied data folder. A key that is in the store when no native account exists
 //! yet (see [`WrapKeySeal::replacing_stale_key`]) was not made for this data and is deleted and made again, not adopted.
@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use zeroize::Zeroizing;
 
 pub const WRAP_MAGIC: &[u8; 4] = b"KBK1";
-const WRAP_LABEL: &str = "kasboek:oseal:wrap:v1";
+const WRAP_LABEL: &str = "finora:oseal:wrap:v1";
 
 /// The two secrets Finora keeps in the store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

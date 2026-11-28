@@ -1,16 +1,16 @@
-// File codec parity: .kasboek export/backup (KASBOEK2, src/core/transfer-format.ts) and .kbsync (KBSYNC1,
-// src/core/sync-file.ts), between the TypeScript core and kb-crypto (through kb-cli). Invented data only.
+// File codec parity: .finora export/backup (FINORA02, written and read by the independent finora-format.ts) and .kbsync (KBSYNC1,
+// src/core/sync-file.ts, which has no brand in it), between the TypeScript side and kb-crypto (through kb-cli). A file of the other app
+// (the reference writes Kasboek's bytes) is refused. Invented data only.
 import { randomBytes } from 'node:crypto'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createAccount, setPasswordless, setTwoFactor, type AccountData, type Vault } from '@core/account'
+import type { AccountData, Vault } from '@core/account'
 import { openDatabase } from '@core/database'
-import { setPasswordKdfForTests, type Slot } from '@core/crypto'
 import { openSyncFile, sealSyncFile } from '@core/sync-file'
-import { encodeTransfer, openTransfer, readTransferHeader, type TransferHeader } from '@core/transfer-format'
 import { totpAt } from '@core/totp'
+import { CHEAP_COST, createAccount, encodeTransfer, openTransfer, readTransferHeader, setPasswordless, setTwoFactor, type TransferHeader } from './finora-format'
 import { CliError, KEY_HEX, SCHEMA_VERSION, cli, openAtSchema, seed, tempDir } from './helpers'
 
 const tmp = tempDir()
@@ -27,9 +27,7 @@ let recoveryKey: string
 let dbFile: Buffer
 
 beforeAll(async () => {
-  setPasswordKdfForTests({ m: 64, t: 1, p: 1 })
-  const created = await createAccount({ mode: 'password', password: PASSWORD, dbKey: KEY_HEX })
-  setPasswordKdfForTests(null)
+  const created = await createAccount({ mode: 'password', password: PASSWORD, dbKey: KEY_HEX, cost: CHEAP_COST })
   ;({ account, master, vault, recoveryKey } = created)
   // A real, still-encrypted database as the payload.
   const db = openAtSchema(file('payload.db'), KEY_HEX, SCHEMA_VERSION)
@@ -42,8 +40,8 @@ const encode = (acc: AccountData, v: Vault, kind: 'export' | 'backup' = 'export'
   encodeTransfer({ kind, account: acc, master, vault: v, dbFile, appVersion: '0.0.0-parity', schemaVersion: SCHEMA_VERSION })
 
 const rustOpen = (f: Buffer, cred: string[], now = Date.now() / 1000) => {
-  writeFileSync(file('in.kasboek'), f)
-  return cli(['transfer-open', file('in.kasboek'), file('out.db'), String(now), ...cred])
+  writeFileSync(file('in.finora'), f)
+  return cli(['transfer-open', file('in.finora'), file('out.db'), String(now), ...cred])
 }
 const rustCode = (f: Buffer, cred: string[]): string => {
   try {
@@ -65,7 +63,7 @@ const tsCode = async (f: Buffer, cred: Cred): Promise<string> => {
 }
 const toCli = (cred: Cred): string[] => ('recoveryKey' in cred ? ['recovery', cred.recoveryKey] : cred.code ? ['password', cred.password, cred.code] : ['password', cred.password])
 
-describe('.kasboek written by TS, read by Rust', () => {
+describe('.finora written by TS, read by Rust', () => {
   it('opens with the password: same header, master key, vault and database bytes', async () => {
     const f = encode(account, vault, 'backup')
     const r = rustOpen(f, ['password', PASSWORD])
@@ -126,19 +124,21 @@ describe('.kasboek written by TS, read by Rust', () => {
     }
     cases.push(['changed tag', flip(good, -1), { password: PASSWORD }])
     cases.push(['changed payload', flip(good, good.length - 40), { password: PASSWORD }])
+    // The other app's files, early and current: not Finora's.
     cases.push(['KASBOEK1', Buffer.concat([Buffer.from('KASBOEK1'), randomBytes(64)]), { password: PASSWORD }])
-    cases.push(['not a kasboek file', randomBytes(200), { password: PASSWORD }])
-    cases.push(['too short', Buffer.from('KASBOEK2'), { password: PASSWORD }])
+    cases.push(['KASBOEK2', Buffer.concat([Buffer.from('KASBOEK2'), good.subarray(8)]), { password: PASSWORD }])
+    cases.push(['not a finora file', randomBytes(200), { password: PASSWORD }])
+    cases.push(['too short', Buffer.from('FINORA02'), { password: PASSWORD }])
     const withHeader = (header: Buffer | string, tail = 32): Buffer => {
       const h = Buffer.from(header)
       const len = Buffer.alloc(4)
       len.writeUInt32BE(h.length)
-      return Buffer.concat([Buffer.from('KASBOEK2'), len, h, randomBytes(tail)])
+      return Buffer.concat([Buffer.from('FINORA02'), len, h, randomBytes(tail)])
     }
-    cases.push(['header length 0', Buffer.concat([Buffer.from('KASBOEK2'), Buffer.alloc(4), randomBytes(40)]), { password: PASSWORD }])
+    cases.push(['header length 0', Buffer.concat([Buffer.from('FINORA02'), Buffer.alloc(4), randomBytes(40)]), { password: PASSWORD }])
     cases.push(['header over 64 KiB', withHeader(Buffer.alloc(64 * 1024 + 1, 0x20)), { password: PASSWORD }])
     cases.push(['header exactly 64 KiB but not JSON', withHeader(Buffer.alloc(64 * 1024, 0x20)), { password: PASSWORD }])
-    cases.push(['header longer than the file', Buffer.concat([Buffer.from('KASBOEK2'), Buffer.from([0, 0, 1, 0]), Buffer.from('{}')]), { password: PASSWORD }])
+    cases.push(['header longer than the file', Buffer.concat([Buffer.from('FINORA02'), Buffer.from([0, 0, 1, 0]), Buffer.from('{}')]), { password: PASSWORD }])
     cases.push(['newer format', withHeader('{"format":3}'), { password: PASSWORD }])
     cases.push(['header not JSON', withHeader('not json'), { password: PASSWORD }])
     // A header edited inside a valid file: the associated data no longer matches.
@@ -160,7 +160,7 @@ describe('.kasboek written by TS, read by Rust', () => {
   })
 })
 
-describe('.kasboek written by Rust, read by TS', () => {
+describe('.finora written by Rust, read by TS', () => {
   const spec = (over: Record<string, unknown> = {}) => {
     writeFileSync(
       file('spec.json'),
@@ -178,8 +178,8 @@ describe('.kasboek written by Rust, read by TS', () => {
         ...over
       })
     )
-    cli(['transfer-make', file('spec.json'), file('payload.db'), file('rust.kasboek')])
-    return readFileSync(file('rust.kasboek'))
+    cli(['transfer-make', file('spec.json'), file('payload.db'), file('rust.finora')])
+    return readFileSync(file('rust.finora'))
   }
 
   it('TS opens it with the password and with the recovery key', async () => {

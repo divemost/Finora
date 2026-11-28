@@ -127,7 +127,7 @@ impl<'a> Crypto<'a> {
 
 fn remember_mac(master: &[u8; 32], until: &str) -> String {
     let mut mac = Hmac::<Sha256>::new_from_slice(master).expect("HMAC takes keys of any length");
-    mac.update(format!("kasboek:remember2fa:{until}").as_bytes());
+    mac.update(format!("finora:remember2fa:{until}").as_bytes());
     base64_encode(&mac.finalize().into_bytes())
 }
 

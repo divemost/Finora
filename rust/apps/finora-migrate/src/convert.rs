@@ -39,8 +39,7 @@ pub enum Refusal {
 impl From<TransferError> for Refusal {
     fn from(e: TransferError) -> Self {
         match e {
-            TransferError::OldFormat => Self::EarlyVersion,
-            TransferError::NotKasboek => Self::NotKasboek,
+            TransferError::NotFinora => Self::NotKasboek,
             TransferError::Unsupported => Self::NewerFormat,
             TransferError::WrongCredentials => Self::WrongCredentials,
             TransferError::NeedsRecovery => Self::NeedsRecovery,

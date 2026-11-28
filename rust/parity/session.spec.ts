@@ -25,6 +25,7 @@ import { totpAt } from '@core/totp'
 import { contract } from '@shared/contract'
 import { checkPassword } from '@shared/password'
 import { fromTs, toTs } from './brand'
+import * as finora from './finora-format'
 import { tempDir } from './helpers'
 
 const SEAL_KEY = Buffer.from('42'.repeat(32), 'hex')
@@ -60,17 +61,17 @@ vi.mock('../../src/main/security/device-auth', () => ({
   verifyDeviceUser: async () => mock.device.verify
 }))
 
-// The test seal both sides share: AES-256-GCM, blob = iv(12) || ciphertext || tag(16), AAD "kasboek:fileseal".
+// The test seal both sides share: AES-256-GCM, blob = iv(12) || ciphertext || tag(16), AAD "finora:fileseal".
 const seal = {
   encrypt(s: string): Buffer {
     const iv = randomBytes(12)
     const c = createCipheriv('aes-256-gcm', SEAL_KEY, iv)
-    c.setAAD(Buffer.from('kasboek:fileseal'))
+    c.setAAD(Buffer.from('finora:fileseal'))
     return Buffer.concat([iv, c.update(s, 'utf8'), c.final(), c.getAuthTag()])
   },
   decrypt(b: Buffer): string {
     const d = createDecipheriv('aes-256-gcm', SEAL_KEY, b.subarray(0, 12))
-    d.setAAD(Buffer.from('kasboek:fileseal'))
+    d.setAAD(Buffer.from('finora:fileseal'))
     d.setAuthTag(b.subarray(b.length - 16))
     return Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]).toString('utf8')
   }
@@ -234,13 +235,15 @@ function readAccount(dir: string): AccountData | null {
 }
 
 /** The account with everything random masked, and the vault opened with the known password or recovery key. */
-async function accountShape(dir: string, secret: string): Promise<unknown> {
+/** `side` says whose labels the account was written with: the TypeScript reference's own, or Finora's (finora-format.ts). */
+async function accountShape(dir: string, secret: string, side: 'ts' | 'rust'): Promise<unknown> {
+  const [open, unseal] = side === 'ts' ? [openSlot, openVault] : [finora.openSlot, finora.openVault]
   const account = readAccount(dir)
   if (!account) return null
   const copy = JSON.parse(JSON.stringify(account)) as any
-  const masterKey = account.slots.password ? await openSlot(account.slots.password, secret, 'password') : Buffer.from(account.slots.device!, 'base64')
+  const masterKey = account.slots.password ? await open(account.slots.password, secret, 'password') : Buffer.from(account.slots.device!, 'base64')
   expect(masterKey).not.toBeNull()
-  const vault = openVault(masterKey!, account.vault)
+  const vault = unseal(masterKey!, account.vault)
   expect(vault.dbKey).toMatch(/^[0-9a-f]{64}$/)
   for (const slot of [copy.slots.password, copy.slots.recovery]) {
     if (!slot) continue
@@ -259,7 +262,7 @@ async function both(script: Script, secret = PW): Promise<{ ts: StepResult[]; ru
   const ts = await runTs(tsDir, script)
   const rust = runRust(rustDir, script)
   expect(mask(rust)).toEqual(mask(ts))
-  expect(await accountShape(rustDir, secret)).toEqual(await accountShape(tsDir, secret))
+  expect(await accountShape(rustDir, secret, 'rust')).toEqual(await accountShape(tsDir, secret, 'ts'))
   return { ts, rust, tsDir, rustDir }
 }
 

@@ -11,7 +11,7 @@ Rust 1.97 (`rust-version` in `Cargo.toml`; CI pins 1.97.0). Licence of the works
 |---|---|
 | `Cargo.toml` | Workspace: shared package fields and dependency versions, the `[patch.crates-io]` that makes rusqlite link sqlite3mc, the release profile (LTO, strip, one codegen unit, abort on panic). |
 | `crates/kb-sqlite3mc-sys` | The database engine: sqlite3mc 2.4.0 / SQLite 3.53.4, vendored, built with `cc`. See its `VENDOR.md`. Named `libsqlite3-sys` so the patch applies. |
-| `crates/kb-crypto` | Key slots (Argon2id, legacy scrypt, HKDF recovery), vault seal, TOTP, recovery key, base32/base64/hex, and the `.kasboek` (KASBOEK2) and `.kbsync` (KBSYNC1) codecs. Port of `src/core/{crypto,totp,account,transfer-format,sync-file}.ts`. Keys are `Zeroizing`; errors are typed and carry the TypeScript error codes. |
+| `crates/kb-crypto` | Key slots (Argon2id, legacy scrypt, HKDF recovery), vault seal, TOTP, recovery key, base32/base64/hex, and the `.finora` (FINORA02) and `.kbsync` (KBSYNC1) codecs. Port of `src/core/{crypto,totp,account,transfer-format,sync-file}.ts`. Keys are `Zeroizing`; errors are typed and carry the TypeScript error codes. |
 | `crates/kb-db` | The storage boundary. `Store` trait, `SqliteStore` on sqlite3mc, open/unlock sequence of `src/core/database.ts`, the 15 migrations (same SQL), sync tables and triggers, the `fx()` SQL function, integrity check, `VACUUM INTO`, canonical dump for the conformance tests, and `Queries`: the typed reads and writes behind the business operations. All SQL lives here. No business logic. |
 | `crates/kb-core` | M2, slices 1 and 2. The op table of all 154 operations with their flags, `dispatch(core, op, input, actor)` (locked refusal, zod-like input validation, audit log), `AppError`, `Actor`, injected `Clock` and `Rng`, and the ported operations: accounts, categories, settings, prefs, saved searches, transactions (list, create, edit, splits, bulk), balances, valuations, exchange rates; slice 2: rules, budgets, summaries (month, year, review), net worth, alerts, goals, recurring payments, transfers. 68 of 154 operations are ported (slice 3a adds the import operations for CSV and CAMT); the others answer `op.not_ported`. No SQL: it depends on `kb-db`'s traits. `contract.json` is generated from the TypeScript sources. |
 | `crates/kb-import` | M2 slice 3a. The import engine without storage: CSV decoding (`encoding_rs`), delimiter/header/column detection, normalising, amounts, fingerprints, duplicate detection against a `Ledger`, reconciliation, the safe XML reader and the CAMT.052/053/054 reader. Port of `src/core/csv`, `src/core/camt`, `fingerprint.ts` and the pure parts of `import.ts`. The session and the operations are in `kb-core::import`. |
@@ -40,7 +40,7 @@ npx vitest run --config rust/parity/vitest.config.ts                  # needs th
 - The parity suite runs the app's own TypeScript code (`src/core`, with better-sqlite3-multiple-ciphers and hash-wasm)
   against `kb-cli`, in both directions: databases at schema 1 to 15 (Rust migrates a TS-made file and the canonical dump
   equals TS's migration of the same file, and the reverse), password, recovery and scrypt slots, the vault seal, TOTP
-  (RFC 6238 vectors), `.kasboek` and `.kbsync` files, `fx()` results, wrong keys and refusals.
+  (RFC 6238 vectors), `.finora` and `.kbsync` files, `fx()` results, wrong keys and refusals.
 - The scenario suite (`parity/scenarios.spec.ts`) runs every file of `parity/scenarios/*.json` and a seeded household of about
   2,000 transactions through the app's own `dispatch` (`src/main/ipc.ts`, with Electron and the session mocked) and through
   `kb-cli scenario`, on a fresh invented encrypted database with a fixed clock (UTC), and diffs every op result and a dump of
@@ -61,7 +61,7 @@ npx vitest run --config rust/parity/vitest.config.ts                  # needs th
 
 ## Fixtures
 
-`parity/fixtures/` holds known-answer files made by the TypeScript core: slots, a vault, two `.kasboek` files, a
+`parity/fixtures/` holds known-answer files made by the TypeScript core: slots, a vault, two `.finora` files, a
 `.kbsync` file, databases at schema 1, 15 and schema 1 migrated by TS, and `kat.json` with the keys and expected
 answers. Everything is invented and protects nothing real. They are committed, and only regenerated when a format
 changes on purpose:

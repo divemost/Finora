@@ -71,9 +71,9 @@ impl OsSeal for Unsupported {
     }
 }
 
-const FILE_SEAL_LABEL: &str = "kasboek:fileseal";
+const FILE_SEAL_LABEL: &str = "finora:fileseal";
 
-/// A seal with a key held by the test: AES-256-GCM, blob = `iv(12) || ciphertext || tag(16)`, AAD `kasboek:fileseal`.
+/// A seal with a key held by the test: AES-256-GCM, blob = `iv(12) || ciphertext || tag(16)`, AAD `finora:fileseal`.
 /// The parity tests give the TypeScript `safeStorage` mock the same scheme, so files cross-open. Not for real use.
 pub struct FileSeal {
     key: Zeroizing<[u8; 32]>,

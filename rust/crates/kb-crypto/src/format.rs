@@ -20,10 +20,10 @@ pub struct FormatIds {
 
 /// What this app writes and reads.
 pub const FINORA: FormatIds = FormatIds {
-    magic: b"KASBOEK2",
-    file_info: "kasboek:file:v2",
-    slot_hkdf: "kasboek:slot",
-    slot_password: "kasboek:slot:password",
-    slot_recovery: "kasboek:slot:recovery",
-    vault: "kasboek:vault",
+    magic: b"FINORA02",
+    file_info: "finora:file:v2",
+    slot_hkdf: "finora:slot",
+    slot_password: "finora:slot:password",
+    slot_recovery: "finora:slot:recovery",
+    vault: "finora:vault",
 };
