@@ -300,7 +300,7 @@ fn erase_moves_the_data_aside_and_restore_brings_it_back() {
     let f = Fixture::new();
     let (mut s, _) = setup_password(&f);
     std::fs::create_dir(f.dir.path().join("safety-backups")).unwrap();
-    std::fs::write(f.dir.path().join("safety-backups/a.kasboek"), b"x").unwrap();
+    std::fs::write(f.dir.path().join("safety-backups/a.finora"), b"x").unwrap();
     s.erase().unwrap();
     assert_eq!(s.status().state, "setup");
     let erased = s.status().erased;
@@ -318,7 +318,7 @@ fn erase_moves_the_data_aside_and_restore_brings_it_back() {
     s.restore_erased_data(&names[1]).unwrap();
     assert_eq!(s.status().state, "locked");
     s.unlock(&pw_input(PW)).unwrap();
-    assert!(f.dir.path().join("safety-backups/a.kasboek").exists());
+    assert!(f.dir.path().join("safety-backups/a.finora").exists());
 }
 
 #[test]

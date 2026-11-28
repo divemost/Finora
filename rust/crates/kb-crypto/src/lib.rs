@@ -1,9 +1,10 @@
-//! Finora crypto, a byte-compatible port of src/core/{crypto,totp,account,transfer-format,sync-file}.ts.
+//! Finora crypto, a port of src/core/{crypto,totp,account,transfer-format,sync-file}.ts. The layouts and the algorithms are the same; the
+//! magic and the labels of the export file, the slots and the vault are Finora's own ([`format`]), the `.kbsync` file has none.
 //!
 //! - [`aead`]: AES-256-GCM with a label as associated data, HKDF-SHA256.
 //! - [`slot`]: key slots (password Argon2id, legacy scrypt, recovery HKDF); [`recovery`]: the recovery key format.
 //! - [`vault`]: the vault seal. [`totp`]: RFC 6238 codes. [`encoding`]: base32, base64, hex.
-//! - [`transfer`]: the `.kasboek` export file (KASBOEK2). [`syncfile`]: the `.kbsync` file (KBSYNC1).
+//! - [`transfer`]: the `.finora` export file (FINORA02). [`syncfile`]: the `.kbsync` file (KBSYNC1).
 //!
 //! Keys live in `Zeroizing` buffers. No I/O and no clock: callers pass times in. Errors are typed and carry the
 //! `AppError` code the TypeScript core uses.

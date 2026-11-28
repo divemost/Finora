@@ -1,5 +1,5 @@
 //! Service operations: backup.* (src/main/transfer/service.ts, ipc.ts), and the automatic backup the scheduler runs. The
-//! backups are exports of kind `backup` in a folder the person chose, named `finora-backup-<local time>.kasboek`; old ones
+//! backups are exports of kind `backup` in a folder the person chose, named `finora-backup-<local time>.finora`; old ones
 //! are thinned out by tier (`kb_core::backup_tiers`). Only files with such a name are ever listed, read or deleted.
 use super::transfer::{describe, encode_current, json_string, write_atomic, write_transfer};
 use crate::jobs::{JobCtx, ServiceTable};

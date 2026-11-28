@@ -3,9 +3,11 @@
 // All secrets are invented.
 import { scryptSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { sealVault, openVault, type Vault } from '@core/account'
-import { PASSWORD_KDF, base32Decode, base32Encode, makeSlot, openSlot, seal, setPasswordKdfForTests, slotNeedsUpgrade, type Slot } from '@core/crypto'
+import type { Vault } from '@core/account'
+import { base32Decode, base32Encode, slotNeedsUpgrade } from '@core/crypto'
 import { hotp, newRecoveryKey, normalizeRecoveryKey, otpauthUri, totpAt, verifyTotp } from '@core/totp'
+import { fromTs } from './brand'
+import { PASSWORD_COST, makeSlot, openSlot, openVault, seal, sealVault, type Slot } from './finora-format'
 import { CliError, cli } from './helpers'
 
 const MASTER = Buffer.from('11'.repeat(32), 'hex')
@@ -37,10 +39,8 @@ describe('password slot', () => {
     ['several lanes', { m: 256, t: 2, p: 4 }]
   ] as const) {
     it(`TS makes it, Rust opens it (${label})`, async () => {
-      setPasswordKdfForTests(cost)
-      const slot = await makeSlot(MASTER, PASSWORD, 'password')
-      setPasswordKdfForTests(null)
-      expect(slot.kdf).toMatchObject({ name: 'argon2id', ...(cost ?? PASSWORD_KDF) })
+      const slot = await makeSlot(MASTER, PASSWORD, 'password', cost ?? PASSWORD_COST)
+      expect(slot.kdf).toMatchObject({ name: 'argon2id', ...(cost ?? PASSWORD_COST) })
       expect(rustOpen('password', PASSWORD, slot)).toBe(MASTER.toString('hex'))
       expect(rustOpen('password', 'pässfi Zoë 1', slot)).toBe(MASTER.toString('hex')) // already NFKC
       expect(rustOpen('password', PASSWORD + 'x', slot)).toBeNull()
@@ -48,7 +48,7 @@ describe('password slot', () => {
     })
 
     it(`Rust makes it, TS opens it (${label})`, async () => {
-      const c = cost ?? PASSWORD_KDF
+      const c = cost ?? PASSWORD_COST
       const slot = cli<Slot>(['slot-make', 'password', MASTER.toString('hex'), PASSWORD, String(c.m), String(c.t), String(c.p)])
       expect(slot.kdf).toMatchObject({ name: 'argon2id', ...c })
       expect(Object.keys(slot.kdf)).toEqual(['name', 'm', 't', 'p', 'salt'])
@@ -58,12 +58,12 @@ describe('password slot', () => {
   }
 
   it('the default cost is what the plan says', () => {
-    expect(PASSWORD_KDF).toEqual({ m: 131072, t: 3, p: 4 })
+    expect(PASSWORD_COST).toEqual({ m: 131072, t: 3, p: 4 })
   })
 
   it('both sides refuse costs above the caps with the same code', async () => {
     const salt = Buffer.alloc(16, 1).toString('base64')
-    const sealed = seal(MASTER, MASTER, 'kasboek:slot:password')
+    const sealed = seal(MASTER, MASTER, 'finora:slot:password')
     const refused: Slot['kdf'][] = [
       { name: 'argon2id', m: 1024 * 1024 + 1, t: 1, p: 1, salt },
       { name: 'argon2id', m: 64, t: 11, p: 1, salt },
@@ -110,7 +110,7 @@ describe('legacy scrypt slot', () => {
   const salt = Buffer.from('000102030405060708090a0b0c0d0e0f', 'hex')
   const make = (secret: string, N = 16384, r = 8, p = 1): Slot => ({
     kdf: { name: 'scrypt', N, r, p, salt: salt.toString('base64') },
-    sealed: seal(scryptSync(secret.normalize('NFKC'), salt, 32, { N, r, p, maxmem: 256 * 1024 * 1024 }), MASTER, 'kasboek:slot:password')
+    sealed: seal(scryptSync(secret.normalize('NFKC'), salt, 32, { N, r, p, maxmem: 256 * 1024 * 1024 }), MASTER, 'finora:slot:password')
   })
 
   it('opens in Rust, and is flagged for an upgrade on both sides', async () => {
@@ -199,7 +199,7 @@ describe('TOTP', () => {
   })
 
   it('otpauth URI is built like the app builds it (checked in TS; Rust has the same string in its unit test)', () => {
-    expect(otpauthUri('ABC')).toBe('otpauth://totp/Kasboek%3AKasboek?secret=ABC&issuer=Kasboek&algorithm=SHA1&digits=6&period=30')
+    expect(fromTs(otpauthUri('ABC'))).toBe('otpauth://totp/Finora%3AFinora?secret=ABC&issuer=Finora&algorithm=SHA1&digits=6&period=30')
   })
 })
 

@@ -2,11 +2,7 @@
 // frozen) still says Kasboek in every text, file name, key and URL it writes. Scenarios and expectations are written in Finora
 // terms: `toTs` turns what goes to the TypeScript side into its own words, and `fromTs` turns what comes back into Finora's, so
 // that the two sides are compared like with like. Case is kept (Finora/finora/FINORA).
-//
-// What is not renamed yet, because the Rust side still uses the old bytes of the file formats: the extension `.kasboek` and the
-// error code `transfer.not_kasboek`. They are kept as they are in both directions.
 const OLD = 'Kasboek'
-const KEEP = [new RegExp(`\\.${OLD.toLowerCase()}(?![\\w-])`, 'g'), new RegExp(`not_${OLD.toLowerCase()}`, 'g')]
 
 const VARIANTS: [string, string][] = [
   ['Finora', OLD],
@@ -15,11 +11,9 @@ const VARIANTS: [string, string][] = [
 ]
 
 function swap(text: string, forward: boolean): string {
-  const kept: string[] = []
   let out = text
-  for (const re of KEEP) out = out.replace(re, (m) => `\u0001${kept.push(m) - 1}\u0001`)
   for (const [finora, old] of VARIANTS) out = out.split(forward ? finora : old).join(forward ? old : finora)
-  return out.replace(/\u0001(\d+)\u0001/g, (_, i) => kept[Number(i)]!)
+  return out
 }
 
 function map<T>(value: T, forward: boolean): T {

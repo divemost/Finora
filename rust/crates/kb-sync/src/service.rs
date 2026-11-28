@@ -7,7 +7,7 @@
 //! Finora sync/group.json                 which sync group this is (no secrets)
 //! Finora sync/<device>/c-<seq>.kbsync     one computer's changes, in order
 //! Finora sync/<device>/state.kbsync       that computer's name, last seen, progress
-//! Finora sync/<device>/snapshot.kasboek   its latest full copy, to join from
+//! Finora sync/<device>/snapshot.finora   its latest full copy, to join from
 //! ```
 //!
 //! Change and state files are AES-256-GCM encrypted with a random sync key that lives inside the encrypted database (so it reaches
@@ -62,7 +62,7 @@ pub trait Host {
     fn transport(&self) -> &dyn Transport;
     /// The folder picker; `None` when the person cancelled.
     fn pick_folder(&self, title: &str) -> Option<PathBuf>;
-    /// A `.kasboek` export of the live data without the assistant's memory and tips, which stay on this computer.
+    /// A `.finora` export of the live data without the assistant's memory and tips, which stay on this computer.
     fn export_snapshot(&self) -> SyncResult<Vec<u8>>;
     /// Reads the header of a snapshot for Import and hands back the `PickedTransfer` (with a token for the file).
     fn describe_join(&self, file: &Path) -> SyncResult<Value>;
@@ -376,7 +376,7 @@ fn remove_join_leftovers(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let middle = name.strip_prefix("join-").and_then(|n| n.strip_suffix(".kasboek"));
+        let middle = name.strip_prefix("join-").and_then(|n| n.strip_suffix(".finora"));
         if middle.is_some_and(|m| !m.is_empty() && m.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase() || b == b'-')) {
             let _ = fs::remove_file(entry.path());
         }
@@ -663,7 +663,7 @@ impl SyncService {
         let mut best: Option<(String, f64)> = None;
         for device in list_devices(&*store)? {
             check(host)?;
-            if let Some(snap) = store.list(&device)?.into_iter().find(|e| e.name == "snapshot.kasboek") {
+            if let Some(snap) = store.list(&device)?.into_iter().find(|e| e.name == "snapshot.finora") {
                 if best.as_ref().is_none_or(|(_, time)| snap.mtime > *time) {
                     best = Some((device, snap.mtime));
                 }
@@ -674,10 +674,10 @@ impl SyncService {
         let (device, _) = best.ok_or_else(no_snapshot)?;
         // Import reads a file: a folder's snapshot directly, a downloaded one from a temporary copy.
         let (file, tmp) = match &place {
-            Place::Folder(folder) => (Path::new(folder).join(SYNC_DIR).join(&device).join("snapshot.kasboek"), None),
+            Place::Folder(folder) => (Path::new(folder).join(SYNC_DIR).join(&device).join("snapshot.finora"), None),
             Place::WebDav { .. } => {
-                let data = store.read(&format!("{device}/snapshot.kasboek"), MAX_SNAPSHOT)?.ok_or_else(no_snapshot)?;
-                let file = host.data_dir().join(format!("join-{}.kasboek", uuid()));
+                let data = store.read(&format!("{device}/snapshot.finora"), MAX_SNAPSHOT)?.ok_or_else(no_snapshot)?;
+                let file = host.data_dir().join(format!("join-{}.finora", uuid()));
                 let mut options = fs::OpenOptions::new();
                 options.write(true).create_new(true);
                 #[cfg(unix)]
@@ -944,7 +944,7 @@ impl SyncService {
             // The assistant’s memory, the hidden tips and the tips the assistant wrote stay on this computer: a computer that joins
             // starts without them.
             let bytes = host.export_snapshot()?;
-            store.write(&format!("{me}/snapshot.kasboek"), &bytes)?;
+            store.write(&format!("{me}/snapshot.finora"), &bytes)?;
             drop(bytes);
             let mut applied = cursors.clone();
             applied.insert(me.clone(), Value::from(seq));

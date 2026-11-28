@@ -2,7 +2,7 @@
   "name": "transfer.pick of a file that is not there and of a file that is not an export",
   "service": true,
   "dialogs": [
-    "$tmp/missing.kasboek",
+    "$tmp/missing.finora",
     "$tmp/finora.db"
   ],
   "steps": [

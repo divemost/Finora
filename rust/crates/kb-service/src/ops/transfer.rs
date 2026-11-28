@@ -115,7 +115,7 @@ fn session_error(e: kb_session::SessionError) -> AppError {
     AppError::new(&e.code, e.message)
 }
 
-/// The `finora-export-<stamp>.kasboek` of the save dialog.
+/// The `finora-export-<stamp>.finora` of the save dialog.
 pub(crate) fn export_file_name(now_ms: i64, zone: &dyn LocalZone) -> String {
     format!("finora-export-{}.{TRANSFER_EXTENSION}", stamp(now_ms, zone))
 }
@@ -638,7 +638,7 @@ mod tests {
     fn pick_of(dir: &Path, age: Duration) -> Picked {
         Picked {
             data_dir: dir.to_owned(),
-            path: dir.join("f.kasboek"),
+            path: dir.join("f.finora"),
             len: 1,
             modified: None,
             head: [0; 32],
@@ -684,9 +684,9 @@ mod tests {
     #[test]
     fn writers_use_their_own_partial_file_and_leave_none() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("finora-backup-x.kasboek");
+        let file = dir.path().join("finora-backup-x.finora");
         // A planted file with the old fixed name is not in the way, and is not followed.
-        std::fs::write(dir.path().join("finora-backup-x.kasboek.partial"), b"planted").unwrap();
+        std::fs::write(dir.path().join("finora-backup-x.finora.partial"), b"planted").unwrap();
         std::thread::scope(|s| {
             for i in 0..4u8 {
                 let file = &file;

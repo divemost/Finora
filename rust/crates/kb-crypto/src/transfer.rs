@@ -1,12 +1,12 @@
-//! Finora export / backup file (.kasboek), format 2. Byte-compatible port of src/core/transfer-format.ts.
+//! Finora export / backup file (.finora), format 2. The layout is that of src/core/transfer-format.ts; the magic and the labels are Finora's own, so the two never open each other's files.
 //!
 //! ```text
-//! "KASBOEK2" | uint32 BE header length | header JSON | ciphertext | 16-byte GCM tag
+//! "FINORA02" | uint32 BE header length | header JSON | ciphertext | 16-byte GCM tag
 //! ```
 //!
 //! The payload (u32 vault length, vault JSON, still-encrypted database) is sealed with
-//! HKDF(master, header.salt, "kasboek:file:v2"), the names being those of [`FormatIds`]. The magic, length and header bytes are the associated data, so the
-//! header cannot be changed. The reader uses the header bytes exactly as written.
+//! HKDF(master, header.salt, "finora:file:v2"), the names being those of [`FormatIds`]. The magic, length and header bytes are the
+//! associated data, so the header cannot be changed. The reader uses the header bytes exactly as written.
 use crate::aead::{hkdf, TAG_LEN};
 use crate::encoding::base64_decode;
 use crate::error::CryptoError;
@@ -24,7 +24,7 @@ use thiserror::Error;
 use zeroize::Zeroizing;
 
 const MAX_HEADER: usize = 64 * 1024;
-pub const TRANSFER_EXTENSION: &str = "kasboek";
+pub const TRANSFER_EXTENSION: &str = "finora";
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -135,10 +135,8 @@ pub struct TransferContents {
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum TransferError {
-    #[error("This backup was made by an early test version and can't be imported.")]
-    OldFormat,
     #[error("This file is not a Finora export.")]
-    NotKasboek,
+    NotFinora,
     #[error("This file is damaged.")]
     Corrupt,
     #[error("This file was made by a newer version of Finora.")]
@@ -157,8 +155,7 @@ impl TransferError {
     /// The `AppError` code of the TypeScript core.
     pub fn code(&self) -> &'static str {
         match self {
-            Self::OldFormat => "transfer.old_format",
-            Self::NotKasboek => "transfer.not_kasboek",
+            Self::NotFinora => "transfer.not_finora",
             Self::Corrupt | Self::Tampered => "transfer.corrupt",
             Self::Unsupported => "transfer.unsupported",
             Self::WrongCredentials => "transfer.wrong_credentials",
@@ -228,7 +225,7 @@ struct Parts<'a> {
 fn split<'a>(ids: &FormatIds, file: &'a [u8]) -> Result<Parts<'a>, TransferError> {
     let magic = ids.magic;
     if file.len() < magic.len() + 4 || file[..magic.len()].ct_eq(magic).unwrap_u8() == 0 {
-        return Err(if file.starts_with(b"KASBOEK1") { TransferError::OldFormat } else { TransferError::NotKasboek });
+        return Err(TransferError::NotFinora);
     }
     let header_len = u32::from_be_bytes(file[magic.len()..magic.len() + 4].try_into().expect("4 bytes")) as usize;
     let end = magic.len() + 4 + header_len;
@@ -419,17 +416,17 @@ mod tests {
 
     #[test]
     fn header_limits_and_magic() {
-        assert_eq!(read_transfer_header(b"KASBOEK1\0\0\0\0").err(), Some(TransferError::OldFormat));
-        assert_eq!(read_transfer_header(b"hello world, not a file").err(), Some(TransferError::NotKasboek));
-        let mut zero = b"KASBOEK2".to_vec();
+        assert_eq!(read_transfer_header(b"OTHERFM1\0\0\0\0").err(), Some(TransferError::NotFinora));
+        assert_eq!(read_transfer_header(b"hello world, not a file").err(), Some(TransferError::NotFinora));
+        let mut zero = b"FINORA02".to_vec();
         zero.extend_from_slice(&[0, 0, 0, 0]);
         zero.extend_from_slice(&[0u8; 32]);
         assert_eq!(read_transfer_header(&zero).err(), Some(TransferError::Corrupt));
-        let mut big = b"KASBOEK2".to_vec();
+        let mut big = b"FINORA02".to_vec();
         big.extend_from_slice(&(64u32 * 1024 + 1).to_be_bytes());
         big.extend(std::iter::repeat_n(b' ', 64 * 1024 + 1 + 16));
         assert_eq!(read_transfer_header(&big).err(), Some(TransferError::Corrupt));
-        let mut newer = b"KASBOEK2".to_vec();
+        let mut newer = b"FINORA02".to_vec();
         let json = br#"{"format":3}"#;
         newer.extend_from_slice(&(json.len() as u32).to_be_bytes());
         newer.extend_from_slice(json);
@@ -491,7 +488,7 @@ mod tests {
         assert_eq!(open_transfer_with_ids(&OTHER, &file, &pw, 0.0).unwrap().db_file, b"db");
         assert!(open_transfer_with_ids(&OTHER, &file, &Credential::RecoveryKey("abcd"), 0.0).is_ok());
         assert_eq!(read_transfer_header_with_ids(&OTHER, &file).unwrap().schema_version, 15);
-        assert_eq!(open_transfer(&file, &pw, 0.0).err(), Some(TransferError::NotKasboek));
+        assert_eq!(open_transfer(&file, &pw, 0.0).err(), Some(TransferError::NotFinora));
         // The same bytes under the default magic: only the labels differ, so the slots and the payload are refused.
         let mut relabelled = file.clone();
         relabelled[..8].copy_from_slice(FINORA.magic);

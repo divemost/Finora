@@ -90,7 +90,7 @@ fn path_text(p: &Path) -> String {
 fn an_export_is_imported_again_and_replaces_the_data_after_the_login_prompt() {
     crate::testkit::run(|| {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("my-export.kasboek");
+        let file = dir.path().join("my-export.finora");
         let h = Harness::new("light", "en", vec![Some(file.clone()), Some(file.clone())]);
         h.open();
         h.call("accounts.create", json!({ "name": "Savings", "kind": "savings", "currency": "EUR" }));
@@ -114,7 +114,7 @@ fn an_export_is_imported_again_and_replaces_the_data_after_the_login_prompt() {
         t.invoke_choose_file();
         hook::pump();
         assert_eq!(t.get_step(), "login");
-        assert_eq!(t.get_file_name(), "my-export.kasboek");
+        assert_eq!(t.get_file_name(), "my-export.finora");
         assert!(t.get_file_info().starts_with(&h.ctl.cat.t("transfer.kindExport")), "{}", t.get_file_info());
         assert!(t.get_has_password() && !t.get_use_recovery() && !t.get_needs_new_password());
         assert!(!t.get_can_submit(), "nothing typed yet");
@@ -148,7 +148,7 @@ fn an_export_is_imported_again_and_replaces_the_data_after_the_login_prompt() {
 fn an_export_opens_with_the_recovery_key_and_a_cancelled_dialog_changes_nothing() {
     crate::testkit::run(|| {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("recovery.kasboek");
+        let file = dir.path().join("recovery.finora");
         // The save dialog is cancelled, then answers; the open dialog is cancelled, then answers.
         let h = Harness::new("light", "en", vec![None, Some(file.clone()), None, Some(file.clone())]);
         h.open();
@@ -192,7 +192,7 @@ fn an_export_opens_with_the_recovery_key_and_a_cancelled_dialog_changes_nothing(
 fn cancelling_the_import_dialog_drops_the_file_and_what_was_typed() {
     crate::testkit::run(|| {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("x.kasboek");
+        let file = dir.path().join("x.finora");
         let h = Harness::new("light", "en", vec![Some(file.clone()), Some(file.clone())]);
         h.open();
         let t = h.ui.global::<TransferState>();
@@ -259,7 +259,7 @@ fn a_backup_folder_is_chosen_a_backup_made_listed_and_restored_with_confirmation
         for day in 1..=8 {
             std::fs::copy(
                 std::fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path(),
-                folder.join(format!("finora-backup-2026-10-{day:02}_090000.kasboek")),
+                folder.join(format!("finora-backup-2026-10-{day:02}_090000.finora")),
             )
             .unwrap();
         }
@@ -418,7 +418,7 @@ fn screenshots() {
         let scratch = tempfile::tempdir().unwrap();
         let folder = scratch.path().join("Documents").join("Finora backups");
         std::fs::create_dir_all(&folder).unwrap();
-        let export = scratch.path().join("finora-export.kasboek");
+        let export = scratch.path().join("finora-export.finora");
         let h = Harness::new(&theme, &lang, vec![Some(folder.clone()), Some(export.clone()), Some(export.clone())]);
         h.ctl.set_theme(&h.ui, theme == "dark");
         h.call("memory.setEnabled", json!({ "enabled": true }));
@@ -442,7 +442,7 @@ fn screenshots() {
         hook::pump();
         for day in 1..=8 {
             let first = std::fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path();
-            std::fs::copy(first, folder.join(format!("finora-backup-2026-10-{day:02}_090000.kasboek"))).unwrap();
+            std::fs::copy(first, folder.join(format!("finora-backup-2026-10-{day:02}_090000.finora"))).unwrap();
         }
         h.ctl.reload_backups();
         hook::pump();

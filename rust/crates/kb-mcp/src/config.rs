@@ -93,7 +93,7 @@ fn truthy(value: &Value) -> bool {
     }
 }
 
-/// Whether the file text has `mcpServers.kasboek`, and whether it is `entry` (the same text, key order included). A file that
+/// Whether the file text has `mcpServers.finora`, and whether it is `entry` (the same text, key order included). A file that
 /// cannot be read as a config counts as absent.
 pub fn desktop_entry_state(text: Option<&str>, entry: &ServerEntry) -> EntryState {
     let Ok(config) = parse(text) else { return EntryState::Absent };
@@ -135,7 +135,7 @@ fn pretty(config: Map<String, Value>) -> String {
     jsjson::stringify(&Value::Object(config), Some(2)) + "\n"
 }
 
-/// The new file text with `mcpServers.kasboek` set; everything else is kept as it was.
+/// The new file text with `mcpServers.finora` set; everything else is kept as it was.
 pub fn with_finora(text: Option<&str>, entry: &ServerEntry) -> Result<String, McpError> {
     let mut config = parse(text)?;
     let mut map = servers(&config)?;
@@ -144,7 +144,7 @@ pub fn with_finora(text: Option<&str>, entry: &ServerEntry) -> Result<String, Mc
     Ok(pretty(config))
 }
 
-/// The new file text without `mcpServers.kasboek` (an empty `mcpServers` is added when there was none).
+/// The new file text without `mcpServers.finora` (an empty `mcpServers` is added when there was none).
 pub fn without_finora(text: Option<&str>) -> Result<String, McpError> {
     let mut config = parse(text)?;
     let mut map = servers(&config)?;

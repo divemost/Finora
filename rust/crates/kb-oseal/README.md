@@ -6,8 +6,8 @@ sections 4 and 10.
 
 | OS | Seal | Blob | Key |
 |---|---|---|---|
-| Windows | `DpapiSeal<SystemDpapi>` (`CryptProtectData`, user scope, no UI, entropy `kasboek:oseal:dpapi:v1`) | `KBD1 \|\| DPAPI blob` | the user's DPAPI master key |
-| macOS | `WrapKeySeal<MacKeychain>` | `KBK1 \|\| iv(12) \|\| ct \|\| tag(16)`, AES-256-GCM, AAD `kasboek:oseal:wrap:v1` | random 32 bytes in Keychain item `Kasboek Wrap Key` / `Kasboek` |
+| Windows | `DpapiSeal<SystemDpapi>` (`CryptProtectData`, user scope, no UI, entropy `finora:oseal:dpapi:v1`) | `KBD1 \|\| DPAPI blob` | the user's DPAPI master key |
+| macOS | `WrapKeySeal<MacKeychain>` | `KBK1 \|\| iv(12) \|\| ct \|\| tag(16)`, AES-256-GCM, AAD `finora:oseal:wrap:v1` | random 32 bytes in Keychain item `Kasboek Wrap Key` / `Kasboek` |
 | Linux | `WrapKeySeal<SecretService>` (`oo7`, blocking, async-io runtime) | as macOS | Secret Service item `service=Kasboek`, `account=wrap-key` |
 | Linux, no keyring | the same `WrapKeySeal`, `available() == false` (asked again later) | | account.json is `seal:'none'`, which kb-session allows for password accounts only |
 

@@ -10,7 +10,8 @@ use kb_crypto::recovery::new_recovery_key;
 use kb_crypto::slot::{make_slot_with_ids, Argon2Cost, SlotKind};
 use kb_crypto::totp::totp_at;
 use kb_crypto::transfer::{
-    encode_transfer_with_ids, open_transfer_with_ids, read_transfer_header_with_ids, AuthMode, Credential, TransferInput, TransferKind,
+    encode_transfer_with_ids, open_transfer_with_ids, read_transfer_header_with_ids, AuthMode, Credential, TransferError, TransferInput,
+    TransferKind,
 };
 use kb_crypto::vault::Vault;
 use kb_db::{DbKey, OpenOptions, SqliteStore, Store};
@@ -132,6 +133,35 @@ fn a_password_file_is_converted_and_opens_with_the_new_password_and_the_new_reco
     assert_ne!(by_password.header.slots.recovery, before.header.slots.recovery);
     assert!(open_transfer_with_ids(&FINORA, &new, &Credential::Password { password: OLD_PASSWORD, code: None }, 0.0).is_err());
     assert!(open_transfer_with_ids(&FINORA, &new, &Credential::RecoveryKey(&old.recovery_key), 0.0).is_err());
+}
+
+#[test]
+fn a_finora_file_no_longer_opens_with_the_kasboek_ids_and_the_old_file_not_with_the_new_ones() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = old_file(&Spec::default());
+    let options = options(dir.path(), &old.bytes, false, false);
+    let (result, out) = convert_with(&options, &format!("{OLD_PASSWORD}\n{}", new_password_lines()));
+    result.unwrap();
+    let new = std::fs::read(dir.path().join("old.finora")).unwrap();
+    let recovery_key = out.lines().skip_while(|l| !l.contains("shown only this once")).nth(1).unwrap().to_owned();
+    let password = |p: &'static str| Credential::Password { password: p, code: None };
+
+    // The two formats differ in the magic first: neither is the other's file.
+    assert_ne!(KASBOEK.magic, FINORA.magic);
+    assert_eq!(read_transfer_header_with_ids(&KASBOEK, &new).err(), Some(TransferError::NotFinora));
+    assert_eq!(read_transfer_header_with_ids(&FINORA, &old.bytes).err(), Some(TransferError::NotFinora));
+    assert_eq!(open_transfer_with_ids(&KASBOEK, &new, &password(NEW_PASSWORD), 0.0).err(), Some(TransferError::NotFinora));
+    assert_eq!(open_transfer_with_ids(&FINORA, &old.bytes, &password(OLD_PASSWORD), 0.0).err(), Some(TransferError::NotFinora));
+
+    // With the magic put right, the labels alone still keep the secrets from opening the slots and the payload.
+    let mut as_old = new.clone();
+    as_old[..8].copy_from_slice(KASBOEK.magic);
+    assert_eq!(open_transfer_with_ids(&KASBOEK, &as_old, &password(NEW_PASSWORD), 0.0).err(), Some(TransferError::WrongCredentials));
+    assert!(open_transfer_with_ids(&KASBOEK, &as_old, &Credential::RecoveryKey(&recovery_key), 0.0).is_err());
+    let mut as_new = old.bytes.clone();
+    as_new[..8].copy_from_slice(FINORA.magic);
+    assert_eq!(open_transfer_with_ids(&FINORA, &as_new, &password(OLD_PASSWORD), 0.0).err(), Some(TransferError::WrongCredentials));
+    assert!(open_transfer_with_ids(&FINORA, &as_new, &Credential::RecoveryKey(&old.recovery_key), 0.0).is_err());
 }
 
 #[test]

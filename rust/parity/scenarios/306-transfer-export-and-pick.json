@@ -3,9 +3,9 @@
   "service": true,
   "dialogs": [
     null,
-    "$tmp/export.kasboek",
+    "$tmp/export.finora",
     null,
-    "$tmp/export.kasboek"
+    "$tmp/export.finora"
   ],
   "steps": [
     {

@@ -14,7 +14,7 @@
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-backup-2026-11-14_100000.kasboek"
+        "name": "finora-backup-2026-11-14_100000.finora"
       }
     },
     {
@@ -32,7 +32,7 @@
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-backup-2026-11-14_100000.kasboek"
+        "name": "finora-backup-2026-11-14_100000.finora"
       }
     },
     {

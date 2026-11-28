@@ -14,13 +14,13 @@
     {
       "op": "backup.pick",
       "input": {
-        "name": "../finora-backup-2026-11-14_100000.kasboek"
+        "name": "../finora-backup-2026-11-14_100000.finora"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "..\\finora-backup-2026-11-14_100000.kasboek"
+        "name": "..\\finora-backup-2026-11-14_100000.finora"
       }
     },
     {
@@ -32,37 +32,37 @@
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-backup-2026-11-14_100000.kasboek/.."
+        "name": "finora-backup-2026-11-14_100000.finora/.."
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-backup-.kasboek"
+        "name": "finora-backup-.finora"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-export-2026-11-14_100000.kasboek"
+        "name": "finora-export-2026-11-14_100000.finora"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-backup-2026-11-14_100000.kasboek.partial"
+        "name": "finora-backup-2026-11-14_100000.finora.partial"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-backup-2026-11-14_100000.kasboek\n"
+        "name": "finora-backup-2026-11-14_100000.finora\n"
       }
     },
     {
       "op": "backup.pick",
       "input": {
-        "name": "finora-backup-1.kasboek"
+        "name": "finora-backup-1.finora"
       }
     },
     {

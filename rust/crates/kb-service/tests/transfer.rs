@@ -125,11 +125,11 @@ fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
 #[test]
 fn export_then_import_moves_the_data_and_the_login() {
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
-    assert_eq!(&std::fs::read(&file).unwrap()[..8], b"KASBOEK2");
+    assert_eq!(&std::fs::read(&file).unwrap()[..8], b"FINORA02");
     #[cfg(unix)]
     assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&file).unwrap().permissions()) & 0o777, 0o600);
     // No `.partial` or snapshot is left, and the audit entry has no details.
@@ -140,7 +140,7 @@ fn export_then_import_moves_the_data_and_the_login() {
     let b = rig(PASSWORD_B, vec![Some(file.clone())]);
     b.account("Other");
     let picked = b.call("transfer.pick", json!({})).unwrap();
-    assert_eq!(picked["fileName"], "a.kasboek");
+    assert_eq!(picked["fileName"], "a.finora");
     assert_eq!(picked["kind"], "export");
     assert_eq!(picked["mode"], "password");
     assert_eq!(picked["hasPassword"], true);
@@ -169,7 +169,7 @@ fn export_then_import_moves_the_data_and_the_login() {
 #[test]
 fn wrong_credentials_change_nothing_and_the_recovery_key_works() {
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
@@ -198,7 +198,7 @@ fn wrong_credentials_change_nothing_and_the_recovery_key_works() {
 #[test]
 fn two_factor_needs_the_code_unless_the_recovery_key_is_used() {
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone()), Some(file.clone())]);
     a.account("Checking");
     let secret = a.call("auth.totpBegin", json!({})).unwrap()["secret"].as_str().unwrap().replace(' ', "");
@@ -234,11 +234,10 @@ fn files_that_are_not_exports_are_refused_with_their_own_codes() {
         p
     };
     let files = [
-        (write("old.kasboek", b"KASBOEK1\0\0\0\x05{\"a\":1}and more bytes here"), "transfer.old_format"),
-        (write("text.kasboek", b"just some text, not an export"), "transfer.not_kasboek"),
-        (write("empty.kasboek", b""), "transfer.not_kasboek"),
-        (write("short.kasboek", b"KASBOEK2\0\0\0\x00"), "transfer.corrupt"),
-        (write("json.kasboek", b"KASBOEK2\0\0\0\x03{} \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"), "transfer.unsupported"),
+        (write("text.finora", b"just some text, not an export"), "transfer.not_finora"),
+        (write("empty.finora", b""), "transfer.not_finora"),
+        (write("short.finora", b"FINORA02\0\0\0\x00"), "transfer.corrupt"),
+        (write("json.finora", b"FINORA02\0\0\0\x03{} \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"), "transfer.unsupported"),
     ];
     let b = rig(PASSWORD_B, files.iter().map(|(p, _)| Some(p.clone())).collect());
     for (_, code) in &files {
@@ -251,7 +250,7 @@ fn files_that_are_not_exports_are_refused_with_their_own_codes() {
 #[test]
 fn an_import_drops_what_a_file_from_elsewhere_must_not_bring() {
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.set_settings(json!({
         "aiBaseUrl": "https://elsewhere.example",
@@ -289,8 +288,8 @@ fn an_import_drops_what_a_file_from_elsewhere_must_not_bring() {
 #[test]
 fn a_passwordless_export_asks_for_a_password_where_there_is_no_device() {
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
-    let device_file = out.path().join("device.kasboek");
+    let file = out.path().join("a.finora");
+    let device_file = out.path().join("device.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
@@ -340,25 +339,25 @@ fn the_page_names_a_backup_never_a_path() {
     std::fs::create_dir(&folder).unwrap();
     let b = rig(PASSWORD_B, vec![Some(folder.clone())]);
     b.account("Checking");
-    assert_eq!(b.call("backup.pick", json!({ "name": "finora-backup-1.kasboek" })).unwrap_err().code, "backup.not_found");
+    assert_eq!(b.call("backup.pick", json!({ "name": "finora-backup-1.finora" })).unwrap_err().code, "backup.not_found");
     b.call("backup.chooseFolder", json!({})).unwrap();
     // A backup that is there can be picked, and imported.
     let made = b.call("backup.runNow", json!({})).unwrap();
     let name = Path::new(made["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap().to_owned();
-    assert_eq!(name, "finora-backup-2026-11-14_100000.kasboek");
-    std::fs::create_dir(folder.join("finora-backup-9.kasboek")).unwrap();
-    std::fs::write(out.path().join("finora-backup-8.kasboek"), b"outside").unwrap();
+    assert_eq!(name, "finora-backup-2026-11-14_100000.finora");
+    std::fs::create_dir(folder.join("finora-backup-9.finora")).unwrap();
+    std::fs::write(out.path().join("finora-backup-8.finora"), b"outside").unwrap();
     for bad in [
-        "../finora-backup-8.kasboek",
-        "..\\finora-backup-8.kasboek",
+        "../finora-backup-8.finora",
+        "..\\finora-backup-8.finora",
         "/etc/passwd",
-        "finora-backup-8.kasboek/../finora-backup-8.kasboek",
-        "finora-backup-1.kasboek",
-        "finora-backup-9.kasboek",
-        "finora-backup-.kasboek",
-        "finora-export-2026-11-14_100000.kasboek",
-        "finora-backup-2026-11-14_100000.kasboek.partial",
-        "finora-backup-2026-11-14_100000.kasboek\n",
+        "finora-backup-8.finora/../finora-backup-8.finora",
+        "finora-backup-1.finora",
+        "finora-backup-9.finora",
+        "finora-backup-.finora",
+        "finora-export-2026-11-14_100000.finora",
+        "finora-backup-2026-11-14_100000.finora.partial",
+        "finora-backup-2026-11-14_100000.finora\n",
     ] {
         assert_eq!(b.call("backup.pick", json!({ "name": bad })).unwrap_err().code, "backup.not_found", "{bad:?}");
     }
@@ -384,7 +383,7 @@ fn backups_are_thinned_out_by_tier_on_a_fixed_clock() {
     const D: i64 = 24 * H;
     let zone = FixedZone(0);
     let seed = |ago: i64| {
-        let name = format!("finora-backup-{}.kasboek", stamp(T0 - ago, &zone));
+        let name = format!("finora-backup-{}.finora", stamp(T0 - ago, &zone));
         std::fs::write(folder.join(&name), b"x").unwrap();
         name
     };
@@ -396,11 +395,11 @@ fn backups_are_thinned_out_by_tier_on_a_fixed_clock() {
     let ancient = seed(400 * D);
     // Someone else's files are never touched, listed, or counted.
     std::fs::write(folder.join("notes.txt"), b"mine").unwrap();
-    std::fs::write(folder.join("finora-export-2026-01-01_000000.kasboek"), b"mine").unwrap();
+    std::fs::write(folder.join("finora-export-2026-01-01_000000.finora"), b"mine").unwrap();
 
     let made = b.call("backup.runNow", json!({})).unwrap();
     let new = Path::new(made["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap().to_owned();
-    assert_eq!(new, "finora-backup-2026-11-14_100000.kasboek");
+    assert_eq!(new, "finora-backup-2026-11-14_100000.finora");
     let list = b.call("backup.list", json!({})).unwrap();
     let rows: Vec<(String, String)> =
         list.as_array().unwrap().iter().map(|e| (e["name"].as_str().unwrap().to_owned(), e["tier"].as_str().unwrap().to_owned())).collect();
@@ -420,7 +419,7 @@ fn backups_are_thinned_out_by_tier_on_a_fixed_clock() {
     for gone in [daily_drop, monthly_drop, ancient] {
         assert!(!folder.join(gone).exists());
     }
-    assert!(folder.join("notes.txt").exists() && folder.join("finora-export-2026-01-01_000000.kasboek").exists());
+    assert!(folder.join("notes.txt").exists() && folder.join("finora-export-2026-01-01_000000.finora").exists());
     // The status remembers the backup.
     let status = b.call("backup.status", json!({})).unwrap();
     assert_eq!(status["lastBackupAt"], "2026-11-14T10:00:00.000Z");
@@ -445,14 +444,14 @@ impl LocalZone for Amsterdam {
 fn file_names_follow_the_local_clock_through_a_daylight_saving_change() {
     let out = tempfile::tempdir().unwrap();
     let folder = out.path().to_path_buf();
-    let b = rig_with(PASSWORD_B, vec![Some(folder.clone()), Some(out.path().join("e.kasboek"))], |o| o.backup_zone = Arc::new(Amsterdam));
+    let b = rig_with(PASSWORD_B, vec![Some(folder.clone()), Some(out.path().join("e.finora"))], |o| o.backup_zone = Arc::new(Amsterdam));
     b.call("backup.chooseFolder", json!({})).unwrap();
     let name_of = |made: Value| Path::new(made["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap().to_owned();
     // 2026-03-29T00:59:59Z is 01:59:59 in Amsterdam, a second later it is 03:00:00.
     b.clock.set(1_774_746_000_000 - 1000);
-    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "finora-backup-2026-03-29_015959.kasboek");
+    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "finora-backup-2026-03-29_015959.finora");
     b.clock.set(1_774_746_000_000);
-    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "finora-backup-2026-03-29_030000.kasboek");
+    assert_eq!(name_of(b.call("backup.runNow", json!({})).unwrap()), "finora-backup-2026-03-29_030000.finora");
     // Listing reads the names back as local time: both are exactly the instants they were made.
     let list = b.call("backup.list", json!({})).unwrap();
     assert_eq!(list[0]["createdAt"], "2026-03-29T01:00:00.000Z");
@@ -517,7 +516,7 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     b.call("backup.configureAuto", json!({ "enabled": true })).unwrap();
     wait_for("the first backup", || b.events().iter().any(|e| matches!(e, AppEvent::BackupCompleted { .. })));
     let first = names_in(&folder);
-    assert_eq!(first, ["finora-backup-2026-11-14_100000.kasboek"]);
+    assert_eq!(first, ["finora-backup-2026-11-14_100000.finora"]);
     assert!(b.events().contains(&AppEvent::BackupCompleted { file: folder.join(&first[0]).to_string_lossy().into_owned() }));
     // The timers of the changes made so far (choosing the folder) run out first.
     std::thread::sleep(Duration::from_millis(300));
@@ -526,7 +525,7 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     b.clock.advance(5000);
     b.account("Checking");
     b.call("transactions.delete", json!({ "ids": [999] })).unwrap();
-    let second = folder.join("finora-backup-2026-11-14_100005.kasboek").to_string_lossy().into_owned();
+    let second = folder.join("finora-backup-2026-11-14_100005.finora").to_string_lossy().into_owned();
     wait_for("the backup after a change", || b.events().contains(&AppEvent::BackupCompleted { file: second.clone() }));
     assert_eq!(names_in(&folder).len(), 2);
 
@@ -539,7 +538,7 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     let after_lock = names_in(&folder);
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(names_in(&folder), after_lock);
-    assert_eq!(&std::fs::read(folder.join(&after_lock[2])).unwrap()[..8], b"KASBOEK2");
+    assert_eq!(&std::fs::read(folder.join(&after_lock[2])).unwrap()[..8], b"FINORA02");
     call(&b.service, "auth.unlock", json!({ "password": PASSWORD_B })).unwrap();
     assert_eq!(b.setting("lastBackupAt"), "2026-11-14T10:00:10.000Z");
     assert_eq!(b.setting("lastBackupFile"), folder.join(&after_lock[2]).to_string_lossy().as_ref());
@@ -573,7 +572,7 @@ fn the_import_cancels_the_jobs_that_are_running_but_not_itself() {
         }
     }
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
@@ -624,7 +623,7 @@ fn the_assistant_and_the_system_are_refused_the_operations_of_the_desktop_and_th
     use kb_core::table::OPS;
     use kb_core::Actor;
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     let as_actor = |actor: Actor, op: &str| block_on(a.service.invoke_as(actor, op, json!({}))).err().map(|e| e.code);
     for actor in [Actor::Assistant, Actor::System] {
@@ -646,7 +645,7 @@ fn the_assistant_and_the_system_are_refused_the_operations_of_the_desktop_and_th
 
 /// A picked file, exported from a rig, to import into a second rig.
 fn picked_pair(dir: &Path) -> (Rig, PathBuf, String) {
-    let file = dir.join("a.kasboek");
+    let file = dir.join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
@@ -729,11 +728,11 @@ fn with_sql(file: &Path, sql: &str) -> impl FnOnce(&mut kb_crypto::transfer::Tra
 fn a_hostile_key_derivation_cost_is_refused_unless_the_recovery_key_opens_it() {
     use kb_crypto::slot::{Kdf, Slot};
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
-    let hostile = out.path().join("hostile.kasboek");
+    let hostile = out.path().join("hostile.finora");
     tampered(&file, &hostile, |input, _| {
         let sealed = input.recovery_slot.sealed.clone();
         input.password_slot =
@@ -754,7 +753,7 @@ fn a_hostile_key_derivation_cost_is_refused_unless_the_recovery_key_opens_it() {
 #[test]
 fn a_database_with_a_trigger_a_view_a_table_or_a_newer_schema_that_does_not_belong_is_refused_before_anything_is_replaced() {
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
@@ -766,7 +765,7 @@ fn a_database_with_a_trigger_a_view_a_table_or_a_newer_schema_that_does_not_belo
         ("newer", newer.as_str(), "transfer.too_new"),
     ];
     for (name, sql, code) in cases {
-        let bad = out.path().join(format!("{name}.kasboek"));
+        let bad = out.path().join(format!("{name}.finora"));
         tampered(&file, &bad, with_sql(&file, sql));
         let b = rig(PASSWORD_B, vec![Some(bad.clone())]);
         b.account("Other");
@@ -781,7 +780,7 @@ fn a_database_with_a_trigger_a_view_a_table_or_a_newer_schema_that_does_not_belo
 #[test]
 fn a_pick_that_is_not_a_regular_file_is_refused() {
     let out = tempfile::tempdir().unwrap();
-    let folder = out.path().join("dir.kasboek");
+    let folder = out.path().join("dir.finora");
     std::fs::create_dir(&folder).unwrap();
     let b = rig(PASSWORD_B, vec![Some(folder.clone())]);
     assert_eq!(b.call("transfer.pick", json!({})).unwrap_err().code, "op.failed");
@@ -791,11 +790,11 @@ fn a_pick_that_is_not_a_regular_file_is_refused() {
 fn a_file_over_the_size_limit_is_refused_when_picked() {
     // Sparse, so it costs no disk.
     let out = tempfile::tempdir().unwrap();
-    let file = out.path().join("a.kasboek");
+    let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
-    let big = out.path().join("big.kasboek");
+    let big = out.path().join("big.finora");
     std::fs::copy(&file, &big).unwrap();
     std::fs::File::options().write(true).open(&big).unwrap().set_len(1024 * 1024 * 1024 + 1).unwrap();
     let b = rig(PASSWORD_B, vec![Some(big.clone())]);
@@ -810,17 +809,17 @@ fn the_backup_folder_lists_only_plain_files_and_sweeps_old_partial_files() {
     std::fs::create_dir(&folder).unwrap();
     let b = rig(PASSWORD_B, vec![Some(folder.clone())]);
     b.call("backup.chooseFolder", json!({})).unwrap();
-    std::fs::write(folder.join("finora-backup-2026-11-13_100000.kasboek"), b"x").unwrap();
-    std::os::unix::fs::symlink("/etc/hostname", folder.join("finora-backup-2026-11-12_100000.kasboek")).unwrap();
-    std::fs::create_dir(folder.join("finora-backup-2026-11-11_100000.kasboek")).unwrap();
+    std::fs::write(folder.join("finora-backup-2026-11-13_100000.finora"), b"x").unwrap();
+    std::os::unix::fs::symlink("/etc/hostname", folder.join("finora-backup-2026-11-12_100000.finora")).unwrap();
+    std::fs::create_dir(folder.join("finora-backup-2026-11-11_100000.finora")).unwrap();
     let listed: Vec<String> =
         b.call("backup.list", json!({})).unwrap().as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap().to_owned()).collect();
-    assert_eq!(listed, ["finora-backup-2026-11-13_100000.kasboek"]);
+    assert_eq!(listed, ["finora-backup-2026-11-13_100000.finora"]);
     // A link is no backup to pick either.
-    assert_eq!(b.call("backup.pick", json!({ "name": "finora-backup-2026-11-12_100000.kasboek" })).unwrap_err().code, "backup.not_found");
+    assert_eq!(b.call("backup.pick", json!({ "name": "finora-backup-2026-11-12_100000.finora" })).unwrap_err().code, "backup.not_found");
     // Partial files: the old one goes with the next backup, the young one (a write in progress) and other names stay.
     let (old, young, other) =
-        (folder.join("finora-backup-x.kasboek.1.partial"), folder.join("finora-backup-y.kasboek.2.partial"), folder.join("notes.partial"));
+        (folder.join("finora-backup-x.finora.1.partial"), folder.join("finora-backup-y.finora.2.partial"), folder.join("notes.partial"));
     for f in [&old, &young, &other] {
         std::fs::write(f, b"x").unwrap();
     }
