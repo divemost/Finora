@@ -277,11 +277,18 @@ fn a_file_that_cannot_be_imported_says_why_and_a_cancelled_dialog_says_nothing()
     });
 }
 
-/// The app's own binary, which `cargo test` builds for the tests of `tests/`.
+/// The app's own binary, which `cargo test` builds for the tests of `tests/`. Where cargo puts the unit test binary differs
+/// (`<profile>/deps/`, or deeper in `<profile>/build/<package>/<hash>/out/`), so the target folder is found (the first folder
+/// above the test binary with a `CACHEDIR.TAG`) and the binary is taken from `<target>/<profile>/`, `<profile>` being the
+/// first folder of the test binary's path inside the target folder.
 fn app_binary() -> PathBuf {
-    let exe = std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().join(format!("finora{}", std::env::consts::EXE_SUFFIX));
-    assert!(exe.exists(), "{} is not built: run `cargo test -p finora`", exe.display());
-    exe
+    let name = format!("finora{}", std::env::consts::EXE_SUFFIX);
+    let test_exe = std::env::current_exe().unwrap();
+    let target = test_exe.ancestors().skip(1).find(|dir| dir.join("CACHEDIR.TAG").is_file());
+    let target = target.unwrap_or_else(|| panic!("no cargo target folder (CACHEDIR.TAG) above {}", test_exe.display()));
+    let profile = test_exe.strip_prefix(target).ok().and_then(|rel| rel.components().next());
+    let exe = profile.map(|p| target.join(p).join(&name)).filter(|p| p.is_file());
+    exe.unwrap_or_else(|| panic!("{name} is not built in {}: run `cargo test -p finora`", target.display()))
 }
 
 /// The three-page statement of the reader's tests (invented): four rows, balances 1,000.00 and 2,912.00, account BE68 5390 0754 7034.
