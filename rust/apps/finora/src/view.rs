@@ -57,15 +57,6 @@ pub fn fetch(service: &dyn AppService, year: i32, month: u32, progress: &mut dyn
     OverviewData { year, month, prefs, settings, accounts, networth, summary, alerts, insights, assistant, preview }
 }
 
-/// The text for a section that could not load: the operation that is not ported yet is named, anything else says what the core said.
-pub fn error_text(cat: &Catalog, op: &str, e: &AppError) -> String {
-    if e.code == "op.not_ported" {
-        cat.tv("native.opNotPorted", &[("op", op)])
-    } else {
-        e.message.clone()
-    }
-}
-
 fn severity(kind: &str) -> &'static str {
     match kind {
         "over_budget" | "balance_low" | "charged_twice" | "late" => "warning",
@@ -291,7 +282,7 @@ pub fn apply(ui: &App, cat: &Catalog, fallback: &Formats, d: &OverviewData, opts
             ov.set_unconverted_hint(t("fx.unconvertedHint").into());
         }
         Err(e) => {
-            ov.set_summary_error(error_text(cat, "summary.month", e).into());
+            ov.set_summary_error(crate::errors::error_view(cat, None, e).shown(cat).into());
             ov.set_categories(ModelRc::default());
             ov.set_months(ModelRc::default());
             ov.set_uncategorized_text("".into());
@@ -328,7 +319,7 @@ pub fn apply(ui: &App, cat: &Catalog, fallback: &Formats, d: &OverviewData, opts
             ov.set_accounts(ModelRc::new(VecModel::from(rows)));
         }
         Err(e) => {
-            ov.set_accounts_error(error_text(cat, "accounts.list", e).into());
+            ov.set_accounts_error(crate::errors::error_view(cat, None, e).shown(cat).into());
             ov.set_accounts(ModelRc::default());
         }
     }
@@ -390,7 +381,7 @@ pub fn apply(ui: &App, cat: &Catalog, fallback: &Formats, d: &OverviewData, opts
             ov.set_sent_text(d.preview.as_ref().ok().and_then(|p| p["text"].as_str()).unwrap_or("").into());
         }
         Err(e) => {
-            ov.set_tips_error(error_text(cat, "insights.get", e).into());
+            ov.set_tips_error(crate::errors::error_view(cat, None, e).shown(cat).into());
             ov.set_tips(ModelRc::default());
             ov.set_tips_show_get(false);
             ov.set_tips_has_sent(false);

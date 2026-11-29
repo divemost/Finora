@@ -174,7 +174,7 @@ impl Ctl {
     }
 
     /// The assistant's name and company in the texts (Claude and Anthropic until the status says).
-    fn assistant_names(&self) -> (String, String) {
+    pub(crate) fn assistant_names(&self) -> (String, String) {
         state(|st| match &st.status {
             Some(s) => (s["providerName"].as_str().unwrap_or("Claude").to_owned(), s["company"].as_str().unwrap_or("").to_owned()),
             None => ("Claude".to_owned(), "Anthropic".to_owned()),
@@ -188,18 +188,6 @@ impl Ctl {
 
     fn assistant_examples(&self) -> Vec<String> {
         ["assistant.example1", "assistant.example2", "assistant.example3"].iter().map(|k| self.cat.t(k)).collect()
-    }
-
-    /// A refusal or failure of an operation in the person's language; the names of the assistant fill the texts.
-    pub(crate) fn assistant_error(&self, e: &AppError) -> String {
-        let (ai, company) = self.assistant_names();
-        let key = format!("errors.{}", e.code.replace('.', "_"));
-        let text = self.cat.tv(&key, &[("ai", &ai), ("aiCompany", &company)]);
-        if text == key {
-            e.message.clone()
-        } else {
-            text
-        }
     }
 
     // ---- reading ----
@@ -218,7 +206,7 @@ impl Ctl {
         call(self, "assistant.status", json!({}), |c, _, res| match res {
             Ok(status) => on_update(c, &status),
             Err(e) => {
-                state(|st| st.failed = Some(c.assistant_error(&e)));
+                state(|st| st.failed = Some(c.error_shown(&e)));
                 c.assistant_render();
             }
         });
@@ -372,7 +360,7 @@ impl Ctl {
         call(self, "assistant.configure", patch, |c, _, res| {
             match res {
                 Ok(settings) => state(|st| st.settings = settings),
-                Err(e) => c.toast("error", c.assistant_error(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
             c.assistant_render();
         });
@@ -473,7 +461,7 @@ impl Ctl {
     /// An operation of the assistant was refused: the person is told, and the status is read again when what was on the screen was
     /// out of date (a request that no longer waits, the assistant that was busy, one that is not set up or is switched off).
     fn assistant_failed(self: &Rc<Self>, e: &AppError) {
-        self.toast("error", self.assistant_error(e));
+        self.toast("error", self.error_shown(e));
         if matches!(
             e.code.as_str(),
             "assistant.busy" | "assistant.no_confirm" | "assistant.no_key" | "assistant.bad_url" | "assistant.no_model"

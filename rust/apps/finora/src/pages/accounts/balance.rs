@@ -141,7 +141,7 @@ impl Page {
                     p.load_balances(&account);
                     p.load();
                 }
-                Err(e) => state.set_balance_error(s(ctl.err_text(&e))),
+                Err(e) => state.set_balance_error(s(ctl.error_shown(&e))),
             }
         });
     }
