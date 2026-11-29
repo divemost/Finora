@@ -7,7 +7,6 @@ import { AppearanceSection } from "pages/settings/appearance.slint";
 import { FormatsSection } from "pages/settings/formats.slint";
 import { CurrenciesSection } from "pages/settings/currencies.slint";
 import { InsightsSection } from "pages/settings/insights.slint";
-import { AccountsSection } from "pages/settings/accounts.slint";
 import { SecuritySection } from "pages/settings/security.slint";
 import { BackupsSection } from "pages/settings/backups.slint";
 import { SyncSection } from "pages/settings/sync.slint";
@@ -17,7 +16,7 @@ import { MemorySection } from "pages/settings/memory.slint";
 import { AboutSection } from "pages/settings/about.slint";
 
 export global SettingsState {
-    // 0 general, 1 accounts, 2 security, 3 data (backups & sync), 4 assistant, 5 about: the order of `SETTINGS_TABS`.
+    // 0 general, 1 security, 2 data (backups & sync), 3 assistant, 4 about: the order of `SETTINGS_TABS`.
     in-out property <int> tab: 0;
 }
 
@@ -57,7 +56,7 @@ component TabButton inherits Rectangle {
 
 export component SettingsPage inherits Rectangle {
     property <length> content-w: min(944px, root.width - 80px);
-    property <[string]> tabs: [Tx.tr("settings.tab.general"), Tx.tr("settings.tab.accounts"), Tx.tr("settings.tab.security"), Tx.tr("settings.tab.data"), Tx.tr("settings.tab.assistant"), Tx.tr("settings.tab.about")];
+    property <[string]> tabs: [Tx.tr("settings.tab.general"), Tx.tr("settings.tab.security"), Tx.tr("settings.tab.data"), Tx.tr("settings.tab.assistant"), Tx.tr("settings.tab.about")];
     background: Theme.bg;
 
     flick := Flickable {
@@ -98,17 +97,16 @@ export component SettingsPage inherits Rectangle {
             if SettingsState.tab == 0: FormatsSection { }
             if SettingsState.tab == 0: CurrenciesSection { }
             if SettingsState.tab == 0: InsightsSection { }
-            if SettingsState.tab == 1: AccountsSection { }
-            if SettingsState.tab == 2: SecuritySection { }
-            if SettingsState.tab == 3: BackupsSection { }
-            if SettingsState.tab == 3: SyncSection { }
-            if SettingsState.tab == 3: TransferSection { }
-            if SettingsState.tab == 4: AssistantSwitchSection { }
-            if SettingsState.tab == 4 && AssistantSettingsState.enabled: ProviderSection { }
-            if SettingsState.tab == 4 && AssistantSettingsState.enabled: PermissionsSection { }
-            if SettingsState.tab == 4 && AssistantSettingsState.enabled: MemorySection { }
-            if SettingsState.tab == 4: ConnectedAppsSection { }
-            if SettingsState.tab == 5: AboutSection { }
+            if SettingsState.tab == 1: SecuritySection { }
+            if SettingsState.tab == 2: BackupsSection { }
+            if SettingsState.tab == 2: SyncSection { }
+            if SettingsState.tab == 2: TransferSection { }
+            if SettingsState.tab == 3: AssistantSwitchSection { }
+            if SettingsState.tab == 3 && AssistantSettingsState.enabled: ProviderSection { }
+            if SettingsState.tab == 3 && AssistantSettingsState.enabled: PermissionsSection { }
+            if SettingsState.tab == 3 && AssistantSettingsState.enabled: MemorySection { }
+            if SettingsState.tab == 3: ConnectedAppsSection { }
+            if SettingsState.tab == 4: AboutSection { }
         }
     }
     Scrollbar {

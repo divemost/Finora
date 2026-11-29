@@ -4,14 +4,14 @@
 use super::{Delete, Page};
 use crate::app::s;
 use crate::format::Formats;
-use crate::{BalanceLine, NetworthState};
+use crate::{AccountsState, BalanceLine};
 use kb_i18n::Catalog;
 use kb_ui::amount::parse_amount;
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::rc::Rc;
 
-pub(super) fn wire(state: &NetworthState<'_>) {
+pub(super) fn wire(state: &AccountsState<'_>) {
     state.on_balance_clicked(|id| super::with_page(|p| p.open_balance(i64::from(id))));
     state.on_balance_save(|| super::with_page(|p| p.save_balance()));
     state.on_balance_delete(|i| super::with_page(|p| p.ask_delete_balance(i as usize)));
@@ -49,7 +49,7 @@ impl Page {
     pub(crate) fn open_balance(self: &Rc<Self>, id: i64) {
         let (Some(ui), Some(ctl)) = (self.ui.upgrade(), self.ctl()) else { return };
         let Some(account) = self.st.borrow().accounts.iter().find(|a| a.id == id).cloned() else { return };
-        let state = ui.global::<NetworthState>();
+        let state = ui.global::<AccountsState>();
         state.set_balance_title(s(ctl.cat.tv("balance.title", &[("name", &account.name)])));
         state.set_balance_amount_label(s(ctl.cat.tv("balance.amount", &[("currency", &account.currency)])));
         state.set_balance_date(s(super::iso(ctl.cfg.today)));
@@ -107,12 +107,12 @@ impl Page {
             .collect();
         self.st.borrow_mut().listed =
             items.iter().map(|b| (b["date"].as_str().unwrap_or_default().to_owned(), b["balanceCents"].as_i64().unwrap_or(0))).collect();
-        ui.global::<NetworthState>().set_balances(ModelRc::new(VecModel::from(lines)));
+        ui.global::<AccountsState>().set_balances(ModelRc::new(VecModel::from(lines)));
     }
 
     fn save_balance(self: &Rc<Self>) {
         let (Some(ui), Some(ctl), Some(account)) = (self.ui.upgrade(), self.ctl(), self.st.borrow().open.clone()) else { return };
-        let state = ui.global::<NetworthState>();
+        let state = ui.global::<AccountsState>();
         let Some(cents) = parse_amount(&state.get_balance_amount(), &self.amounts()) else {
             state.set_balance_error(s(ctl.cat.t("budgets.invalid")));
             return;
@@ -122,7 +122,7 @@ impl Page {
         let input = json!({ "accountId": account.id, "date": state.get_balance_date().as_str(), "balanceCents": cents });
         self.op("balances.set", input, move |p, res| {
             let (Some(ui), Some(ctl)) = (p.ui.upgrade(), p.ctl()) else { return };
-            let state = ui.global::<NetworthState>();
+            let state = ui.global::<AccountsState>();
             state.set_balance_busy(false);
             match res {
                 Ok(result) => {

@@ -12,5 +12,25 @@
     "opNotPorted": "{{op}} ainda não está disponível nesta versão.",
     "holdToShowNumbers": "Mantenha pressionado para mostrar os números de conta",
     "assistantNote": "O assistente ainda não está disponível nesta versão."
+  },
+  "nav": {
+    "importHint": "Importar um arquivo do banco"
+  },
+  "accounts": {
+    "emptyBody": "Comece pela conta com a qual você mais paga, como a conta corrente. Poupanças, cartões e investimentos podem vir depois.",
+    "archiveDiscardAsk": "Suas alterações não serão salvas. Arquivar mesmo assim?"
+  },
+  "overview": {
+    "firstTip": "Dica: atribua uma categoria aos movimentos sem categoria e seus orçamentos se preenchem sozinhos.",
+    "start": {
+      "importBody": "Uma exportação CSV ou um extrato em PDF. Você vê cada linha antes de salvar qualquer coisa.",
+      "importAction": "Escolher arquivo…",
+      "restoreBody": "Abra uma cópia ou exportação. Isto substitui o que está aqui.",
+      "privacy": "Tudo fica neste computador, criptografado.",
+      "privacyCloud": "Seus dados ficam criptografados neste computador. Quando você pergunta algo ao assistente, sua pergunta e os dados de que ele precisa são enviados para {{aiCompany}}; os números de conta são ocultados."
+    }
+  },
+  "errors": {
+    "valuations_bank_account": "Para uma conta bancária, registre o saldo que seu banco mostra: use Verificar saldo na página Contas."
   }
 }

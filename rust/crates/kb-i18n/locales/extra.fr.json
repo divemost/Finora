@@ -63,5 +63,72 @@
       "noticesHint": "Les licences des bibliothèques que contient Finora.",
       "noticesFailed": "Impossible d’ouvrir les mentions."
     }
+  },
+  "nav": {
+    "accounts": "Comptes",
+    "importHint": "Importer un fichier de votre banque",
+    "currentPage": "Page actuelle"
+  },
+  "accounts": {
+    "title": "Comptes",
+    "subtitle": "Où se trouve votre argent, et ce que vous possédez moins ce que vous devez.",
+    "emptyTitle": "Aucun compte pour l’instant",
+    "emptyBody": "Commencez par le compte avec lequel vous payez le plus, comme votre compte courant. Épargne, cartes et placements suivront plus tard.",
+    "firstHint": "Une opération appartient à un compte. Ajoutez d’abord ce compte.",
+    "archive": "Archiver le compte",
+    "archiveHint": "Ses opérations restent. Le compte n’est plus proposé pour les imports ni les nouvelles opérations.",
+    "archivedToast": "{{name}} archivé.",
+    "archivedTitle": "Comptes archivés ({{count}})",
+    "allAccounts": "Tous les comptes",
+    "showTransactions": "Afficher les opérations de {{name}}",
+    "archiveDiscardAsk": "Vos modifications ne seront pas enregistrées. Archiver quand même ?",
+    "checkBalance": "Vérifier le solde",
+    "checkBalanceNamed": "Vérifier le solde de {{name}}",
+    "updateValueNamed": "Mettre à jour la valeur de {{name}}",
+    "editNamed": "Modifier {{name}}",
+    "restoreNamed": "Restaurer {{name}}"
+  },
+  "overview": {
+    "firstTip": "Astuce : donnez une catégorie aux opérations qui n’en ont pas, et vos budgets se remplissent tout seuls.",
+    "start": {
+      "title": "Faisons entrer votre argent",
+      "subtitle": "Commencez par les opérations de votre banque. Vous pourrez tout modifier plus tard.",
+      "importTitle": "Importer depuis votre banque",
+      "importBody": "Un export CSV ou un relevé PDF. Vous voyez chaque ligne avant que quoi que ce soit soit enregistré.",
+      "importAction": "Choisir un fichier…",
+      "manualTitle": "Ajouter à la main",
+      "manualBody": "Saisissez vous-même votre première opération.",
+      "needAccount": "Ajoutez d’abord le compte auquel elle appartient.",
+      "restoreTitle": "Restaurer une sauvegarde ou changer d’ordinateur",
+      "restoreBody": "Ouvrez une sauvegarde ou un export. Cela remplace ce qui se trouve ici.",
+      "privacy": "Tout reste chiffré sur cet ordinateur.",
+      "privacyCloud": "Vos données restent chiffrées sur cet ordinateur. Quand vous posez une question à l’assistant, votre question et les données dont il a besoin sont envoyées à {{aiCompany}} ; les numéros de compte sont masqués.",
+      "askAssistant": "Vous ne savez pas par où commencer ? Demandez à l’assistant",
+      "accountStep": "Étape 1 sur 2 · Pour quel compte ?",
+      "importStep": "Étape 2 sur 2",
+      "addAccount": "Ajouter un compte",
+      "accountAdded": "{{name}} ajouté",
+      "doneTitle": "Votre aperçu est prêt",
+      "doneBody_one": "{{count}} opération de {{account}} est importée. Voici votre mois.",
+      "doneBody_other": "{{count}} opérations de {{account}} sont importées. Voici votre mois.",
+      "doneAction": "Afficher mon aperçu",
+      "readyToast": "Votre aperçu est prêt",
+      "show": "Afficher"
+    },
+    "firstTipDismiss": "Fermer l’astuce"
+  },
+  "import": {
+    "needAccount": "Ajoutez d’abord le compte auquel ces opérations appartiennent."
+  },
+  "errors": {
+    "valuations_bank_account": "Pour un compte bancaire, enregistrez plutôt le solde affiché par votre banque : utilisez Vérifier le solde sur la page Comptes.",
+    "balance_investment": "Un compte de placement a une valeur, pas un solde bancaire : utilisez Mettre à jour la valeur sur la page Comptes."
+  },
+  "toast": {
+    "withAction": "{{message}}, {{action}}"
+  },
+  "settings": {
+    "shownForAWhile": "Affiché pendant 10 secondes",
+    "ibanPlaceholder": "p. ex. BE68 5390 0754 7034"
   }
 }

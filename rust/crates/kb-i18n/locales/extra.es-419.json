@@ -1,1 +1,26 @@
-{}
+{
+  "accounts": {
+    "firstHint": "Los movimientos pertenecen a una cuenta. Agrega primero esa cuenta.",
+    "archiveDiscardAsk": "Tus cambios no se guardarán. ¿Archivar de todos modos?",
+    "checkBalance": "Revisar saldo",
+    "checkBalanceNamed": "Revisar saldo de {{name}}"
+  },
+  "overview": {
+    "start": {
+      "manualTitle": "Agregar a mano",
+      "needAccount": "Agrega primero la cuenta a la que pertenece.",
+      "restoreTitle": "Restaurar una copia o cambiar de computadora",
+      "restoreBody": "Abre una copia o exportación. Esto reemplaza lo que hay aquí.",
+      "privacy": "Todo se queda en esta computadora, cifrado.",
+      "privacyCloud": "Tus datos se quedan cifrados en esta computadora. Cuando le preguntas algo al asistente, tu pregunta y los datos que necesita se envían a {{aiCompany}}; los números de cuenta se ocultan.",
+      "addAccount": "Agregar cuenta",
+      "accountAdded": "{{name}} agregada"
+    }
+  },
+  "import": {
+    "needAccount": "Agrega primero la cuenta a la que pertenecen estos movimientos."
+  },
+  "errors": {
+    "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Revisar saldo en la página Cuentas."
+  }
+}

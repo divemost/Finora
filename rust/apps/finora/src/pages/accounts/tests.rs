@@ -1,6 +1,6 @@
 //! The page against the real core on a temporary database: the numbers on the screen are what `networth.summary` returns, the periods,
 //! recording a value of an investment (add, edit, delete) and setting the balance of a bank account, driven through the callbacks of
-//! `NetworthState` the way the controls call them. Also here, ignored by default: the screenshots (`P6_SHOTS=dir P6_THEME=light|dark
+//! `AccountsState` the way the controls call them. Also here, ignored by default: the screenshots (`P6_SHOTS=dir P6_THEME=light|dark
 //! P6_LANG=en|de`).
 use super::*;
 use crate::pages::year::testkit::{life, Harness};
@@ -10,8 +10,8 @@ use kb_service::{AppService, CoreService};
 use slint::Model;
 use std::sync::Arc;
 
-fn page(h: &Harness) -> NetworthState<'_> {
-    h.ui.global::<NetworthState>()
+fn page(h: &Harness) -> AccountsState<'_> {
+    h.ui.global::<AccountsState>()
 }
 
 fn harness() -> Harness {
@@ -27,7 +27,7 @@ fn texts(model: slint::ModelRc<slint::SharedString>) -> Vec<String> {
     model.iter().map(|t| t.to_string()).collect()
 }
 
-fn line(state: &NetworthState<'_>, name: &str) -> AccountLine {
+fn line(state: &AccountsState<'_>, name: &str) -> AccountLine {
     state.get_groups().iter().flat_map(|g| g.accounts.iter().collect::<Vec<_>>()).find(|a| a.name == name).expect("account")
 }
 
@@ -36,7 +36,7 @@ fn the_page_shows_what_the_net_worth_summary_says() {
     crate::testkit::run(|| {
         let h = harness();
         life(&h);
-        h.open("networth");
+        h.open("accounts");
         let state = page(&h);
         let money = |c: i64| h.ctl.fmt.borrow().money(c, "EUR");
         let op = h.call("networth.summary", json!({ "months": 24 }));
@@ -77,11 +77,11 @@ fn the_page_shows_what_the_net_worth_summary_says() {
         let groups: Vec<AccountGroup> = state.get_groups().iter().collect();
         assert_eq!(groups.iter().map(|g| g.title.to_string()).collect::<Vec<_>>(), ["Everyday", "Savings", "Investments", "Debts"]);
         let brokerage = line(&state, "Brokerage");
-        assert!(brokerage.investment && brokerage.action == "Update value");
+        assert!(brokerage.action == "value" && brokerage.action_text == "Update value");
         assert!(
-            brokerage.subtitle.contains("Investments") && brokerage.subtitle.contains("value from 31/10/2026"),
+            brokerage.detail_before.contains("Investment") && brokerage.detail_before.contains("value from 31/10/2026"),
             "{}",
-            brokerage.subtitle
+            brokerage.detail_before
         );
         assert!(brokerage.has_gain && brokerage.gain.starts_with('+') && brokerage.gain.contains('%'), "{}", brokerage.gain);
         let accounts = op["accounts"].as_array().unwrap();
@@ -89,7 +89,7 @@ fn the_page_shows_what_the_net_worth_summary_says() {
         assert_eq!(brokerage.value, money(source["valueCents"].as_i64().unwrap()));
         assert_eq!(brokerage.gain.split(' ').next().unwrap(), format!("+{}", money(source["gainCents"].as_i64().unwrap())));
         let savings = line(&state, "Savings");
-        assert!(!savings.investment && savings.action == "Bank balance");
+        assert!(savings.action == "balance" && savings.action_text == "Check balance");
         let dollars = line(&state, "Dollar account");
         assert_eq!((dollars.value.to_string(), dollars.approx.to_string()), ("US$2.500,00".replace("US", ""), "No exchange rate".into()));
         assert_eq!(
@@ -169,7 +169,7 @@ fn a_value_of_an_investment_is_added_edited_and_deleted() {
     crate::testkit::run(|| {
         let h = harness();
         life(&h);
-        h.open("networth");
+        h.open("accounts");
         let state = page(&h);
         let money = |c: i64| h.ctl.fmt.borrow().money(c, "EUR");
         let before = line(&state, "Brokerage");
@@ -202,7 +202,7 @@ fn a_value_of_an_investment_is_added_edited_and_deleted() {
         assert_eq!(listed[0], json!({ "accountId": 3, "date": "2026-11-14", "valueCents": 1_500_050, "note": "Year end" }));
         assert_ne!(line(&state, "Brokerage").value, before.value);
         assert_eq!(line(&state, "Brokerage").value, money(1_500_050));
-        assert!(line(&state, "Brokerage").subtitle.contains("value from 14/11/2026"));
+        assert!(line(&state, "Brokerage").detail_before.contains("value from 14/11/2026"));
 
         // Edit: the same day again replaces the value.
         state.set_value_amount("15.100".into());
@@ -249,7 +249,7 @@ fn the_bank_balance_of_an_account_is_set_compared_and_deleted() {
     crate::testkit::run(|| {
         let h = harness();
         life(&h);
-        h.open("networth");
+        h.open("accounts");
         let state = page(&h);
         let money = |c: i64| h.ctl.fmt.borrow().money(c, "EUR");
 
@@ -337,7 +337,7 @@ fn screenshots() {
         };
         let h = harness_with(&theme, &lang);
         life(&h);
-        h.open("networth");
+        h.open("accounts");
         kb_ui::shot::open(&h.window, &h.ui, 1440, 1700, 1.0);
         let state = page(&h);
         let out = |name: &str| std::path::PathBuf::from(&dir).join(format!("{name}-{theme}-{lang}.png"));
@@ -346,16 +346,288 @@ fn screenshots() {
             slint::platform::update_timers_and_animations();
             kb_ui::shot::write_png(&h.window, &out(name));
         };
-        snap("networth");
+        snap("accounts");
         state.invoke_value_clicked(3);
-        snap("networth-value");
+        snap("accounts-value");
         state.invoke_value_delete(1);
-        snap("networth-delete");
+        snap("accounts-delete");
         state.invoke_delete_cancelled();
         state.invoke_dialog_close();
         state.invoke_balance_clicked(2);
         state.set_balance_amount("13.500,00".into());
         state.invoke_balance_save();
-        snap("networth-balance");
+        snap("accounts-balance");
+        state.invoke_dialog_close();
+        state.invoke_edit(account_id(&h, "Visa card") as i32);
+        snap("accounts-form");
+    });
+}
+
+fn account_id(h: &Harness, name: &str) -> i64 {
+    let list = h.call("accounts.list", json!({}));
+    list.as_array().unwrap().iter().find(|a| a["name"] == name).unwrap()["id"].as_i64().unwrap()
+}
+
+fn view(kind: &str, archived: bool, value_cents: i64) -> AccountView {
+    AccountView {
+        id: 1,
+        name: "A".into(),
+        kind: kind.into(),
+        bank: String::new(),
+        iban: None,
+        currency: "EUR".into(),
+        archived,
+        value_cents,
+        value_main_cents: Some(value_cents),
+        gain_cents: None,
+        invested_cents: None,
+        last_valuation: None,
+        last_bank: None,
+    }
+}
+
+#[test]
+fn accounts_are_merged_by_id_grouped_and_archived_ones_stay_while_they_hold_money() {
+    let list = json!([
+        { "id": 2, "name": "Visa", "kind": "credit_card", "bank": "B", "iban": "", "currency": "EUR", "archived": false,
+          "lastBankBalance": { "date": "2026-11-01", "balanceCents": -100, "differenceCents": 50 } },
+        { "id": 7, "name": "Old", "kind": "savings", "currency": "USD", "archived": true }
+    ]);
+    let summary = json!({ "accounts": [
+        { "id": 2, "valueCents": -33_689, "valueMainCents": -33_689 },
+        { "id": 9, "valueCents": 5 }
+    ] });
+    let views = merge(&list, &summary);
+    assert_eq!(views.iter().map(|a| a.id).collect::<Vec<_>>(), [2, 7], "the accounts of the list, once each");
+    assert_eq!(
+        (views[0].value_cents, views[0].iban.clone(), views[0].last_bank.clone()),
+        (-33_689, None, Some(("2026-11-01".into(), Some(50))))
+    );
+    assert_eq!((views[1].value_cents, views[1].value_main_cents), (0, None), "the summary does not know it: worth nothing");
+
+    assert_eq!(group_of("loan"), Group::Debts);
+    assert_eq!(group_of("credit_card"), Group::Debts);
+    assert_eq!(group_of("investment"), Group::Investments);
+    assert_eq!(group_of("savings"), Group::Savings);
+    assert_eq!([group_of("current"), group_of("cash"), group_of("other")], [Group::Everyday; 3]);
+    assert!(stays_in_group(&view("savings", true, 100)));
+    assert!(!stays_in_group(&view("savings", true, 0)));
+    assert!(stays_in_group(&view("savings", false, 0)));
+}
+
+#[test]
+fn edit_opens_the_form_restore_brings_an_account_back_and_the_name_shows_its_transactions() {
+    crate::testkit::run(|| {
+        let h = harness();
+        life(&h);
+        let (savings, visa) = (account_id(&h, "Savings"), account_id(&h, "Visa card"));
+        h.open("accounts");
+        let state = page(&h);
+        let form = h.ui.global::<crate::AccountFormState>();
+
+        // Edit: the shared form opens on that account; saving it shows on the page once the data is read again.
+        state.invoke_edit(savings as i32);
+        hook::pump();
+        assert!(form.get_dialog_open() && !form.get_is_new() && form.get_name() == "Savings");
+        form.set_name("Rainy day".into());
+        form.invoke_form_edited();
+        form.invoke_save();
+        hook::pump();
+        crate::pages::on_data_changed(&h.ctl, &h.ui);
+        hook::pump();
+        assert_eq!(line(&state, "Rainy day").id as i64, savings);
+
+        // An archived account without money goes to the archived list; Restore brings it back.
+        h.call("accounts.update", json!({ "id": visa, "archived": true }));
+        h.call(
+            "transactions.create",
+            json!({ "accountId": visa, "bookingDate": "2026-11-01", "amountCents": 33_689, "description": "Payment" }),
+        );
+        crate::pages::on_data_changed(&h.ctl, &h.ui);
+        hook::pump();
+        let archived: Vec<AccountLine> = state.get_archived().iter().collect();
+        assert_eq!(archived.len(), 1, "the Visa card is paid off");
+        assert_eq!((archived[0].name.as_str(), archived[0].action.as_str()), ("Visa card", ""));
+        assert_eq!(state.get_archived_title(), "Archived accounts (1)");
+        state.invoke_restore(visa as i32);
+        hook::pump();
+        assert_eq!(state.get_archived().row_count(), 0);
+        assert!(!line(&state, "Visa card").archived);
+
+        // The name: the Transactions page opens with that account only.
+        state.invoke_show_transactions(savings as i32);
+        hook::pump();
+        assert_eq!(h.ui.global::<crate::ShellState>().get_page(), "transactions");
+        let tx = h.ui.global::<crate::TransactionsState>();
+        assert_eq!(tx.get_rows().row_count(), 0, "the savings account has no transactions");
+        assert!(tx.get_filter_active());
+    });
+}
+
+fn draw(h: &Harness) {
+    kb_ui::shot::open(&h.window, &h.ui, 1440, 1200, 1.0);
+    hook::pump();
+    for _ in 0..3 {
+        drop(kb_ui::shot::pixels(&h.window));
+    }
+}
+
+#[test]
+fn a_focus_request_goes_to_a_row_that_is_there_else_to_the_toggle_else_to_add() {
+    let (active, gone) = (view("savings", false, 0), view("savings", true, 0));
+    let views = [AccountView { id: 1, ..active.clone() }, AccountView { id: 2, ..gone.clone() }];
+    assert_eq!(settle_focus("edit:1", &views, false), "edit:1");
+    assert_eq!(settle_focus("edit:2", &views, false), "toggle", "the archived list is closed");
+    assert_eq!(settle_focus("edit:2", &views, true), "edit:2");
+    assert_eq!(settle_focus("edit:9", &views[..1], false), "add", "nothing archived: no toggle either");
+    assert_eq!(settle_focus("add", &views, false), "add");
+}
+
+#[test]
+fn closing_the_form_gives_the_focus_back_to_the_button_that_opened_it() {
+    crate::testkit::run(|| {
+        let h = harness();
+        life(&h);
+        let spare = h.call("accounts.create", json!({ "name": "Spare", "kind": "savings", "currency": "EUR" }))["id"].as_i64().unwrap();
+        h.open("accounts");
+        draw(&h);
+        let state = page(&h);
+        let form = h.ui.global::<crate::AccountFormState>();
+
+        // Add account, then Cancel: the focus is on Add account again.
+        state.set_opener("add".into());
+        state.invoke_add();
+        hook::pump();
+        draw(&h);
+        assert!(form.get_dialog_open());
+        form.invoke_cancel();
+        hook::pump();
+        draw(&h);
+        assert_eq!(state.get_focused(), "add");
+
+        // Edit, then Cancel: on the Edit button of that row.
+        state.set_opener(format!("edit:{spare}").into());
+        state.invoke_edit(spare as i32);
+        hook::pump();
+        draw(&h);
+        form.invoke_cancel();
+        hook::pump();
+        draw(&h);
+        assert_eq!(state.get_focused(), format!("edit:{spare}"));
+
+        // Archive from the form: the row is gone from the list (it holds nothing), the focus is on the archived toggle.
+        state.set_opener(format!("edit:{spare}").into());
+        state.invoke_edit(spare as i32);
+        hook::pump();
+        draw(&h);
+        form.invoke_archive();
+        hook::pump();
+        crate::pages::on_data_changed(&h.ctl, &h.ui);
+        hook::pump();
+        draw(&h);
+        assert!(!form.get_dialog_open());
+        assert_eq!(state.get_focused(), "toggle");
+
+        // A dialog that is open keeps the focus it has: the request is dropped.
+        state.set_dialog("value".into());
+        state.set_focus_request("add".into());
+        draw(&h);
+        assert_eq!(state.get_focus_request(), "");
+        assert_ne!(state.get_focused(), "add");
+    });
+}
+
+#[test]
+fn restoring_puts_the_focus_on_the_restored_row() {
+    crate::testkit::run(|| {
+        let h = harness();
+        life(&h);
+        let visa = account_id(&h, "Visa card");
+        h.call("accounts.update", json!({ "id": visa, "archived": true }));
+        h.open("accounts");
+        draw(&h);
+        let state = page(&h);
+        state.invoke_restore(visa as i32);
+        hook::pump();
+        draw(&h);
+        assert_eq!(state.get_focused(), format!("edit:{visa}"));
+    });
+}
+
+#[test]
+fn cancelling_the_archive_question_returns_to_the_archive_button() {
+    crate::testkit::run(|| {
+        let h = harness();
+        h.open("accounts");
+        draw(&h);
+        let state = page(&h);
+        let form = h.ui.global::<crate::AccountFormState>();
+        state.invoke_edit(2);
+        hook::pump();
+        draw(&h);
+        form.set_name("Changed".into());
+        form.invoke_form_edited();
+        form.invoke_archive();
+        hook::pump();
+        draw(&h);
+        assert!(form.get_archive_ask_open());
+        assert!(!form.get_archive_focused());
+        // Cancel in the question closes it.
+        form.set_archive_ask_open(false);
+        draw(&h);
+        assert!(form.get_archive_focused());
+    });
+}
+
+#[test]
+fn account_numbers_are_masked_while_numbers_are_hidden() {
+    crate::testkit::run(|| {
+        let h = harness();
+        h.call("settings.update", json!({ "hideAccountNumbers": true }));
+        h.open("accounts");
+        let state = page(&h);
+        assert!(state.get_hide_numbers());
+        let everyday = line(&state, "Everyday account");
+        assert!(everyday.has_iban);
+        assert_eq!(everyday.iban_hidden, "BE…7034");
+        assert_eq!(everyday.iban_shown, "BE68 5390 0754 7034");
+        assert!(everyday.eye_label.contains("Everyday account"));
+        // The buttons are named for the account, and start with their visible text.
+        assert_eq!(everyday.edit_label, "Edit Everyday account");
+        assert_eq!(everyday.action_label, "Check balance of Everyday account");
+        assert!(everyday.detail_before.ends_with(" · "), "{}", everyday.detail_before);
+    });
+}
+
+#[test]
+fn without_accounts_the_page_has_no_figures_to_show() {
+    crate::testkit::run(|| {
+        let dir = tempfile::tempdir().unwrap();
+        let service: Arc<dyn AppService> = Arc::new(
+            CoreService::scenario(
+                dir.path().join("data"),
+                1_794_650_400_000,
+                Arc::new(kb_service::FakeDesktop::new(vec![])),
+                Arc::new(kb_service::NoHttp),
+            )
+            .expect("service"),
+        );
+        let h = Harness::new(service, "light", "en");
+        h.open("accounts");
+        let state = page(&h);
+        assert!(state.get_loaded() && state.get_no_accounts());
+        assert_eq!(state.get_groups().row_count() + state.get_archived().row_count(), 0);
+    });
+}
+
+#[test]
+fn account_numbers_stay_hidden_when_the_settings_cannot_be_read() {
+    crate::testkit::run(|| {
+        let h = harness();
+        h.open("accounts");
+        let form = h.ui.global::<crate::AccountFormState>();
+        form.set_hide_numbers(false);
+        h.ctl.begin_account_form(FormRequest { account: None, intro: None, then: None }, &Value::Null);
+        assert!(form.get_hide_numbers());
     });
 }

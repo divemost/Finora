@@ -164,7 +164,7 @@ fn a_key_is_set_in_settings_and_wiped_from_the_field() {
         assert_eq!(h.panel().get_mode(), "setup");
         h.panel().invoke_open_settings();
         assert_eq!(h.ui.global::<ShellState>().get_page(), "settings");
-        assert_eq!(h.ui.global::<crate::SettingsState>().get_tab(), 4);
+        assert_eq!(h.ui.global::<crate::SettingsState>().get_tab(), 3);
         h.settle("settings", |h| h.ui.global::<AssistantSettingsState>().get_provider_rows().row_count() > 0);
         let state = h.ui.global::<AssistantSettingsState>();
         let key_row = |h: &Harness| h.ui.global::<AssistantSettingsState>().get_provider_rows().iter().find(|r| r.kind == "key").unwrap();
@@ -192,6 +192,63 @@ fn a_key_is_set_in_settings_and_wiped_from_the_field() {
         assert!(!state.get_key_error().contains("Aaaaaaaaaaaaaaaa"));
         state.invoke_key_cancel();
         assert!(!state.get_key_open());
+    });
+}
+
+fn draw(h: &Harness) {
+    shot::open(&h.window, &h.ui, 1440, 900, 1.0);
+    hook::pump();
+    for _ in 0..3 {
+        drop(shot::pixels(&h.window));
+    }
+}
+
+#[test]
+fn a_request_for_the_message_box_is_met_once_and_not_kept_for_later() {
+    crate::testkit::run(|| {
+        let h = Harness::new(keyed(vec![]), "light", "en");
+        h.with_key();
+        let shell = h.ui.global::<ShellState>();
+        draw(&h);
+
+        // The panel opens with a conversation to type in: the box takes the focus and the request is spent.
+        h.panel().set_focus_request(true);
+        h.open_panel();
+        draw(&h);
+        assert_eq!(h.panel().get_mode(), "chat");
+        assert!(h.panel().get_message_focused());
+        assert!(!h.panel().get_focus_request());
+
+        // Closed and opened again: the focus is not grabbed a second time.
+        shell.set_assistant_open(false);
+        draw(&h);
+        h.panel().set_message_focused(false);
+        h.open_panel();
+        draw(&h);
+        assert!(!h.panel().get_message_focused());
+
+        // A request made while the panel is closed does not outlive the panel's closing.
+        shell.set_assistant_open(false);
+        draw(&h);
+        h.panel().set_focus_request(true);
+        shell.set_assistant_open(true);
+        draw(&h);
+        shell.set_assistant_open(false);
+        draw(&h);
+        assert!(!h.panel().get_focus_request());
+    });
+}
+
+#[test]
+fn a_request_for_the_message_box_is_dropped_when_there_is_no_box() {
+    crate::testkit::run(|| {
+        let h = Harness::new(keyed(vec![]), "light", "en");
+        draw(&h);
+        h.panel().set_focus_request(true);
+        h.open_panel();
+        draw(&h);
+        assert_eq!(h.panel().get_mode(), "setup");
+        assert!(!h.panel().get_focus_request());
     });
 }
 
@@ -366,7 +423,7 @@ fn screenshots() {
         h.settle("reset", |h| h.kinds().is_empty());
         h.call("settings.update", json!({ "assistantEnabled": true }));
         h.ui.global::<ShellState>().set_page("settings".into());
-        h.ui.global::<crate::SettingsState>().set_tab(4);
+        h.ui.global::<crate::SettingsState>().set_tab(3);
         crate::pages::show(&h.ctl, &h.ui, "settings");
         h.settle("settings", |h| h.ui.global::<AssistantSettingsState>().get_provider_rows().row_count() > 0);
         snap("settings-assistant");

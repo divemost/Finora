@@ -5,7 +5,7 @@ import { Icons } from "icons.slint";
 import { Label } from "base.slint";
 import { Button } from "button.slint";
 import { Switch, Segmented, Input, Field, TextArea, AmountInput } from "form.slint";
-import { ToastHost, ToastItem, ToastActionItem, Modal, FormDialog } from "dialog.slint";
+import { ToastHost, ToastItem, ToastActionItem, Modal, FormDialog, SideAction } from "dialog.slint";
 import { TableColumn, TableRowData } from "table.slint";
 import { MenuItemData } from "menu.slint";
 import { MonthNav } from "month.slint";
@@ -15,7 +15,7 @@ import { UiText } from "texts.slint";
 import { Session } from "base.slint";
 import { CaseButton, CaseInput, CasePassword, CaseSelect, CaseSelectOpen, CaseSegmented, CaseSwitch, CaseChoice, CaseBadge, CaseCard, CasePageHeader, CaseEmptyState, CaseModal, CaseModalAsk, CaseMonthNav, CaseToast, CaseTabs, CaseTable, CaseMeter, CaseProgress, CaseCategoryBars, CaseMonthBars, CaseTrendLine, CaseDate } from "cases.slint";
 import { TableDemo, CaseDataTable, CaseDataTableDe, CaseDataTableLive, CaseMenu, CaseMenuDe, CaseTextArea, CaseTextAreaDe, CaseAmount, CaseAmountDe, CaseFormDialog, CaseFormDialogDe, CaseToastAction, CaseToastActionDe } from "cases-data.slint";
-export { Theme, Rules, DateCheck, UiText, Session, ToastItem, ToastActionItem, TableDemo, TableColumn, TableRowData, MenuItemData }
+export { Theme, Rules, DateCheck, UiText, Session, ToastItem, ToastActionItem, SideAction, TableDemo, TableColumn, TableRowData, MenuItemData }
 
 component Section inherits Rectangle {
     in property <string> title;
@@ -55,6 +55,8 @@ export component Gallery inherits Window {
     in-out property <string> form-name;
     in-out property <string> form-amount;
     in-out property <string> form-note;
+    in property <[SideAction]> form-side-actions;
+    in-out property <int> form-focus-side: -1;
     in-out property <int> select-index: 0;
     in-out property <int> segment-index: 0;
     in-out property <string> year-month: "2026-03";
@@ -394,6 +396,11 @@ export component Gallery inherits Window {
         secondary-text: "Cancel";
         dirty: root.form-name != "" || root.form-note != "";
         enter-submits: !note.has-focus;
+        side-actions: root.form-side-actions;
+        focus-side <=> root.form-focus-side;
+        side-action(index) => {
+            root.last-event = "side-action-" + index;
+        }
         opened => {
             name.focus();
         }

@@ -1,5 +1,22 @@
 # Kasboek 0.23.0 UX spec (approved by owner). Paths relative to src/renderer/src in /home/user/kasboek-electron.
 
+> **Rust port: decisions D1–D12** (owner-approved, the recommended option each time). This spec is for the native app; where it names
+> React files or Electron keys, the Rust app follows the behaviour, copy and flows below.
+> - **D1** No port of the Overview checklist (the three-step "Get started" card). The Overview's Accounts card gets an "All accounts" ghost button; no `overview.add` key.
+> - **D2** "Has data" = any transaction, or a checked bank balance on any account (archived accounts included).
+> - **D3** No app name in copy: `overview.start.importBody`, `restoreBody` and `import.needAccount` are reworded accordingly.
+> - **D4** The shared account dialog is reused: "Step 1 of 2" card with primary "Add account"; after saving, "Step 2 of 2 · ✓ {{name}} added" and focus to "Choose file…". `moreDetails`, `accountName`, `accountBank` are dropped.
+> - **D5** Privacy line: the local-provider wording, or the cloud wording naming the AI company.
+> - **D6** Serif only at 22 px and above; smaller titles use the sans face at weight 600.
+> - **D7** "Choose file…" on the accent-soft card uses the accent-hover colour (contrast 5.96:1); focus rings and hover states keep 3:1.
+> - **D8** New key `accounts.checkBalance` ("Check balance").
+> - **D9** Tour keys (`tour.step.accounts` and the others) are deferred, not built now.
+> - **D10** Old keys stay in the base locale files; new keys go only into `extra.<lang>.json`.
+> - **D11** Archive is immediate when the account form is unchanged; when it is dirty, ask once (`accounts.archiveDiscardAsk`).
+> - **D12** `firstTipDone` is a per-computer preference set through the cache (not `prefs.update`); missing counts as done (tip hidden); the first import or the first manual transaction sets it to false.
+>
+> **Not ported:** the Overview checklist (D1). The Tour (D9) is also not built.
+
 Owner decisions: follow the UX designer. Net worth becomes Accounts (own sidebar page). Use the new fonts in Electron. Keep the three faint "empty ledger" lines under the mark. Version: minor (0.23.0).
 
 ## A. Fonts + icon (Electron)
