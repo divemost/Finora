@@ -4,7 +4,6 @@ use crate::App;
 use std::rc::Rc;
 
 pub mod about;
-pub mod accounts;
 pub mod appearance;
 pub mod assistant;
 pub mod backups;
@@ -21,7 +20,6 @@ pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
     formats::wire(ctl, ui);
     currencies::wire(ctl, ui);
     insights::wire(ctl, ui);
-    accounts::wire(ctl, ui);
     security::wire(ctl, ui);
     backups::wire(ctl, ui);
     sync::wire(ctl, ui);
@@ -36,7 +34,6 @@ pub fn show(ctl: &Ctl, ui: &App) {
     formats::show(ctl, ui);
     currencies::show(ctl, ui);
     insights::show(ctl, ui);
-    accounts::show(ctl, ui);
     security::show(ctl, ui);
     backups::show(ctl, ui);
     sync::show(ctl, ui);
@@ -51,7 +48,6 @@ pub fn on_data_changed(ctl: &Rc<Ctl>, ui: &App) {
     formats::on_data_changed(ctl, ui);
     currencies::on_data_changed(ctl, ui);
     insights::on_data_changed(ctl, ui);
-    accounts::on_data_changed(ctl, ui);
     security::on_data_changed(ctl, ui);
     backups::on_data_changed(ctl, ui);
     sync::on_data_changed(ctl, ui);

@@ -1,10 +1,11 @@
 // The window: Lock, Setup, loading view, welcome or the shell with its pages, over the design system. The screens are bound
 // to the globals of state.slint (generated binding lists, kept in step by hand).
-import { Theme, Session, ToastHost, ToastItem, UiText, Rules, DateCheck } from "@kb-ui";
+import { Theme, Session, ToastHost, ToastItem, ToastActionItem, UiText, Rules, DateCheck } from "@kb-ui";
 import { Tx } from "tx.slint";
 import { LockScreen, SetupScreen, LoadingScreen } from "auth.slint";
 import { Shell } from "shell.slint";
 import { OverviewPage } from "overview.slint";
+import { GetStartedPage, StartState } from "overview/start.slint";
 import { SettingsPage, SettingsState } from "pages.slint";
 import { WelcomeScreen, WelcomeState } from "welcome.slint";
 import { AssistantPanelState } from "assistant/panel.slint";
@@ -13,9 +14,9 @@ import { BudgetsPage, BudgetsState } from "pages/budgets.slint";
 import { RecurringPage, RecurringState } from "pages/recurring.slint";
 import { GoalsPage, GoalsState } from "pages/goals.slint";
 import { YearPage, YearState } from "pages/year.slint";
-import { NetworthPage, NetworthState } from "pages/networth.slint";
+import { AccountsPage, AccountsState } from "pages/accounts.slint";
 import { ImportPage, ImportState } from "pages/import.slint";
-import { AccountsState, SettingsDialogs } from "pages/settings/accounts.slint";
+import { AccountFormState, SettingsDialogs } from "pages/accounts/form.slint";
 import { AppearanceState } from "pages/settings/appearance.slint";
 import { FormatsState } from "pages/settings/formats.slint";
 import { CurrenciesState } from "pages/settings/currencies.slint";
@@ -28,10 +29,10 @@ import { AssistantSettingsState, AiRow, McpApp } from "pages/settings/assistant.
 import { MemoryState } from "pages/settings/memory.slint";
 import { AboutState } from "pages/settings/about.slint";
 import { Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp } from "state.slint";
-export { Theme, Session, UiText, Rules, DateCheck, Tx, ToastItem, Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp }
+export { Theme, Session, UiText, Rules, DateCheck, Tx, ToastItem, ToastActionItem, Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp }
 // The global of every page, section and panel (each is defined in the file of its page).
-export { Sec, SettingsState, WelcomeState, AssistantPanelState, TransactionsState, BudgetsState, RecurringState, GoalsState, YearState, NetworthState, ImportState }
-export { AccountsState, AppearanceState, FormatsState, CurrenciesState, BackupsState, TransferState, SyncState, InsightsState, AssistantSettingsState, MemoryState, AboutState }
+export { Sec, SettingsState, WelcomeState, AssistantPanelState, StartState, TransactionsState, BudgetsState, RecurringState, GoalsState, YearState, AccountsState, ImportState }
+export { AccountFormState, AppearanceState, FormatsState, CurrenciesState, BackupsState, TransferState, SyncState, InsightsState, AssistantSettingsState, MemoryState, AboutState }
 export { AlertRow, TipRow, AccountRow, RuleRow, QrRun } from "state.slint";
 export { ChatRow, MdBlock } from "assistant/panel.slint";
 export { AiRow, McpApp } from "pages/settings/assistant.slint";
@@ -45,7 +46,9 @@ export component App inherits Window {
     // Window and taskbar icon (assets/icons, tools/make-app-icon.py); one size for all uses, the 64 px one is the weight-800 K.
     icon: @image-url("../assets/icons/icon-64.png");
     in property <[ToastItem]> toasts;
+    in property <[ToastActionItem]> action-toasts;
     callback dismiss-toast(int);
+    callback toast-action(int);
 
     preferred-width: 1280px;
     preferred-height: 820px;
@@ -164,10 +167,11 @@ export component App inherits Window {
             ShellState.go(p);
         }
         about => {
-            SettingsState.tab = 5;
+            SettingsState.tab = 4;
             ShellState.about();
         }
-        if ShellState.page == "overview": OverviewPage {
+        if ShellState.page == "overview" && StartState.visible: GetStartedPage { }
+        if ShellState.page == "overview" && !StartState.visible: OverviewPage {
         title: Ov.title;
         month-label: Ov.month-label;
         year <=> Ov.year;
@@ -188,6 +192,12 @@ export component App inherits Window {
         left-hint: Ov.left-hint;
         summary-error: Ov.summary-error;
         accounts-error: Ov.accounts-error;
+        first-tip-visible: Ov.first-tip-visible;
+        first-tip-text: Ov.first-tip-text;
+        first-tip-close-label: Ov.first-tip-close-label;
+        first-tip-close() => {
+            Ov.first-tip-close();
+        }
         tips-visible: Ov.tips-visible;
         tips-collapsed <=> Ov.tips-collapsed;
         tips-show-get: Ov.tips-show-get;
@@ -260,7 +270,7 @@ export component App inherits Window {
             width: shell.content-width;
             height: shell.content-height;
         }
-        if ShellState.page == "networth": NetworthPage {
+        if ShellState.page == "accounts": AccountsPage {
             width: shell.content-width;
             height: shell.content-height;
         }
@@ -283,8 +293,12 @@ export component App inherits Window {
     }
     ToastHost {
         toasts: root.toasts;
+        action-toasts: root.action-toasts;
         dismissed(id) => {
             root.dismiss-toast(id);
+        }
+        action-invoked(id) => {
+            root.toast-action(id);
         }
     }
 }

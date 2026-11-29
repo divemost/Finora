@@ -58,6 +58,10 @@ export global AssistantPanelState {
     in property <bool> waiting: false;
     in property <string> placeholder;
     in-out property <string> text;
+    // Set by the app to put the cursor in the message box (the Get started link); the box clears it when it has taken it.
+    in-out property <bool> focus-request: false;
+    // Whether the message box has the focus (the tests read it).
+    in-out property <bool> message-focused: false;
     // What the page shares with the message, and whether it is on.
     in property <bool> share-visible: false;
     in property <string> share-text;
@@ -509,6 +513,21 @@ component Conversation inherits Rectangle {
 component Composer inherits VerticalLayout {
     padding: 16px;
     spacing: 6px;
+    init => {
+        if (AssistantPanelState.focus-request) {
+            message.focus();
+            AssistantPanelState.focus-request = false;
+            // Focus taken while the box is made does not tell `changed has-focus`.
+            AssistantPanelState.message-focused = message.has-focus;
+        }
+    }
+    property <bool> asked: AssistantPanelState.focus-request;
+    changed asked => {
+        if (root.asked) {
+            message.focus();
+            AssistantPanelState.focus-request = false;
+        }
+    }
     if AssistantPanelState.share-visible: ShareLine { }
     HorizontalLayout {
         spacing: 8px;
@@ -522,13 +541,16 @@ component Composer inherits VerticalLayout {
                 }
                 return reject;
             }
-            TextArea {
+            message := TextArea {
                 width: parent.width;
                 height: self.preferred-height;
                 rows: 2;
                 text <=> AssistantPanelState.text;
                 placeholder: AssistantPanelState.placeholder;
                 label: AssistantPanelState.placeholder;
+                changed has-focus => {
+                    AssistantPanelState.message-focused = self.has-focus;
+                }
             }
         }
         VerticalLayout {
@@ -595,8 +617,18 @@ export component AssistantPanel inherits Rectangle {
     background: Theme.bg;
     accessible-role: groupbox;
     accessible-label: AssistantPanelState.title;
+    // A request for the message box is for this opening only: with nothing to type into it is dropped, not kept for later.
+    property <string> mode: AssistantPanelState.mode;
     init => {
         AssistantPanelState.opened();
+        if (root.mode == "setup" || root.mode == "error") {
+            AssistantPanelState.focus-request = false;
+        }
+    }
+    changed mode => {
+        if (root.mode == "setup" || root.mode == "error") {
+            AssistantPanelState.focus-request = false;
+        }
     }
     Timer {
         interval: 1s;

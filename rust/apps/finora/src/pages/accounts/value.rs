@@ -2,13 +2,13 @@
 //! (asked first; `valuations.delete` in `networth.rs`).
 use super::{Delete, Page};
 use crate::app::s;
-use crate::{NetworthState, ValueLine};
+use crate::{AccountsState, ValueLine};
 use kb_ui::amount::{format_amount, parse_amount};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::rc::Rc;
 
-pub(super) fn wire(state: &NetworthState<'_>) {
+pub(super) fn wire(state: &AccountsState<'_>) {
     state.on_value_clicked(|id| super::with_page(|p| p.open_value(i64::from(id))));
     state.on_value_save(|| super::with_page(|p| p.save_value()));
     state.on_value_delete(|i| super::with_page(|p| p.ask_delete_value(i as usize)));
@@ -19,7 +19,7 @@ impl Page {
     fn open_value(self: &Rc<Self>, id: i64) {
         let (Some(ui), Some(ctl)) = (self.ui.upgrade(), self.ctl()) else { return };
         let Some(account) = self.st.borrow().accounts.iter().find(|a| a.id == id).cloned() else { return };
-        let state = ui.global::<NetworthState>();
+        let state = ui.global::<AccountsState>();
         let initial = format_amount(account.value_cents, &self.amounts());
         state.set_value_title(s(ctl.cat.tv("networth.valueTitle", &[("name", &account.name)])));
         state.set_value_amount_label(s(ctl.cat.tv("networth.value", &[("currency", &account.currency)])));
@@ -71,12 +71,12 @@ impl Page {
             })
             .collect();
         self.st.borrow_mut().listed = items.into_iter().map(|(d, c, _)| (d, c)).collect();
-        ui.global::<NetworthState>().set_values(ModelRc::new(VecModel::from(lines)));
+        ui.global::<AccountsState>().set_values(ModelRc::new(VecModel::from(lines)));
     }
 
     fn save_value(self: &Rc<Self>) {
         let (Some(ui), Some(ctl), Some(account)) = (self.ui.upgrade(), self.ctl(), self.st.borrow().open.clone()) else { return };
-        let state = ui.global::<NetworthState>();
+        let state = ui.global::<AccountsState>();
         let Some(cents) = parse_amount(&state.get_value_amount(), &self.amounts()) else {
             state.set_value_error(s(ctl.cat.t("budgets.invalid")));
             return;
@@ -92,7 +92,7 @@ impl Page {
         });
         self.op("valuations.set", input, move |p, res| {
             let (Some(ui), Some(ctl)) = (p.ui.upgrade(), p.ctl()) else { return };
-            let state = ui.global::<NetworthState>();
+            let state = ui.global::<AccountsState>();
             state.set_value_busy(false);
             match res {
                 Ok(list) => {

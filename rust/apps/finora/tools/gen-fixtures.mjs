@@ -19,9 +19,9 @@ const PAGES = {
   recurring: ['recurring.list'],
   goals: ['goals.list'],
   year: [],
-  networth: ['networth.summary'],
+  accounts: ['accounts.list', 'networth.summary'],
   import: ['accounts.list'],
-  'settings-accounts': ['accounts.list'],
+  'accounts-form': ['accounts.list', 'networth.summary'],
   'settings-backups': ['backup.status'],
   'settings-insights': ['insights.get', 'insights.status'],
   'settings-assistant': ['assistant.status']

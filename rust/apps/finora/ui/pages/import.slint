@@ -1,9 +1,11 @@
 // The Import page (Import.tsx, import-parts/): choose a file, review the rows, commit; earlier imports with Undo. The dialogs are in
 // import/dialogs.slint and the global in import/state.slint (exported from here, where app.slint imports it). The assistant's check is
 // not ported: its controls are here, disabled, where that batch plugs in.
-import { Theme, Icons, Label, Button, Card, CardHeader, PageHeader, Badge, Select, Segmented, Switch, DataTable, Scrollbar } from "@kb-ui";
+import { Theme, Icons, Icon, Label, Button, Card, CardHeader, PageHeader, Badge, Select, Segmented, Switch, DataTable, Scrollbar } from "@kb-ui";
 import { Tx } from "../tx.slint";
 import { ShellState } from "../state.slint";
+import { AccountFormState } from "accounts/form.slint";
+import { TransferState } from "settings/transfer.slint";
 import { ImportState } from "import/state.slint";
 import { RowDialog, MappingDialog, UndoDialog } from "import/dialogs.slint";
 export { ImportState }
@@ -31,11 +33,15 @@ component StartView inherits Rectangle {
             }
             if ImportState.done-visible: Card {
                 background: Theme.accent-soft;
-                height: done.preferred-height + 32px;
+                height: done.preferred-height + 2px;
                 done := VerticalLayout {
-                    x: 16px;
-                    y: 14px;
-                    width: parent.width - 32px;
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 14px;
+                    padding-bottom: 14px;
                     spacing: 8px;
                     HorizontalLayout {
                         spacing: 12px;
@@ -44,13 +50,23 @@ component StartView inherits Rectangle {
                             color: Theme.accent;
                             accessible-role: none;
                         }
-                        Label {
+                        if ImportState.done-first: Text {
+                            horizontal-stretch: 1;
+                            text: ImportState.done-title;
+                            font-family: Theme.serif;
+                            font-size: 22px;
+                            font-weight: 600;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                            accessible-role: text;
+                        }
+                        if !ImportState.done-first: Label {
                             horizontal-stretch: 1;
                             text: ImportState.done-text;
                             accessible-role: text;
                             accessible-live-region: polite;
                         }
-                        Button {
+                        if !ImportState.done-first: Button {
                             variant: "ghost";
                             small: true;
                             has-icon: true;
@@ -60,12 +76,57 @@ component StartView inherits Rectangle {
                                 ImportState.done-undo();
                             }
                         }
-                        Button {
+                        if !ImportState.done-first: Button {
                             variant: "primary";
                             small: true;
                             text: Tx.tr("import.viewTransactions");
                             clicked => {
                                 ImportState.done-view();
+                            }
+                        }
+                    }
+                    if ImportState.done-first: HorizontalLayout {
+                        padding-left: 24px;
+                        Hint {
+                            text: ImportState.done-body;
+                        }
+                    }
+                    if ImportState.done-first: HorizontalLayout {
+                        padding-left: 24px;
+                        spacing: 8px;
+                        alignment: start;
+                        Button {
+                            variant: "primary";
+                            text: Tx.tr("overview.start.doneAction");
+                            description: ImportState.done-body;
+                            init => {
+                                // A dialog that is open keeps the focus it has.
+                                if (!ImportState.undo-open && !ImportState.row-open && !AccountFormState.dialog-open && !TransferState.dialog-open) {
+                                    self.focus();
+                                }
+                                ImportState.done-show-focused = self.has-focus;
+                            }
+                            changed has-focus => {
+                                ImportState.done-show-focused = self.has-focus;
+                            }
+                            clicked => {
+                                ImportState.done-show();
+                            }
+                        }
+                        Button {
+                            variant: "ghost";
+                            text: Tx.tr("import.viewTransactions");
+                            clicked => {
+                                ImportState.done-view();
+                            }
+                        }
+                        Button {
+                            variant: "ghost";
+                            has-icon: true;
+                            icon: Icons.undo-2;
+                            text: Tx.tr("import.undo");
+                            clicked => {
+                                ImportState.done-undo();
                             }
                         }
                     }
@@ -90,6 +151,20 @@ component StartView inherits Rectangle {
                     width: parent.width - 2px;
                     padding: 24px;
                     spacing: 12px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 40px;
+                            height: 40px;
+                            border-radius: Theme.r-lg;
+                            background: Theme.accent-soft;
+                            Icon {
+                                source: Icons.landmark;
+                                size: 20px;
+                                tint: Theme.accent;
+                            }
+                        }
+                    }
                     Hint {
                         text: Tx.tr("import.needAccount");
                         horizontal-alignment: center;
@@ -98,7 +173,7 @@ component StartView inherits Rectangle {
                         alignment: center;
                         Button {
                             variant: "primary";
-                            text: Tx.tr("import.addAccount");
+                            text: Tx.tr("settings.addAccount");
                             clicked => {
                                 ImportState.add-account-clicked();
                             }
@@ -141,7 +216,7 @@ component StartView inherits Rectangle {
                     alignment: center;
                     Label {
                         text: Tx.tr("native.import.dropTitle");
-                        font-family: Theme.serif;
+                        font-family: Theme.sans;
                         font-size: Theme.fs-card-title;
                         font-weight: 600;
                         horizontal-alignment: center;
@@ -160,6 +235,30 @@ component StartView inherits Rectangle {
                             icon: Icons.file-up;
                             text: ImportState.busy ? Tx.tr("auth.working") : Tx.tr("native.import.choose");
                             enabled: !ImportState.busy && ImportState.account-index >= 0;
+                            // Met whether the request comes before the button is there (init) or after (changed); a dialog that
+                            // is open keeps the focus it has.
+                            property <bool> asked: ImportState.focus-choose && self.enabled;
+                            init => {
+                                if (self.asked) {
+                                    if (!ImportState.undo-open && !ImportState.row-open && !AccountFormState.dialog-open && !TransferState.dialog-open) {
+                                        self.focus();
+                                    }
+                                    ImportState.focus-choose = false;
+                                    // Focus taken while the button is made does not tell `changed has-focus`.
+                                    ImportState.choose-focused = self.has-focus;
+                                }
+                            }
+                            changed asked => {
+                                if (self.asked) {
+                                    if (!ImportState.undo-open && !ImportState.row-open && !AccountFormState.dialog-open && !TransferState.dialog-open) {
+                                        self.focus();
+                                    }
+                                    ImportState.focus-choose = false;
+                                }
+                            }
+                            changed has-focus => {
+                                ImportState.choose-focused = self.has-focus;
+                            }
                             clicked => {
                                 ImportState.choose-clicked();
                             }

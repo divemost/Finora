@@ -43,20 +43,22 @@ pub fn run(args: &[String]) -> i32 {
         .map(|(_, a)| a)
         .collect();
     let [screen, theme, out, ..] = positional.as_slice() else {
-        eprintln!("usage: finora shot <screen> <light|dark> <out.png> [--scale 2] [--width 1440] [--height 900] [--tab N] [--keys K,K] [--hold X,Y] [--hover X,Y] [--lang en] [--inset 148] [--today 2026-11-15] [--password TEXT] [--page NAME]");
+        eprintln!("usage: finora shot <screen> <light|dark> <out.png> [--scale 2] [--width 1440] [--height 900] [--tab N] [--keys K,K] [--hold X,Y] [--hover X,Y] [--lang en] [--inset 148] [--today 2026-11-15] [--password TEXT] [--page NAME] [--row N] [--intro]");
         return 2;
     };
     let num = |name: &str, default: f32| arg(args, name).and_then(|v| v.parse().ok()).unwrap_or(default);
-    let (width, height, scale) = (num("--width", 1440.0) as u32, num("--height", 900.0) as u32, num("--scale", 2.0));
+    let narrow = screen.as_str() == "overview-start-narrow";
+    let (width, height, scale) =
+        (num("--width", if narrow { 780.0 } else { 1440.0 }) as u32, num("--height", 900.0) as u32, num("--scale", 2.0));
     let window = shot::install();
     let ui = App::new().expect("ui");
     kb_ui::wire_rules!(&ui);
     let mut service_args = args.to_vec();
-    if matches!(screen.as_str(), "overview" | "loading" | "settings-accounts" | "settings-account-form") {
+    if matches!(screen.as_str(), "overview" | "loading" | "accounts" | "accounts-form") {
         service_args.extend(["--state".into(), "unlocked".into()]);
     }
     // These screens need the answers of the real core (a seeded temporary database).
-    if matches!(screen.as_str(), "setup-twofactor" | "security" | "settings-general") {
+    if matches!(screen.as_str(), "setup-twofactor" | "security" | "settings-general" | "overview-start" | "overview-start-narrow") {
         service_args.extend(["--service".into(), "core-temp".into(), "--state".into(), "unlocked".into()]);
     }
     if screen.starts_with("lock-device") {
@@ -130,28 +132,28 @@ pub fn run(args: &[String]) -> i32 {
         "security" => {
             let call = |op: &str| kb_service::block_on(service.invoke(op, json!({})));
             ctl.show_security(&ui, &call("auth.status").unwrap_or_default());
-            open_page("settings", 2);
+            open_page("settings", 1);
         }
         // The stubs of the pages not ported yet: the page, a tab of Settings (the order of pages.slint), the assistant panel
         // (open next to a page) and the welcome screen.
-        "transactions" | "budgets" | "recurring" | "goals" | "year" | "networth" | "import" => open_page(screen.as_str(), 0),
+        "transactions" | "budgets" | "recurring" | "goals" | "year" | "accounts" | "import" => open_page(screen.as_str(), 0),
         "settings-general" => {
             open_page("settings", 0);
             pages::settings::appearance::load_now(&ctl, &ui);
             pages::settings::currencies::load_now(&ctl, &ui);
         }
-        "settings-accounts" => {
-            open_page("settings", 1);
-            pages::settings::accounts::load_now(&ctl, &ui);
+        "accounts-form" => {
+            open_page("accounts", 0);
+            let account = arg(args, "--row")
+                .and_then(|r| r.parse::<usize>().ok())
+                .and_then(|r| kb_service::block_on(service.invoke("accounts.list", json!({}))).ok()?.get(r).cloned());
+            let settings = kb_service::block_on(service.invoke("settings.get", json!({}))).unwrap_or_default();
+            let intro = args.iter().any(|a| a == "--intro").then(|| ctl.cat.t("accounts.firstHint"));
+            ctl.begin_account_form(pages::accounts::form::FormRequest { account, intro, then: None }, &settings);
         }
-        "settings-account-form" => {
-            open_page("settings", 1);
-            pages::settings::accounts::load_now(&ctl, &ui);
-            ctl.open_account_form(arg(args, "--row").and_then(|r| r.parse().ok()));
-        }
-        "settings-data" => open_page("settings", 3),
-        "settings-assistant" => open_page("settings", 4),
-        "settings-about" => open_page("settings", 5),
+        "settings-data" => open_page("settings", 2),
+        "settings-assistant" => open_page("settings", 3),
+        "settings-about" => open_page("settings", 4),
         "assistant" => {
             open_page("transactions", 0);
             ui.global::<crate::ShellState>().set_assistant_open(true);
@@ -165,7 +167,8 @@ pub fn run(args: &[String]) -> i32 {
             ctl.progress(&ui, LoadStep::Transactions, 3, 4);
             ui.set_screen("loading".into());
         }
-        "overview" => {
+        // The Get started view: the real core on an empty book (its two seeded accounts hold no transaction).
+        "overview" | "overview-start" | "overview-start-narrow" => {
             let data = view::fetch(service.as_ref(), today.0, today.1, &mut |_, _, _| {});
             ctl.show_overview(&ui, data, flag(args, "--all-tips"));
             if let Some(page) = arg(args, "--page") {

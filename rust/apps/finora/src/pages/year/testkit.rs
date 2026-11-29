@@ -37,7 +37,7 @@ impl Harness {
         Self { ui, window, ctl, service }
     }
 
-    /// Opens a page (`year` or `networth`) and waits for what it reads.
+    /// Opens a page (`year` or `accounts`) and waits for what it reads.
     pub fn open(&self, page: &str) {
         crate::pages::show(&self.ctl, &self.ui, page);
         self.ui.global::<crate::ShellState>().set_page(page.into());

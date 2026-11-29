@@ -31,6 +31,10 @@ export global ImportState {
     in property <string> reading-text;
     callback pdf-cancel-clicked();
     callback add-account-clicked();
+    // Set by the app after an account was added here: "Choose a CSV…" takes the focus once (the card that had it is gone).
+    in-out property <bool> focus-choose: false;
+    // Whether "Choose a CSV…" has the focus (the tests read it).
+    in-out property <bool> choose-focused: false;
     // The result of the last import.
     in property <bool> done-visible: false;
     in property <string> done-text;
@@ -38,6 +42,13 @@ export global ImportState {
     in property <string> done-warning;
     callback done-undo();
     callback done-view();
+    // The first import of a book: "Your overview is ready", the sentence under it and "Show my overview".
+    in property <bool> done-first: false;
+    in property <string> done-title;
+    in property <string> done-body;
+    callback done-show();
+    // Where the focus is (the tests read it): "Show my overview" takes it when the card appears.
+    in-out property <bool> done-show-focused: false;
     in property <[BatchItem]> batches;
     callback batch-undo(int);
     in property <bool> undo-open: false;

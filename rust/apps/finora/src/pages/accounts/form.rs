@@ -1,11 +1,10 @@
-//! Settings -> Accounts: the list of accounts, and the form to add or edit one (`accounts.*`). Archiving is one press. The bank
-//! balance dialog (`balances.*`) belongs to the Net worth page.
-use super::currencies::{all_currencies, code_index, parse_number};
-use super::formats::number;
+//! The account form, shared by every page that needs it (`accounts.*`): add or edit an account, archive an existing one, and
+//! hand the new account to whoever asked (`FormRequest::then`). The bank balance dialog (`balances.*`) belongs to the Accounts page.
 use crate::app::{s, with, Ctl};
 use crate::format::Formats;
-use crate::{AccountItem, AccountsState, App};
-use kb_i18n::Catalog;
+use crate::pages::settings::currencies::{all_currencies, code_index, parse_number};
+use crate::pages::settings::formats::number;
+use crate::{AccountFormState, App, SideAction};
 use kb_ui::amount::{parse_amount, AmountFormat};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -29,10 +28,24 @@ pub struct Form {
     pub fx_cost: String,
 }
 
+/// What happens with the account the form created: the controller, the window and the account as `accounts.create` answered.
+pub(crate) type Then = Box<dyn FnOnce(&Rc<Ctl>, &App, &Value)>;
+
+/// What a page asks of the form: an account to edit (none: a new one), a line that says why it is open, and what to do with
+/// the account that was created (not called for an edit, and not when the form is cancelled).
+#[derive(Default)]
+pub(crate) struct FormRequest {
+    pub account: Option<Value>,
+    pub intro: Option<String>,
+    pub then: Option<Then>,
+}
+
 #[derive(Default)]
 struct State {
-    accounts: Vec<Value>,
-    main_currency: String,
+    /// The request waiting for the settings it reads (the main currency, whether numbers are hidden).
+    pending: Option<FormRequest>,
+    /// What to do with the account the open form creates.
+    then: Option<Then>,
     /// The account being edited; `None` for a new one.
     editing: Option<i64>,
     original_currency: String,
@@ -45,41 +58,12 @@ thread_local! {
 }
 
 pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
-    let st = ui.global::<AccountsState>();
-    st.on_add(|| with(|c| c.open_account_form(None)));
-    st.on_edit(|i| with(|c| c.open_account_form(Some(i as usize))));
-    st.on_toggle_archive(|i| with(|c| c.toggle_archive(i as usize)));
+    let st = ui.global::<AccountFormState>();
     st.on_form_edited(|| with(|c| c.account_form_edited()));
     st.on_save(|| with(|c| c.save_account()));
     st.on_cancel(|| with(|c| c.close_account_form()));
-}
-
-/// The page is opened: the accounts and the settings are read.
-pub fn show(ctl: &Ctl, _ui: &App) {
-    let (service, weak) = (ctl.service.clone(), ctl.ui.clone());
-    std::thread::spawn(move || {
-        let call = |op: &str| kb_service::block_on(service.invoke(op, json!({})));
-        let answers = (call("accounts.list"), call("settings.get"));
-        let _ = weak.upgrade_in_event_loop(move |ui| {
-            with(|c| {
-                if let (Ok(accounts), Ok(settings)) = answers {
-                    c.show_accounts(&ui, &accounts, &settings);
-                }
-            })
-        });
-    });
-}
-
-/// The same, now (the screenshots have no event loop).
-pub fn load_now(ctl: &Ctl, ui: &App) {
-    let call = |op: &str| kb_service::block_on(ctl.service.invoke(op, json!({})));
-    if let (Ok(accounts), Ok(settings)) = (call("accounts.list"), call("settings.get")) {
-        ctl.show_accounts(ui, &accounts, &settings);
-    }
-}
-
-pub fn on_data_changed(ctl: &Rc<Ctl>, ui: &App) {
-    show(ctl, ui);
+    st.on_archive(|| with(|c| c.archive_account()));
+    st.on_archive_confirmed(|| with(|c| c.archive_now()));
 }
 
 /// An account number as a whole value while numbers are hidden: `CC…1234` (`maskAccount` of src/shared/iban.ts).
@@ -117,52 +101,6 @@ pub fn shown_account(text: &str) -> String {
     } else {
         text.to_string()
     }
-}
-
-/// The rows of the list.
-pub fn rows(cat: &Catalog, f: &Formats, accounts: &[Value], main: &str) -> Vec<AccountItem> {
-    accounts
-        .iter()
-        .map(|a| {
-            let (name, currency) = (a["name"].as_str().unwrap_or(""), a["currency"].as_str().unwrap_or(""));
-            let archived = a["archived"].as_bool().unwrap_or(false);
-            let iban = a["iban"].as_str().filter(|i| !i.is_empty());
-            let before: Vec<String> =
-                [cat.t(&format!("accountKind.{}", a["kind"].as_str().unwrap_or("other"))), a["bank"].as_str().unwrap_or("").to_string()]
-                    .into_iter()
-                    .filter(|p| !p.is_empty())
-                    .collect();
-            let mut before = before.join(" · ");
-            let mut after = String::new();
-            if currency != main {
-                after = format!("{}{currency}", if iban.is_some() || !before.is_empty() { " · " } else { "" });
-            }
-            if iban.is_some() {
-                before.push_str(" · ");
-            }
-            let last = &a["lastBankBalance"];
-            let money = |cents: i64| f.money(cents, currency);
-            let off = last["differenceCents"].as_i64().filter(|d| *d != 0).map(|d| cat.tv("balance.off", &[("difference", &money(d))]));
-            AccountItem {
-                name: s(name),
-                archived,
-                before: s(before),
-                iban_hidden: s(iban.map(mask_account).unwrap_or_default()),
-                iban_shown: s(iban.map(shown_account).unwrap_or_default()),
-                has_iban: iban.is_some(),
-                after: s(after),
-                balance: s(money(a["balanceCents"].as_i64().unwrap_or(0))),
-                checked: s(match last["date"].as_str() {
-                    Some(d) => cat.tv("balance.checkedOn", &[("date", &f.date(d))]),
-                    None => cat.t("balance.notChecked"),
-                }),
-                off: s(off.unwrap_or_default()),
-                archive_text: s(cat.t(if archived { "budgets.restore" } else { "budgets.archive" })),
-                eye_label: s(cat.tv("settings.holdToShowNumberOf", &[("name", name)])),
-                owner: s(name),
-            }
-        })
-        .collect()
 }
 
 /// The form of an account to edit, or of a new one.
@@ -236,7 +174,7 @@ pub fn save_call(form: &Form, f: &Formats, editing: Option<i64>) -> (&'static st
     }
 }
 
-fn read_form(st: &AccountsState) -> Form {
+fn read_form(st: &AccountFormState) -> Form {
     Form {
         name: st.get_name().into(),
         bank: st.get_bank().into(),
@@ -250,33 +188,28 @@ fn read_form(st: &AccountsState) -> Form {
 }
 
 impl Ctl {
-    pub fn show_accounts(&self, ui: &App, accounts: &Value, settings: &Value) {
-        let list = accounts.as_array().cloned().unwrap_or_default();
-        let main = settings["currency"].as_str().unwrap_or("EUR").to_string();
-        let cat = self.cat.clone();
-        let st = ui.global::<AccountsState>();
-        st.set_hide_numbers(settings["hideAccountNumbers"].as_bool().unwrap_or(false));
-        st.set_rows(ModelRc::new(VecModel::from(rows(&cat, &self.fmt.borrow(), &list, &main))));
-        st.set_empty_text(s(cat.t("settings.noAccounts")));
-        st.set_kinds(ModelRc::new(VecModel::from(ACCOUNT_KINDS.iter().map(|k| s(cat.t(&format!("accountKind.{k}")))).collect::<Vec<_>>())));
-        STATE.with(|state| {
-            let mut state = state.borrow_mut();
-            state.accounts = list;
-            state.main_currency = main;
-        });
-    }
-
     fn today_iso(&self) -> String {
         format!("{:04}-{:02}-{:02}", self.cfg.today.0, self.cfg.today.1, self.cfg.today.2)
     }
 
-    pub(crate) fn open_account_form(&self, row: Option<usize>) {
+    /// Opens the form for `req`: the settings it needs (the main currency, whether numbers are hidden) are read first.
+    pub(crate) fn open_account_form(&self, req: FormRequest) {
+        STATE.with(|st| st.borrow_mut().pending = Some(req));
+        crate::pages::year::run(self, "settings.get", json!({}), |res| {
+            with(|c| {
+                if let Some(req) = STATE.with(|st| st.borrow_mut().pending.take()) {
+                    c.begin_account_form(req, &res.unwrap_or(Value::Null));
+                }
+            });
+        });
+    }
+
+    /// The form is filled and shown for `req` (`settings` is what `settings.get` answered).
+    pub(crate) fn begin_account_form(&self, req: FormRequest, settings: &Value) {
         let Some(ui) = self.ui.upgrade() else { return };
         let cat = self.cat.clone();
-        let (account, main) = STATE.with(|st| {
-            let st = st.borrow();
-            (row.and_then(|i| st.accounts.get(i).cloned()), st.main_currency.clone())
-        });
+        let main = settings["currency"].as_str().unwrap_or("EUR").to_string();
+        let FormRequest { account, intro, then } = req;
         let today = self.today_iso();
         let form = initial_form(&self.fmt.borrow(), account.as_ref(), &main, &today);
         STATE.with(|st| {
@@ -285,10 +218,21 @@ impl Ctl {
             st.original_currency = form.currency.clone();
             st.transactions = account.as_ref().and_then(|a| a["transactionCount"].as_i64()).unwrap_or(0);
             st.initial = form.clone();
+            st.then = then;
         });
-        let st = ui.global::<AccountsState>();
+        let st = ui.global::<AccountFormState>();
+        st.set_hide_numbers(settings["hideAccountNumbers"].as_bool().unwrap_or(true));
+        st.set_kinds(ModelRc::new(VecModel::from(ACCOUNT_KINDS.iter().map(|k| s(cat.t(&format!("accountKind.{k}")))).collect::<Vec<_>>())));
         st.set_is_new(account.is_none());
         st.set_dialog_title(s(cat.t(if account.is_none() { "settings.addAccount" } else { "settings.editAccount" })));
+        st.set_intro(s(intro.unwrap_or_default()));
+        let archivable = account.as_ref().is_some_and(|a| !a["archived"].as_bool().unwrap_or(false));
+        let actions: Vec<SideAction> = archivable
+            .then(|| SideAction { text: s(cat.t("accounts.archive")), hint: s(cat.t("accounts.archiveHint")) })
+            .into_iter()
+            .collect();
+        st.set_side_actions(ModelRc::new(VecModel::from(actions)));
+        st.set_archive_ask_open(false);
         st.set_name(s(&form.name));
         st.set_bank(s(&form.bank));
         st.set_iban(s(&form.iban));
@@ -305,8 +249,12 @@ impl Ctl {
     }
 
     fn close_account_form(&self) {
+        STATE.with(|st| st.borrow_mut().then = None);
         if let Some(ui) = self.ui.upgrade() {
-            ui.global::<AccountsState>().set_dialog_open(false);
+            let st = ui.global::<AccountFormState>();
+            st.set_archive_ask_open(false);
+            st.set_dialog_open(false);
+            crate::pages::accounts::form_closed(&ui);
         }
     }
 
@@ -314,7 +262,7 @@ impl Ctl {
     fn account_form_edited(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
         let cat = self.cat.clone();
-        let st = ui.global::<AccountsState>();
+        let st = ui.global::<AccountFormState>();
         let form = read_form(&st);
         let (_, balance_bad, ok) = check(&form, &self.fmt.borrow());
         let (initial, editing, original, transactions) = STATE.with(|s| {
@@ -339,33 +287,69 @@ impl Ctl {
 
     fn save_account(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let st = ui.global::<AccountsState>();
+        let st = ui.global::<AccountFormState>();
         let editing = STATE.with(|s| s.borrow().editing);
         let (op, input) = save_call(&read_form(&st), &self.fmt.borrow(), editing);
         st.set_busy(true);
-        self.run(op, input, move |c, ui, res| {
-            let st = ui.global::<AccountsState>();
-            st.set_busy(false);
-            match res {
-                Ok(_) => {
-                    c.toast("info", c.cat.t(if editing.is_none() { "settings.accountAdded" } else { "settings.accountSaved" }));
-                    st.set_dialog_open(false);
-                    show(c, ui);
+        crate::pages::year::run(self, op, input, move |res| with(|c| c.account_saved(editing, res)));
+    }
+
+    fn account_saved(self: &Rc<Self>, editing: Option<i64>, res: crate::view::Res) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let st = ui.global::<AccountFormState>();
+        st.set_busy(false);
+        match res {
+            Ok(account) => {
+                self.toast("info", self.cat.t(if editing.is_none() { "settings.accountAdded" } else { "settings.accountSaved" }));
+                st.set_dialog_open(false);
+                crate::pages::accounts::form_closed(&ui);
+                if let Some(then) = STATE.with(|s| s.borrow_mut().then.take()).filter(|_| editing.is_none()) {
+                    then(self, &ui, &account);
                 }
-                Err(e) => st.set_error(s(c.err_text(&e))),
             }
+            Err(e) => st.set_error(s(self.err_text(&e))),
+        }
+    }
+
+    /// The Archive side action: at once, or after one question when the form holds changes that would be lost.
+    fn archive_account(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let st = ui.global::<AccountFormState>();
+        if st.get_dirty() {
+            st.set_archive_ask_open(true);
+        } else {
+            self.archive_now();
+        }
+    }
+
+    fn archive_now(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let Some(id) = STATE.with(|s| s.borrow().editing) else { return };
+        let st = ui.global::<AccountFormState>();
+        st.set_archive_ask_open(false);
+        st.set_busy(true);
+        crate::pages::year::run(self, "accounts.update", json!({ "id": id, "archived": true }), |res| {
+            with(|c| c.account_archived(res));
         });
     }
 
-    fn toggle_archive(&self, row: usize) {
-        let Some(account) = STATE.with(|st| st.borrow().accounts.get(row).cloned()) else { return };
-        let input = json!({ "id": account["id"], "archived": !account["archived"].as_bool().unwrap_or(false) });
-        self.run("accounts.update", input, |c, ui, res| match res {
-            Ok(_) => show(c, ui),
-            Err(e) => c.toast("error", c.err_text(&e)),
-        });
+    fn account_archived(self: &Rc<Self>, res: crate::view::Res) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let st = ui.global::<AccountFormState>();
+        st.set_busy(false);
+        match res {
+            Ok(_) => {
+                let name = STATE.with(|s| s.borrow().initial.name.clone());
+                self.toast("info", self.cat.tv("accounts.archivedToast", &[("name", &name)]));
+                self.close_account_form();
+            }
+            Err(e) => st.set_error(s(self.err_text(&e))),
+        }
     }
 }
+
+#[cfg(test)]
+mod flow;
 
 #[cfg(test)]
 mod tests {
@@ -399,10 +383,6 @@ mod tests {
         assert_eq!(account["kind"], "savings");
         assert_eq!(account["lastBankBalance"]["balanceCents"], 123_450);
 
-        let cat = Catalog::new("en");
-        let items = rows(&cat, &f, list.as_array().unwrap(), "EUR");
-        assert_eq!(items.len(), 3);
-
         let mut edit = initial_form(&f, Some(&account), "EUR", "2026-01-02");
         assert_eq!(edit.fx_cost, "1,5");
         edit.name = "Holiday money".into();
@@ -415,8 +395,6 @@ mod tests {
         let again = list.as_array().unwrap().iter().find(|a| a["name"] == "Holiday money").unwrap();
         assert_eq!(again["archived"], true);
         assert_eq!(again["iban"].as_str().unwrap().replace(' ', ""), "NL91ABNA0417164300");
-        let items = rows(&cat, &f, list.as_array().unwrap(), "EUR");
-        assert!(items.iter().any(|i| i.archived && i.archive_text == "Restore"));
     }
 
     #[test]

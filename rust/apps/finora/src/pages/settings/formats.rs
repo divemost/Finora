@@ -87,7 +87,7 @@ pub(super) fn show_prefs(ctl: &Ctl, ui: &App, prefs: &Value) {
 }
 
 /// `formatNumber` of src/shared/format.ts: a non-negative number with the separators and the grouping.
-pub(super) fn number(f: &Formats, value: f64, digits: usize) -> String {
+pub(crate) fn number(f: &Formats, value: f64, digits: usize) -> String {
     let text = format!("{:.digits$}", value.abs());
     let (whole, frac) = text.split_once('.').unwrap_or((&text, ""));
     let sep = if f.group == " " { "\u{202F}" } else { f.group.as_str() };

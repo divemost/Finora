@@ -22,8 +22,8 @@
 //!   also fixes the date and the amount of any row (not only the unreadable ones); open it with Enter, a double click or the row menu.
 //! - "Show more" is gone: the table is virtualised over all rows of the filter.
 //! - Undo from the result banner asks first, like the list of earlier imports.
-//! - The balance check after a commit is shown as text; entering a bank balance to compare with is left to Settings -> Accounts
-//!   (the bank balance component belongs to the Net worth batch). "Add an account" opens Settings, not its Accounts tab.
+//! - The balance check after a commit is shown as text; entering a bank balance to compare with is left to the Accounts page.
+//!   "Add account" (no account yet) opens the shared account form and picks the new account.
 //! - Account numbers in descriptions are masked while "hide numbers" is on, without the hold-to-reveal eye.
 mod dialogs;
 mod preview;
@@ -31,6 +31,8 @@ mod preview;
 mod tests;
 
 use crate::app::{s, Ctl};
+use crate::pages::accounts::form::FormRequest;
+use crate::pages::start;
 use crate::pages::transactions::{ordered, strings, Category};
 use crate::view::Res;
 use crate::{App, BatchItem, ImportState, MenuItemData, Rules, ShellState, TableColumn};
@@ -71,6 +73,9 @@ pub(crate) struct Done {
     remaining: i64,
     currency: String,
     result: Value,
+    /// The first import into a book with no data: the result is the "Your overview is ready" card.
+    first: bool,
+    account: String,
 }
 
 #[derive(Default)]
@@ -85,6 +90,10 @@ pub(crate) struct St {
     pub visible: Vec<usize>,
     pub done: Option<Done>,
     pub undo: Option<(i64, i64)>,
+    /// No account holds data yet (read with the accounts).
+    pub book_empty: bool,
+    /// An account to pick as soon as the list has it (the one just added).
+    pub select: Option<i64>,
     pub rev: i32,
     pub dialogs: dialogs::Dialogs,
 }
@@ -106,6 +115,19 @@ pub(crate) fn with_page(f: impl FnOnce(&Rc<Page>)) {
     }
 }
 
+/// Whether an import is the "Your overview is ready" moment: the first of a book, and it brought something in.
+fn ready_moment(first_of_the_book: bool, imported: i64) -> bool {
+    first_of_the_book && imported > 0
+}
+
+/// Picks `id` in the account selector once the list has it, and reads the list again.
+pub(crate) fn select_account(id: i64) {
+    with_page(|p| {
+        p.st.borrow_mut().select = Some(id);
+        p.refresh();
+    });
+}
+
 pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
     let page = Rc::new(Page {
         ui: ui.as_weak(),
@@ -123,8 +145,16 @@ fn wire_callbacks(ui: &App) {
     t.on_choose_clicked(|| with_page(|p| p.choose(false)));
     t.on_choose_pdf_clicked(|| with_page(|p| p.choose(true)));
     t.on_pdf_cancel_clicked(|| with_page(|p| p.cancel_pdf()));
-    t.on_add_account_clicked(|| with_page(|p| p.go("settings")));
+    t.on_add_account_clicked(|| with_page(|p| p.add_account()));
     t.on_done_view(|| with_page(|p| p.go("transactions")));
+    t.on_done_show(|| {
+        with_page(|p| {
+            let month = p.st.borrow().done.as_ref().and_then(|d| d.result["lastDate"].as_str().and_then(start::month_of));
+            if let Some(ctl) = p.ctl() {
+                ctl.show_month(month);
+            }
+        })
+    });
     t.on_done_undo(|| {
         with_page(|p| {
             let done = p.st.borrow().done.clone();
@@ -332,6 +362,23 @@ impl Page {
         }
     }
 
+    /// The card of a database without accounts: the shared form with its intro, then the new account is the one to import into.
+    fn add_account(&self) {
+        let Some(ctl) = self.ctl() else { return };
+        let intro = Some(ctl.cat.t("accounts.firstHint"));
+        let then: crate::pages::accounts::form::Then = Box::new(|_, _, account| {
+            if let Some(id) = account["id"].as_i64() {
+                select_account(id);
+                with_page(|p| {
+                    if let Some(ui) = p.ui.upgrade() {
+                        ui.global::<ImportState>().set_focus_choose(true);
+                    }
+                });
+            }
+        });
+        ctl.open_account_form(FormRequest { account: None, intro, then: Some(then) });
+    }
+
     fn go(&self, page: &str) {
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<ShellState>().invoke_go(page.into());
@@ -364,8 +411,9 @@ impl Page {
     /// Accounts, categories, settings, batches, then the open import.
     pub(crate) fn refresh(self: &Rc<Self>) {
         self.op("accounts.list", json!({}), |p, res| {
-            if let Ok(v) = res {
+            if let Ok(v) = &res {
                 let mut st = p.st.borrow_mut();
+                st.book_empty = start::book_is_empty(&res);
                 st.accounts = v
                     .as_array()
                     .into_iter()
@@ -444,6 +492,13 @@ impl Page {
     pub(crate) fn render_start(&self) {
         let (Some(ui), Some(ctl)) = (self.ui.upgrade(), self.ctl()) else { return };
         let state = ui.global::<ImportState>();
+        {
+            let mut st = self.st.borrow_mut();
+            if let Some(i) = st.select.and_then(|id| st.accounts.iter().position(|a| a.0 == id)) {
+                st.select = None;
+                state.set_account_index(i as i32);
+            }
+        }
         let st = self.st.borrow();
         let fmt = ctl.fmt.borrow();
         state.set_loaded(true);
@@ -474,6 +529,9 @@ impl Page {
             Some(d) => {
                 let (text, lines, warning) = done_texts(&ctl.cat, &fmt, d);
                 state.set_done_visible(true);
+                state.set_done_first(d.first);
+                state.set_done_title(s(ctl.cat.t("overview.start.doneTitle")));
+                state.set_done_body(s(ctl.cat.tn("overview.start.doneBody", Some(d.imported), &[("account", &d.account)])));
                 state.set_done_text(s(text));
                 state.set_done_lines(strings(lines));
                 state.set_done_warning(s(warning));
@@ -712,7 +770,10 @@ impl Page {
 
     fn commit(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let Some((session, currency)) = self.st.borrow().preview.as_ref().map(|p| (p.session_id.clone(), p.currency.clone())) else {
+        let first = self.st.borrow().book_empty;
+        let Some((session, currency, account)) =
+            self.st.borrow().preview.as_ref().map(|p| (p.session_id.clone(), p.currency.clone(), p.account_name.clone()))
+        else {
             return;
         };
         let state = ui.global::<ImportState>();
@@ -724,15 +785,28 @@ impl Page {
             match res {
                 Ok(v) => {
                     let imported = v["imported"].as_i64().unwrap_or(0);
+                    let first = ready_moment(first, imported);
                     if let Some(cat) = p.cat() {
                         p.toast_ok(cat.tn("import.done", Some(imported), &[]));
                     }
                     {
                         let mut st = p.st.borrow_mut();
-                        st.done =
-                            Some(Done { batch_id: v["batchId"].as_i64().unwrap_or(0), imported, remaining: imported, currency, result: v });
+                        st.done = Some(Done {
+                            batch_id: v["batchId"].as_i64().unwrap_or(0),
+                            imported,
+                            remaining: imported,
+                            currency,
+                            result: v,
+                            first,
+                            account,
+                        });
                         st.preview = None;
                         st.filter = None;
+                    }
+                    if first {
+                        if let Some(ctl) = p.ctl() {
+                            ctl.first_tip(false);
+                        }
                     }
                     p.render_review();
                     p.render_start();
