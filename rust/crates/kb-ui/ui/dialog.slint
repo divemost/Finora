@@ -150,7 +150,7 @@ export component Modal inherits Rectangle {
                             width: parent.width - 40px - 32px;
                             height: 21px;
                             text: root.title;
-                            font-family: Theme.serif;
+                            font-family: Theme.sans;
                             font-weight: 600;
                             overflow: elide;
                             accessible-role: none;
@@ -281,6 +281,13 @@ export component ConfirmDialog inherits Modal {
     }
 }
 
+// A quiet extra action at the left of a form dialog's footer (Archive). `hint` says what it does, in a muted line under
+// the footer and as the button's description.
+export struct SideAction {
+    text: string,
+    hint: string,
+}
+
 // A form in a dialog: the fields as children (`Field` around `Input`, `Select`, `AmountInput`, `TextArea`), an error line
 // and the two buttons. Enter in a field submits (not on a button, where it presses that button, and not while
 // `enter-submits` is off, which a multi-line field needs); Ctrl/Cmd+Enter always submits; Escape and Cancel close, or ask
@@ -296,9 +303,19 @@ export component FormDialog inherits Modal {
     in property <bool> primary-enabled: true;
     in property <bool> destructive: false;
     in property <bool> enter-submits: true;
+    // Small ghost buttons at the left of the footer; none are drawn when empty.
+    in property <[SideAction]> side-actions;
     callback submitted();
+    // The index of the pressed side action.
+    callback side-action(int);
 
-    capture-enter: root.enter-submits && !primary.has-focus && !secondary.has-focus;
+    // The owner sets the index of a side action to put the focus on it (after a question about it was answered); it is taken, and
+    // this goes back to -1.
+    in-out property <int> focus-side: -1;
+    // The index of the side action that has the focus, or -1: Enter on it presses it, it does not submit.
+    out property <int> side-focused: -1;
+
+    capture-enter: root.enter-submits && !primary.has-focus && !secondary.has-focus && root.side-focused < 0;
     capture-ctrl-enter: true;
     enter-pressed => {
         if (root.primary-enabled && !root.busy) {
@@ -322,8 +339,34 @@ export component FormDialog inherits Modal {
             accessible-live-region: assertive;
         }
         HorizontalLayout {
-            alignment: end;
             spacing: 8px;
+            for action[index] in root.side-actions: Button {
+                text: action.text;
+                description: action.hint;
+                variant: "ghost";
+                small: true;
+                enabled: !root.busy;
+                property <int> asked: root.focus-side;
+                changed asked => {
+                    if (self.asked == index) {
+                        self.focus();
+                        root.focus-side = -1;
+                    }
+                }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        root.side-focused = index;
+                    } else if (root.side-focused == index) {
+                        root.side-focused = -1;
+                    }
+                }
+                clicked => {
+                    root.side-action(index);
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
             secondary := Button {
                 text: root.secondary-text;
                 clicked => {
@@ -339,6 +382,16 @@ export component FormDialog inherits Modal {
                 clicked => {
                     root.submitted();
                 }
+            }
+        }
+        for action in root.side-actions: VerticalLayout {
+            if action.hint != "": Label {
+                text: action.hint;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                accessible-role: none;
             }
         }
     }
@@ -358,6 +411,8 @@ export struct ToastActionItem {
     message: string,
     // The button's text.
     action: string,
+    // What a screen reader announces: the message with the button's text ("Your overview is ready, Show").
+    announce: string,
 }
 
 // One toast card: `max-w-sm rounded-lg border bg-surface px-4 py-3 text-[13px] shadow-lg` with a 16px status icon, and
@@ -367,9 +422,17 @@ component ToastCard inherits Elevated {
     in property <string> tone;
     in property <string> message;
     in property <string> action;
+    in property <string> announce;
     in property <duration> lifetime: 3.5s;
     callback expired();
     callback acted();
+
+    // The time runs only while nobody is reading it or reaching for the button: the pointer is over the toast, or the button has the
+    // focus (which a toast that went away would drop).
+    property <bool> button-hover: false;
+    property <bool> button-focus: false;
+    property <bool> paused: area.has-hover || root.button-hover || root.button-focus;
+    property <bool> finished: false;
 
     level: 3;
     height: row.preferred-height + 2px;
@@ -379,11 +442,12 @@ component ToastCard inherits Elevated {
     border-width: 1px;
     border-color: Theme.border;
 
+    area := TouchArea { }
     Timer {
         interval: root.lifetime;
-        running: true;
+        running: !root.paused && !root.finished;
         triggered => {
-            self.running = false;
+            root.finished = true;
             root.expired();
         }
     }
@@ -410,6 +474,7 @@ component ToastCard inherits Elevated {
                 lh: Theme.lh-ui;
                 wrap: word-wrap;
                 accessible-role: text;
+                accessible-label: root.announce != "" ? root.announce : root.message;
                 accessible-live-region: polite;
             }
         }
@@ -418,6 +483,12 @@ component ToastCard inherits Elevated {
             Button {
                 text: root.action;
                 small: true;
+                changed has-hover => {
+                    root.button-hover = self.has-hover;
+                }
+                changed has-focus => {
+                    root.button-focus = self.has-focus;
+                }
                 clicked => {
                     root.acted();
                 }
@@ -458,6 +529,7 @@ export component ToastHost inherits Rectangle {
                 tone: toast.tone;
                 message: toast.message;
                 action: toast.action;
+                announce: toast.announce;
                 lifetime: 8s;
                 expired => {
                     root.dismissed(toast.id);
