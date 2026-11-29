@@ -1,25 +1,36 @@
-// The state of the Net worth page: what Rust puts on screen and what the controls ask for. Texts that are plain words come from
+// The state of the Accounts page: what Rust puts on screen and what the controls ask for. Texts that are plain words come from
 // `Tx.tr` in the components; texts with a number or a name in them are made in Rust and arrive here.
 import { SegmentOption, TrendPoint } from "@kb-ui";
 
-// An account in a group.
+// An account of a group, or of the archived list.
 export struct AccountLine {
     id: int,
     name: string,
     archived: bool,
-    // "Savings · value from 14/11/2026".
-    subtitle: string,
-    has-gain: bool,
-    gain: string,
-    gain-negative: bool,
+    // "Savings · Example Bank · " then the number (hidden or shown, when `has-iban`) then " · USD · Bank balance of 14/11/2026".
+    // Without a number everything is in `detail-before`.
+    detail-before: string,
+    iban-hidden: string,
+    iban-shown: string,
+    has-iban: bool,
+    detail-after: string,
     value: string,
     // "≈ €12,00" or "No exchange rate" for an account in another currency; empty otherwise.
     approx: string,
-    // An investment is given a value ("Update value"), the rest the balance the bank shows ("Bank balance").
-    investment: bool,
+    // "€5,00 off": the bank's balance differs from what Finora counts; empty when it matches or was never checked.
+    off: string,
+    has-gain: bool,
+    gain: string,
+    gain-negative: bool,
+    // "balance" (check the bank's balance), "value" (record the value of an investment) or "" (none: an archived account).
     action: string,
-    // The button's owner for a screen reader.
-    owner: string,
+    action-text: string,
+    // For a screen reader, with the name of the account: "Check balance of X", and "Edit X" or, when archived, "Restore X".
+    action-label: string,
+    edit-label: string,
+    // For a screen reader: the name press ("Show transactions of X") and the eye ("Hold to show the account number of X").
+    show-label: string,
+    eye-label: string,
 }
 
 // "Everyday", "Savings", "Investments" or "Debts" with its accounts.
@@ -51,7 +62,7 @@ export struct BalanceLine {
     label: string,
 }
 
-export global NetworthState {
+export global AccountsState {
     // ---- the page ----
     in property <bool> loaded: false;
     in property <string> error;
@@ -71,6 +82,22 @@ export global NetworthState {
     in property <string> starts-at;
     in property <[AccountGroup]> groups;
     in property <bool> no-accounts: false;
+    in property <bool> hide-numbers: false;
+    // The archived accounts that hold no money, shown under a toggle.
+    in property <[AccountLine]> archived;
+    in property <string> archived-title;
+    in-out property <bool> archived-open: false;
+    // The control that opened the account form ("add" or "edit:<id>"). When the form closes it becomes the request for the focus to go
+    // back there: "add", "edit:<id>" or "toggle" (when the row is gone). The control that matches takes it once; it is dropped when
+    // none does.
+    in-out property <string> opener;
+    in-out property <string> focus-request;
+    // Which of them has the focus now: "add", "edit:<id>", "toggle" or "" (the tests read it).
+    in-out property <string> focused;
+    callback add();
+    callback edit(int);
+    callback restore(int);
+    callback show-transactions(int);
     callback range-picked(int);
     callback value-clicked(int);
     callback balance-clicked(int);

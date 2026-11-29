@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drives the real app through AT-SPI (as a screen reader or switch user would): Setup (password, recovery key with the
-4-character confirmation, two-factor "Not now"), Lock, a wrong and the right password, Settings -> Security, and the pages that are
-not ported yet (each shows its "not available" card). Invented password from argv. Run with the system python
+4-character confirmation, two-factor "Not now"), Lock, a wrong and the right password, Settings -> Security, and a walk through the pages
+(the sidebar item of each becomes the current page) with the Import button of the top bar. Invented password from argv. Run with the system python
 (python3-pyatspi) inside a session bus and a display, see a11y-flow.sh."""
 import base64
 import hashlib
@@ -117,10 +117,21 @@ click("push button", "Settings")
 click("push button", "Security")
 wait(named("push button", "New recovery key…"), "security page")
 print("SECURITY PAGE REACHED")
-for page in ("Transactions", "Budgets", "Fixed costs", "Goals", "Year", "Net worth", "Import"):
-    click("push button", page)
-    wait(lambda n: n.getRoleName() in ("label", "unknown") and "Not available in this version yet" in (n.name or ""), f"{page} placeholder")
-    print("PLACEHOLDER", page)
+def sidebar(name):
+    """The sidebar item of a page: the top bar has an Import button of the same name, and it is the one right of the sidebar."""
+    return lambda n: named("push button", name)(n) and n.queryComponent().getExtents(pyatspi.WINDOW_COORDS).x < 224
+def current(name):
+    return lambda n: sidebar(name)(n) and n.description == "current page"
+for page in ("Transactions", "Budgets", "Fixed costs", "Goals", "Year", "Accounts", "Import"):
+    wait(sidebar(page), f"{page} in the sidebar").queryAction().doAction(0)
+    wait(current(page), f"{page} is the current page")
+    print("PAGE", page)
+# The top bar's Import button opens the same page from anywhere.
+click("push button", "Accounts")
+click("push button", "Settings")
+wait(lambda n: named("push button", "Import")(n) and not sidebar("Import")(n), "Import in the top bar").queryAction().doAction(0)
+wait(current("Import"), "Import is the current page after the top bar button")
+print("TOP BAR IMPORT")
 click("push button", "Overview")
 wait(named("push button", "Lock"), "shell after the walk")
 print("WALK DONE")

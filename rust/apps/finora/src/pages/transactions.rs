@@ -50,6 +50,22 @@ const MAX_CONTEXT_ROWS: usize = 50;
 pub(crate) struct Account {
     pub id: i64,
     pub name: String,
+    pub archived: bool,
+}
+
+/// What another page wants of this one when it sends the person here (`open_with`): applied once the lookups are read.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Intent {
+    /// The transactions of this account (archived or not) and nothing else.
+    Account(i64),
+    /// The dialog for a new transaction, in this account.
+    NewIn(i64),
+}
+
+/// Opens the Transactions page with `intent` applied.
+pub(crate) fn open_with(ctl: &Ctl, intent: Intent) {
+    with_page(|p| p.st.borrow_mut().intent = Some(intent));
+    ctl.go("transactions");
 }
 
 #[derive(Debug, Clone)]
@@ -64,7 +80,13 @@ pub(crate) struct Category {
 #[derive(Default)]
 pub(crate) struct St {
     pub filter: Filter,
+    /// Every account, the active ones first, then the archived.
     pub accounts: Vec<Account>,
+    pub intent: Option<Intent>,
+    /// The lookups were read again once because the account of `Intent::NewIn` was not in them.
+    pub intent_retried: bool,
+    /// No account holds data yet: the next transaction added by hand is the first.
+    pub book_empty: bool,
     pub categories: Vec<Category>,
     pub saved: Vec<(String, Value)>,
     pub main: String,
@@ -249,7 +271,7 @@ fn wire_callbacks(ui: &App) {
         })
     });
     t.on_suggest_create(|| with_page(|p| p.create_suggested_rule()));
-    t.on_add_clicked(|| with_page(|p| p.open_edit(None)));
+    t.on_add_clicked(|| with_page(|p| p.add_clicked()));
     t.on_transfers_clicked(|| with_page(|p| p.open_transfers()));
     t.on_export_clicked(|| with_page(|p| p.export_csv()));
 }
@@ -334,15 +356,19 @@ impl Page {
     /// Accounts, categories and settings (in that order), then the rows.
     fn refresh_lookups(self: &Rc<Self>) {
         self.op("accounts.list", json!({}), |p, res| {
+            p.st.borrow_mut().book_empty = crate::pages::start::book_is_empty(&res);
             match res {
                 Ok(v) => {
-                    p.st.borrow_mut().accounts = v
+                    let mut accounts: Vec<Account> = v
                         .as_array()
                         .into_iter()
                         .flatten()
-                        .filter(|a| a["archived"] != true)
-                        .filter_map(|a| Some(Account { id: a["id"].as_i64()?, name: a["name"].as_str()?.into() }))
+                        .filter_map(|a| {
+                            Some(Account { id: a["id"].as_i64()?, name: a["name"].as_str()?.into(), archived: a["archived"] == true })
+                        })
                         .collect();
+                    accounts.sort_by_key(|a| a.archived);
+                    p.st.borrow_mut().accounts = accounts;
                 }
                 Err(e) => p.toast_error(&e),
             }
@@ -380,16 +406,28 @@ impl Page {
 
     fn lookups_ready(self: &Rc<Self>) {
         let (Some(ui), Some(ctl)) = (self.ui.upgrade(), self.ctl()) else { return };
+        // A new transaction is never opened in another account than the one asked for: when it is not known yet (it was just
+        // made), the lookups are read once more, and when it still is not, the request is dropped.
+        let missing = {
+            let st = self.st.borrow();
+            matches!(st.intent, Some(Intent::NewIn(id)) if !st.accounts.iter().any(|a| a.id == id && !a.archived))
+        };
+        if missing && !std::mem::replace(&mut self.st.borrow_mut().intent_retried, true) {
+            return self.refresh_lookups();
+        }
+        self.st.borrow_mut().intent_retried = false;
         let (hide, fmt) = (self.st.borrow().hide_numbers, ctl.fmt.borrow().clone());
         self.source.set_style(Rc::new(Style { fmt, cat: ctl.cat.clone(), hide_numbers: hide }));
         let state = ui.global::<TransactionsState>();
         {
             let st = self.st.borrow();
             let mut names = vec![ctl.cat.t("transactions.allAccounts")];
-            names.extend(st.accounts.iter().map(|a| a.name.clone()));
+            let tag = ctl.cat.t("native.budgets.archivedTag");
+            names.extend(st.accounts.iter().map(|a| if a.archived { format!("{} ({tag})", a.name) } else { a.name.clone() }));
             state.set_accounts(strings(names));
-            state.set_can_add(!st.accounts.is_empty());
-            state.set_can_transfers(st.accounts.len() > 1);
+            // With no active account the button opens the account form first.
+            state.set_can_add(true);
+            state.set_can_transfers(st.accounts.iter().filter(|a| !a.archived).count() > 1);
         }
         {
             let mut st = self.st.borrow_mut();
@@ -424,8 +462,15 @@ impl Page {
             st.month_keys = keys;
             state.set_months(strings(names));
         }
+        let intent = self.st.borrow_mut().intent.take();
+        if let Some(Intent::Account(id)) = intent {
+            self.st.borrow_mut().filter = Filter { account: Some(id), ..Filter::default() };
+        }
         self.show_filter(false);
         self.reload();
+        if let Some(Intent::NewIn(id)) = intent {
+            self.open_new_in(id);
+        }
     }
 
     /// The controls show the filter (`fill`: also the texts, for a filter that was not typed).

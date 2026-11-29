@@ -1,6 +1,8 @@
-//! Net worth (`NetWorth.tsx`): what there is and what is owed, the history as a line, the accounts by group, and the two dialogs behind
-//! the buttons of an account: the recorded values of an investment (`valuations.*`) and the balances the bank showed (`balances.*`,
-//! the `BankBalanceModal` of `BankBalance.tsx`; its code is in `networth/balance.rs`, its dialog in `ui/pages/networth/balance.slint`).
+//! Accounts (`Accounts.tsx`): what there is and what is owed, the accounts by group with their actions (check the bank's balance,
+//! record the value of an investment, edit, show the transactions), the archived accounts under a toggle, the history as a line,
+//! and the two dialogs behind the buttons of an account: the recorded values of an investment (`valuations.*`) and the balances the
+//! bank showed (`balances.*`, the `BankBalanceModal` of `BankBalance.tsx`; its code is in `accounts/balance.rs`, its dialog in
+//! `ui/pages/accounts/balance.slint`). The form to add or edit an account is shared with other pages (`form`).
 //!
 //! Intentional differences from `NetWorth.tsx` and `BankBalance.tsx`:
 //! - Deleting a recorded value or balance asks first; the renderer deletes at once. There is no Undo: the core has no operation that
@@ -12,18 +14,19 @@
 //!   account; the renderer's row is a group of divs.
 //! - Numbers in the compact axis labels and the gain percentage are grouped with the person's separator (thousands or Indian) like
 //!   `formatNumber`; month names are English until the CLDR names are ported (`format::month_short`).
-//! - The balance dialog is shared with nothing yet: Settings → Accounts has no "Bank balance" button in the native app, and the
-//!   import check (`ImportBalanceCheck`) comes with the Import page. The dialog reads and writes `NetworthState` only.
+//! - The balance dialog reads and writes `AccountsState` only, so that the import check can open it the same way later.
 mod balance;
+pub mod form;
 #[cfg(test)]
 mod tests;
 mod value;
 
 use super::year::run;
-use crate::app::{s, Ctl};
+use crate::app::{s, with, Ctl};
 use crate::format::{month_label, month_short, Formats};
 use crate::view::{error_text, Res};
-use crate::{AccountGroup, AccountLine, App, NetworthState, SegmentOption, ShellState, TrendPoint};
+use crate::{AccountGroup, AccountLine, AccountsState, App, SegmentOption, ShellState, TrendPoint};
+use form::{mask_account, shown_account, FormRequest};
 use kb_ui::amount::AmountFormat;
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel, Weak};
@@ -33,13 +36,94 @@ use std::rc::Rc;
 /// The periods of the history in months (0 = all), in the order of the buttons.
 const RANGES: [u32; 4] = [12, 24, 60, 0];
 const DEFAULT_RANGE: u32 = 24;
-/// The groups of accounts: the kinds in it and the key of its title.
-const GROUPS: [(&[&str], &str); 4] = [
-    (&["current", "cash", "other"], "everyday"),
-    (&["savings"], "savings"),
-    (&["investment"], "investments"),
-    (&["credit_card", "loan"], "debts"),
-];
+
+/// The groups the accounts are shown in, in the order of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Group {
+    Everyday,
+    Savings,
+    Investments,
+    Debts,
+}
+
+impl Group {
+    const ALL: [Group; 4] = [Group::Everyday, Group::Savings, Group::Investments, Group::Debts];
+
+    /// The key of its title (`networth.group.*`).
+    fn key(self) -> &'static str {
+        match self {
+            Group::Everyday => "everyday",
+            Group::Savings => "savings",
+            Group::Investments => "investments",
+            Group::Debts => "debts",
+        }
+    }
+}
+
+/// The group of an account kind: the one place that says it.
+pub(crate) fn group_of(kind: &str) -> Group {
+    match kind {
+        "savings" => Group::Savings,
+        "investment" => Group::Investments,
+        "credit_card" | "loan" => Group::Debts,
+        _ => Group::Everyday,
+    }
+}
+
+/// An account of the last answers: `accounts.list` and `networth.summary` joined by id.
+#[derive(Debug, Clone)]
+pub(crate) struct AccountView {
+    pub id: i64,
+    pub name: String,
+    pub kind: String,
+    pub bank: String,
+    pub iban: Option<String>,
+    pub currency: String,
+    pub archived: bool,
+    pub value_cents: i64,
+    /// The value in the main currency; none without an exchange rate.
+    pub value_main_cents: Option<i64>,
+    pub gain_cents: Option<i64>,
+    pub invested_cents: Option<i64>,
+    pub last_valuation: Option<(String, i64)>,
+    /// The date of the last balance the bank showed, and how far it was from what Finora counted.
+    pub last_bank: Option<(String, Option<i64>)>,
+}
+
+/// An archived account stays in its group while it still holds money; an empty one goes to the archived list.
+pub(crate) fn stays_in_group(a: &AccountView) -> bool {
+    !a.archived || a.value_cents != 0
+}
+
+/// Joins `accounts.list` (every account, with its bank, number and checks) and the accounts of `networth.summary` (their value) by id.
+/// An account the summary does not have is worth nothing.
+pub(crate) fn merge(list: &Value, summary: &Value) -> Vec<AccountView> {
+    let values: Vec<&Value> = summary["accounts"].as_array().into_iter().flatten().collect();
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .map(|a| {
+            let id = a["id"].as_i64().unwrap_or(0);
+            let v = values.iter().find(|v| v["id"].as_i64() == Some(id)).copied().unwrap_or(&Value::Null);
+            let last = &a["lastBankBalance"];
+            AccountView {
+                id,
+                name: a["name"].as_str().unwrap_or_default().into(),
+                kind: a["kind"].as_str().unwrap_or("other").into(),
+                bank: a["bank"].as_str().unwrap_or_default().into(),
+                iban: a["iban"].as_str().filter(|i| !i.is_empty()).map(String::from),
+                currency: a["currency"].as_str().unwrap_or("EUR").into(),
+                archived: a["archived"] == true,
+                value_cents: cents(v, "valueCents"),
+                value_main_cents: v["valueMainCents"].as_i64(),
+                gain_cents: v["gainCents"].as_i64(),
+                invested_cents: v["investedCents"].as_i64(),
+                last_valuation: v["lastValuation"]["date"].as_str().map(|d| (d.to_string(), cents(&v["lastValuation"], "valueCents"))),
+                last_bank: last["date"].as_str().map(|d| (d.to_string(), last["differenceCents"].as_i64())),
+            }
+        })
+        .collect()
+}
 
 /// An account of the last answer, for the dialogs.
 #[derive(Debug, Clone)]
@@ -63,6 +147,9 @@ pub(crate) struct St {
     /// The period of the history in months (0 = all).
     pub range: u32,
     pub accounts: Vec<Account>,
+    /// The accounts as `accounts.list` gave them (what the form edits).
+    pub raw: Vec<Value>,
+    pub hide_numbers: bool,
     /// The account of the open dialog.
     pub open: Option<Account>,
     /// The day and the cents of each line of the open dialog's list (what a delete names).
@@ -86,10 +173,26 @@ pub(crate) fn with_page(f: impl FnOnce(&Rc<Page>)) {
     }
 }
 
+fn with_page_value<T>(f: impl FnOnce(&Rc<Page>) -> T) -> Option<T> {
+    PAGE.with(|p| p.borrow().clone()).map(|p| f(&p))
+}
+
 pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
     let st = St { main: "EUR".into(), range: DEFAULT_RANGE, ..St::default() };
     PAGE.with(|p| *p.borrow_mut() = Some(Rc::new(Page { ui: ui.as_weak(), ctl: Rc::downgrade(ctl), st: RefCell::new(st) })));
-    let state = ui.global::<NetworthState>();
+    let state = ui.global::<AccountsState>();
+    form::wire(ctl, ui);
+    state.on_add(|| with(|c| c.open_account_form(FormRequest::default())));
+    state.on_edit(|id| {
+        let account = with_page_value(|p| p.st.borrow().raw.iter().find(|a| a["id"].as_i64() == Some(i64::from(id))).cloned());
+        if let Some(account) = account.flatten() {
+            with(|c| c.open_account_form(FormRequest { account: Some(account), ..FormRequest::default() }));
+        }
+    });
+    state.on_restore(|id| with_page(|p| p.restore(i64::from(id))));
+    state.on_show_transactions(|id| {
+        with(|c| crate::pages::transactions::open_with(c, crate::pages::transactions::Intent::Account(i64::from(id))))
+    });
     state.on_range_picked(|i| {
         with_page(|p| {
             if let Some(range) = RANGES.get(i as usize) {
@@ -107,7 +210,7 @@ pub fn wire(ctl: &Rc<Ctl>, ui: &App) {
 
 /// The page is opened: the default period, then the settings and the summary.
 pub fn show(ctl: &Ctl, ui: &App) {
-    let state = ui.global::<NetworthState>();
+    let state = ui.global::<AccountsState>();
     state.set_loaded(false);
     state.set_error("".into());
     state.set_dialog("".into());
@@ -129,7 +232,7 @@ pub fn show(ctl: &Ctl, ui: &App) {
 
 /// The data of the book changed: the summary, and the list of an open dialog, are read again.
 pub fn on_data_changed(_ctl: &Rc<Ctl>, ui: &App) {
-    if ui.global::<ShellState>().get_page() == "networth" {
+    if ui.global::<ShellState>().get_page() == "accounts" {
         with_page(|p| {
             p.load();
             p.refresh_dialog();
@@ -193,14 +296,32 @@ impl Page {
         }
     }
 
-    /// The settings (the main currency), then the summary of the period.
+    /// The settings (the main currency, whether numbers are hidden), the accounts, then the summary of the period.
     fn load(self: &Rc<Self>) {
         let range = self.st.borrow().range;
         self.op("settings.get", json!({}), move |p, res| {
-            if let Ok(v) = res {
-                p.st.borrow_mut().main = v["currency"].as_str().unwrap_or("EUR").into();
+            // Settings that cannot be read leave the numbers hidden.
+            let mut st = p.st.borrow_mut();
+            match res {
+                Ok(v) => {
+                    st.main = v["currency"].as_str().unwrap_or("EUR").into();
+                    st.hide_numbers = v["hideAccountNumbers"].as_bool().unwrap_or(true);
+                }
+                Err(_) => st.hide_numbers = true,
             }
-            p.op("networth.summary", json!({ "months": range }), move |p, res| p.arrived(range, res));
+            drop(st);
+            p.op("accounts.list", json!({}), move |p, list| {
+                // A list that could not be read leaves the one on screen as it is, and says so.
+                match list {
+                    Ok(l) => p.st.borrow_mut().raw = l.as_array().cloned().unwrap_or_default(),
+                    Err(e) => {
+                        if let Some(ctl) = p.ctl() {
+                            ctl.toast("error", ctl.err_text(&e));
+                        }
+                    }
+                }
+                p.op("networth.summary", json!({ "months": range }), move |p, res| p.arrived(range, res));
+            });
         });
     }
 
@@ -210,7 +331,7 @@ impl Page {
         if range != self.st.borrow().range {
             return;
         }
-        let state = ui.global::<NetworthState>();
+        let state = ui.global::<AccountsState>();
         match res {
             Ok(v) => {
                 state.set_error("".into());
@@ -222,13 +343,39 @@ impl Page {
                     self.load();
                     return;
                 }
-                let main = self.st.borrow().main.clone();
-                self.st.borrow_mut().accounts = accounts(&v);
-                show_summary(&state, &ctl, &main, range, available, &v);
+                let (main, hide, raw) = {
+                    let st = self.st.borrow();
+                    (st.main.clone(), st.hide_numbers, Value::Array(st.raw.clone()))
+                };
+                let views = merge(&raw, &v);
+                self.st.borrow_mut().accounts = views
+                    .iter()
+                    .map(|a| Account { id: a.id, name: a.name.clone(), currency: a.currency.clone(), value_cents: a.value_cents })
+                    .collect();
+                state.set_hide_numbers(hide);
+                show_summary(&state, &ctl, &main, range, available, &v, &views);
             }
             Err(e) => state.set_error(s(error_text(&ctl.cat, "networth.summary", &e))),
         }
         state.set_loaded(true);
+    }
+
+    /// An archived account is brought back.
+    fn restore(self: &Rc<Self>, id: i64) {
+        self.op("accounts.update", json!({ "id": id, "archived": false }), move |p, res| match res {
+            Ok(_) => {
+                // The Restore button is gone with the account's row in the archived list: the focus goes to its row in a group.
+                if let Some(ui) = p.ui.upgrade() {
+                    ui.global::<AccountsState>().set_focus_request(s(format!("edit:{id}")));
+                }
+                p.load()
+            }
+            Err(e) => {
+                if let Some(ctl) = p.ctl() {
+                    ctl.toast("error", ctl.err_text(&e));
+                }
+            }
+        });
     }
 
     /// Escape or Close: the dialog goes.
@@ -238,7 +385,7 @@ impl Page {
             (st.open, st.delete) = (None, None);
         }
         if let Some(ui) = self.ui.upgrade() {
-            let state = ui.global::<NetworthState>();
+            let state = ui.global::<AccountsState>();
             state.set_dialog("".into());
             state.set_delete_open(false);
         }
@@ -249,7 +396,7 @@ impl Page {
         let open = self.st.borrow().open.clone();
         let what = self.st.borrow_mut().delete.take();
         let (Some(ui), Some(account), Some(what)) = (self.ui.upgrade(), open, what) else { return };
-        ui.global::<NetworthState>().set_delete_open(false);
+        ui.global::<AccountsState>().set_delete_open(false);
         let (Delete::Value(date) | Delete::Balance(date)) = what.clone();
         self.op("valuations.delete", json!({ "accountId": account.id, "date": date }), move |p, res| match res {
             Ok(_) => {
@@ -271,7 +418,7 @@ impl Page {
     fn cancel_delete(&self) {
         self.st.borrow_mut().delete = None;
         if let Some(ui) = self.ui.upgrade() {
-            ui.global::<NetworthState>().set_delete_open(false);
+            ui.global::<AccountsState>().set_delete_open(false);
         }
     }
 
@@ -279,7 +426,7 @@ impl Page {
     pub(crate) fn ask_delete(&self, what: Delete, title: String, message: String) {
         let Some(ui) = self.ui.upgrade() else { return };
         self.st.borrow_mut().delete = Some(what);
-        let state = ui.global::<NetworthState>();
+        let state = ui.global::<AccountsState>();
         state.set_delete_title(s(title));
         state.set_delete_message(s(message));
         state.set_delete_open(true);
@@ -287,27 +434,13 @@ impl Page {
 
     /// The list of the open dialog is read again.
     fn refresh_dialog(self: &Rc<Self>) {
-        let (open, name) = (self.st.borrow().open.clone(), self.ui.upgrade().map(|u| u.global::<NetworthState>().get_dialog()));
+        let (open, name) = (self.st.borrow().open.clone(), self.ui.upgrade().map(|u| u.global::<AccountsState>().get_dialog()));
         match (open, name.as_deref()) {
             (Some(account), Some("value")) => self.load_values(&account),
             (Some(account), Some("balance")) => self.load_balances(&account),
             _ => {}
         }
     }
-}
-
-fn accounts(v: &Value) -> Vec<Account> {
-    v["accounts"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|a| Account {
-            id: a["id"].as_i64().unwrap_or(0),
-            name: a["name"].as_str().unwrap_or_default().into(),
-            currency: a["currency"].as_str().unwrap_or("EUR").into(),
-            value_cents: a["valueCents"].as_i64().unwrap_or(0),
-        })
-        .collect()
 }
 
 fn cents(v: &Value, key: &str) -> i64 {
@@ -383,7 +516,7 @@ fn signed(cents: i64, fmt: &Formats, currency: &str) -> String {
 }
 
 /// The numbers of the summary on the screen: the stats, the period buttons, the chart and the groups of accounts.
-fn show_summary(state: &NetworthState<'_>, ctl: &Ctl, main: &str, range: u32, available: Option<i32>, v: &Value) {
+fn show_summary(state: &AccountsState<'_>, ctl: &Ctl, main: &str, range: u32, available: Option<i32>, v: &Value, views: &[AccountView]) {
     let (cat, fmt) = (&ctl.cat, ctl.fmt.borrow().clone());
     let money = |c: i64| fmt.money(c, main);
     let history: Vec<(&str, i64, i64)> = v["history"]
@@ -448,65 +581,129 @@ fn show_summary(state: &NetworthState<'_>, ctl: &Ctl, main: &str, range: u32, av
         cat.tv("networth.startsAt", &[("month", &month_label(y, m as u32))])
     })));
 
-    // The accounts by group (an archived account only while it still has money in it).
-    let all: Vec<&Value> = v["accounts"].as_array().into_iter().flatten().collect();
-    let groups: Vec<AccountGroup> = GROUPS
+    // The accounts by group (an archived account only while it still has money in it), then the archived ones.
+    let groups: Vec<AccountGroup> = Group::ALL
         .iter()
-        .filter_map(|(kinds, key)| {
-            let list: Vec<&Value> = all
-                .iter()
-                .copied()
-                .filter(|a| kinds.contains(&a["kind"].as_str().unwrap_or("")) && (a["archived"] != true || cents(a, "valueCents") != 0))
-                .collect();
+        .filter_map(|group| {
+            let list: Vec<&AccountView> = views.iter().filter(|a| group_of(&a.kind) == *group && stays_in_group(a)).collect();
             if list.is_empty() {
                 return None;
             }
-            let total: i64 = list.iter().map(|a| a["valueMainCents"].as_i64().unwrap_or(0)).sum();
+            let total: i64 = list.iter().map(|a| a.value_main_cents.unwrap_or(0)).sum();
             Some(AccountGroup {
-                title: s(cat.t(&format!("networth.group.{key}"))),
+                title: s(cat.t(&format!("networth.group.{}", group.key()))),
                 total: s(money(total)),
                 accounts: model(list.iter().map(|a| line(a, ctl, &fmt, main)).collect()),
             })
         })
         .collect();
-    state.set_no_accounts(all.is_empty());
+    let archived: Vec<AccountLine> = views.iter().filter(|a| !stays_in_group(a)).map(|a| line(a, ctl, &fmt, main)).collect();
+    state.set_no_accounts(views.is_empty());
     state.set_groups(model(groups));
+    state.set_archived_title(s(cat.tv("accounts.archivedTitle", &[("count", &archived.len().to_string())])));
+    if archived.is_empty() {
+        state.set_archived_open(false);
+    }
+    state.set_archived(model(archived));
+    let request = state.get_focus_request();
+    if !request.is_empty() {
+        state.set_focus_request(s(settle_focus(&request, views, state.get_archived_open())));
+    }
 }
 
-/// An account of a group.
-fn line(a: &Value, ctl: &Ctl, fmt: &Formats, main: &str) -> AccountLine {
-    let cat = &ctl.cat;
-    let currency = a["currency"].as_str().unwrap_or("EUR");
-    let kind = a["kind"].as_str().unwrap_or("other");
-    let name = a["name"].as_str().unwrap_or_default();
-    let mut subtitle = cat.t(&format!("accountKind.{kind}"));
-    if let Some(on) = a["lastValuation"]["date"].as_str() {
-        subtitle.push_str(&format!(" · {}", cat.tv("networth.valuedOn", &[("date", &fmt.date(on))])));
+/// The form was closed: if it was opened from this page, the focus goes back to the control that opened it.
+pub(crate) fn form_closed(ui: &App) {
+    let state = ui.global::<AccountsState>();
+    let opener = state.get_opener();
+    if !opener.is_empty() {
+        state.set_focus_request(opener);
+        state.set_opener(s(""));
     }
-    let gain = a["gainCents"].as_i64();
-    let gain_text = gain.map(|g| {
-        let invested = cents(a, "investedCents");
+}
+
+/// Where a request to put the focus back goes once the lists are drawn: `edit:<id>` stays while that account has a row to show (the
+/// archived ones only under the open toggle), else the archived toggle, else Add account.
+fn settle_focus(request: &str, views: &[AccountView], archived_open: bool) -> String {
+    let Some(id) = request.strip_prefix("edit:").and_then(|id| id.parse::<i64>().ok()) else { return request.to_owned() };
+    if views.iter().any(|a| a.id == id && (archived_open || stays_in_group(a))) {
+        request.to_owned()
+    } else if views.iter().any(|a| !stays_in_group(a)) {
+        "toggle".to_owned()
+    } else {
+        "add".to_owned()
+    }
+}
+
+/// An account of a group or of the archived list.
+fn line(a: &AccountView, ctl: &Ctl, fmt: &Formats, main: &str) -> AccountLine {
+    let cat = &ctl.cat;
+    let currency = a.currency.as_str();
+    let investment = a.kind == "investment";
+    let before: Vec<String> = [cat.t(&format!("accountKind.{}", a.kind)), a.bank.clone()].into_iter().filter(|p| !p.is_empty()).collect();
+    let mut after: Vec<String> = Vec::new();
+    if currency != main {
+        after.push(currency.to_string());
+    }
+    // What was last checked: the bank's balance, or for an investment the value that was recorded.
+    match (&a.last_valuation, &a.last_bank) {
+        (Some((date, _)), _) if investment => after.push(cat.tv("networth.valuedOn", &[("date", &fmt.date(date))])),
+        (None, _) if investment => {}
+        (_, Some((date, _))) => after.push(cat.tv("balance.checkedOn", &[("date", &fmt.date(date))])),
+        (_, None) => after.push(cat.t("balance.notChecked")),
+    }
+    let (before, after) = match &a.iban {
+        Some(_) => (
+            if before.is_empty() { String::new() } else { format!("{} · ", before.join(" · ")) },
+            if after.is_empty() { String::new() } else { format!(" · {}", after.join(" · ")) },
+        ),
+        None => (before.into_iter().chain(after).collect::<Vec<_>>().join(" · "), String::new()),
+    };
+    let off = a
+        .last_bank
+        .as_ref()
+        .and_then(|(_, d)| *d)
+        .filter(|d| *d != 0)
+        .map(|d| cat.tv("balance.off", &[("difference", &fmt.money(d, currency))]));
+    let gain_text = a.gain_cents.map(|g| {
+        let invested = a.invested_cents.unwrap_or(0);
         let pct = if invested != 0 { format!(" ({}%)", number(g as f64 / invested.abs() as f64 * 100.0, 1, fmt)) } else { String::new() };
         format!("{}{pct}", signed(g, fmt, currency))
     });
     let approx = if currency == main {
         String::new()
     } else {
-        a["valueMainCents"].as_i64().map_or_else(|| cat.t("fx.noRateShort"), |m| format!("≈ {}", fmt.money(m, main)))
+        a.value_main_cents.map_or_else(|| cat.t("fx.noRateShort"), |m| format!("≈ {}", fmt.money(m, main)))
     };
-    let investment = kind == "investment";
+    // An archived account that holds no money has no balance to check.
+    let (action, action_text) = match (a.archived && a.value_cents == 0, investment) {
+        (true, _) => ("", String::new()),
+        (false, true) => ("value", cat.t("networth.setValue")),
+        (false, false) => ("balance", cat.t("accounts.checkBalance")),
+    };
+    let (action_key, edit_key) = (
+        if investment { "accounts.updateValueNamed" } else { "accounts.checkBalanceNamed" },
+        if a.archived { "accounts.restoreNamed" } else { "accounts.editNamed" },
+    );
     AccountLine {
-        id: a["id"].as_i64().unwrap_or(0) as i32,
-        name: s(name),
-        archived: a["archived"] == true,
-        subtitle: s(subtitle),
-        has_gain: gain.is_some(),
-        gain: s(gain_text.unwrap_or_default()),
-        gain_negative: gain.is_some_and(|g| g < 0),
-        value: s(fmt.money(cents(a, "valueCents"), currency)),
+        id: a.id as i32,
+        name: s(&a.name),
+        archived: a.archived,
+        detail_before: s(before),
+        iban_hidden: s(a.iban.as_deref().map(mask_account).unwrap_or_default()),
+        iban_shown: s(a.iban.as_deref().map(shown_account).unwrap_or_default()),
+        has_iban: a.iban.is_some(),
+        detail_after: s(after),
+        value: s(fmt.money(a.value_cents, currency)),
         approx: s(approx),
-        investment,
-        action: s(cat.t(if investment { "networth.setValue" } else { "balance.button" })),
-        owner: s(name),
+        off: s(off.unwrap_or_default()),
+        has_gain: a.gain_cents.is_some(),
+        gain: s(gain_text.unwrap_or_default()),
+        gain_negative: a.gain_cents.is_some_and(|g| g < 0),
+        action: s(action),
+        action_text: s(action_text),
+        action_label: s(cat.tv(action_key, &[("name", &a.name)])),
+        edit_label: s(cat.tv(edit_key, &[("name", &a.name)])),
+        show_label: s(cat.tv("accounts.showTransactions", &[("name", &a.name)])),
+        eye_label: s(cat.tv("settings.holdToShowNumberOf", &[("name", &a.name)])),
     }
 }

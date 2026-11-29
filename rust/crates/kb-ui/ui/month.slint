@@ -188,6 +188,8 @@ export component MonthNav inherits Rectangle {
     // Shots: draw the picker in place.
     in property <bool> force-open: false;
     callback changed(int, int);
+    // `focus()` puts the focus on the month button, for an owner whose own control that had it has gone.
+    forward-focus: mt;
 
     property <int> picker-year: root.year;
     property <int> want-focus: -1;

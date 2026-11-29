@@ -15,6 +15,8 @@ pub struct OverviewData {
     pub prefs: Res,
     pub settings: Res,
     pub accounts: Res,
+    /// `networth.summary`: the values of the accounts (an investment account holds data as soon as it has a value).
+    pub networth: Res,
     pub summary: Res,
     pub alerts: Res,
     pub insights: Res,
@@ -36,7 +38,7 @@ pub fn fetch(service: &dyn AppService, year: i32, month: u32, progress: &mut dyn
     progress(LoadStep::Transactions, 0, 1);
     let alerts = call(service, "alerts.list", json!({}));
     progress(LoadStep::Transactions, 1, 1);
-    const TOTAL: u64 = 6;
+    const TOTAL: u64 = 7;
     let mut done = 0;
     let mut step = |progress: &mut dyn FnMut(LoadStep, u64, u64), res: Res| {
         done += 1;
@@ -47,11 +49,12 @@ pub fn fetch(service: &dyn AppService, year: i32, month: u32, progress: &mut dyn
     let prefs = step(progress, call(service, "prefs.get", json!({})));
     let settings = step(progress, call(service, "settings.get", json!({})));
     let accounts = step(progress, call(service, "accounts.list", json!({})));
+    let networth = step(progress, call(service, "networth.summary", json!({ "months": 1 })));
     let summary = step(progress, call(service, "summary.month", json!({ "month": key })));
     let insights = step(progress, call(service, "insights.get", json!({ "month": key })));
     let assistant = step(progress, call(service, "assistant.status", json!({})));
     let preview = call(service, "insights.preview", json!({ "month": key }));
-    OverviewData { year, month, prefs, settings, accounts, summary, alerts, insights, assistant, preview }
+    OverviewData { year, month, prefs, settings, accounts, networth, summary, alerts, insights, assistant, preview }
 }
 
 /// The text for a section that could not load: the operation that is not ported yet is named, anything else says what the core said.
@@ -329,6 +332,11 @@ pub fn apply(ui: &App, cat: &Catalog, fallback: &Formats, d: &OverviewData, opts
             ov.set_accounts(ModelRc::default());
         }
     }
+
+    // The one-time tip: shown while `firstTipDone` is false in the preferences (missing: hidden).
+    ov.set_first_tip_visible(d.prefs.as_ref().is_ok_and(|p| p["firstTipDone"] == false));
+    ov.set_first_tip_text(t("overview.firstTip").into());
+    ov.set_first_tip_close_label(t("overview.firstTipDismiss").into());
 
     // Suggestions.
     let show_tips = d.prefs.as_ref().map_or(true, |p| p["insights"].as_bool().unwrap_or(true));

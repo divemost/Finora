@@ -16,8 +16,11 @@ export component Button inherits Rectangle {
     in property <bool> busy: false;
     in property <string> busy-label;
     in property <string> description;
+    // The name a screen reader says, when the visible text alone is not enough ("Edit Everyday account" for "Edit"). It starts with the text.
+    in property <string> label;
     in property <string> simulate;
     out property <bool> has-focus: tgt.has-focus;
+    out property <bool> has-hover: tgt.hovered;
     callback clicked();
     forward-focus: tgt;
 
@@ -59,8 +62,8 @@ export component Button inherits Rectangle {
         }
         Label {
             text: root.text;
-            font-family: Theme.serif;
-            font-weight: 500;
+            font-family: Theme.sans;
+            font-weight: 600;
             font-size: root.small ? Theme.fs-ui : Theme.fs-body;
             color: root.face-fg;
             horizontal-alignment: center;
@@ -70,7 +73,7 @@ export component Button inherits Rectangle {
     }
 
     tgt := PressTarget {
-        label: root.text;
+        label: root.label != "" ? root.label : root.text;
         description: root.busy ? (root.busy-label != "" ? root.busy-label : "Busy") : root.description;
         enabled: root.enabled;
         simulate: root.simulate;

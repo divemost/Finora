@@ -1,0 +1,392 @@
+// The Overview of a book with no data yet (spec C): a short way in. Import from the bank is the main road; adding by hand and
+// restoring a backup are the other two. Rust only talks to `StartState`.
+import { Theme, Icons, Icon, Label, Button, PressTarget } from "@kb-ui";
+import { Tx } from "../tx.slint";
+import { Mark } from "../parts.slint";
+import { AccountFormState } from "../pages/accounts/form.slint";
+import { TransferState } from "../pages/settings/transfer.slint";
+
+export global StartState {
+    in-out property <bool> visible: false;
+    // No active account yet: the main card asks for one first (step 1 of 2).
+    in property <bool> needs-account: false;
+    // "Step 1 of 2 · Which account is this for?", or "Step 2 of 2 · ✓ Name added" right after adding one; empty otherwise.
+    in property <string> step-text;
+    in property <string> privacy;
+    in property <bool> assistant-visible: false;
+    // Where the focus is (the tests read it): the title, which takes it when the page opens, and the "Choose file…" card, which
+    // takes it right after an account was added here.
+    in-out property <bool> title-focused: false;
+    in-out property <bool> import-focused: false;
+    // Set by the app right after an account was added here: "Choose file…" takes the focus once, and the card clears it.
+    in-out property <bool> focus-import: false;
+    callback import-clicked();
+    callback add-account-clicked();
+    callback manual-clicked();
+    callback restore-clicked();
+    callback assistant-clicked();
+}
+
+component IconTile inherits Rectangle {
+    in property <image> icon;
+    width: 44px;
+    height: 44px;
+    border-radius: Theme.r-xl;
+    background: Theme.accent-soft;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: 18px;
+        tint: Theme.accent;
+    }
+}
+
+component SecondaryCard inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    callback clicked();
+    min-height: col.preferred-height + 2px;
+    border-radius: Theme.r-xl;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: tgt.hovered ? Theme.surface-2 : Theme.surface;
+    col := HorizontalLayout {
+        padding: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            Icon {
+                source: root.icon;
+                size: 18px;
+                tint: Theme.muted;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Label {
+                text: root.title;
+                font-family: Theme.sans;
+                font-size: Theme.fs-ui;
+                font-weight: 600;
+                lh: Theme.lh-ui;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            Label {
+                text: root.body;
+                font-size: Theme.fs-xs;
+                lh: Theme.lh-xs;
+                color: Theme.muted;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+    tgt := PressTarget {
+        label: root.title;
+        description: root.body;
+        ring-radius: 12px;
+        activated => {
+            root.clicked();
+        }
+    }
+}
+
+export component GetStartedPage inherits Rectangle {
+    property <length> col-w: min(576px, root.width - 48px);
+    property <bool> narrow: root.col-w < 544px;
+    property <bool> shown: false;
+    background: Theme.bg;
+    opacity: root.shown ? 1 : 0;
+    animate opacity {
+        duration: Theme.reduced-motion ? 0ms : 150ms;
+    }
+    init => {
+        root.shown = true;
+        // A dialog that is open (the account form, a restore) keeps the focus it has.
+        if (!AccountFormState.dialog-open && !TransferState.dialog-open) {
+            title-scope.focus();
+        }
+        StartState.title-focused = title-scope.has-focus;
+    }
+
+    VerticalLayout {
+        padding-top: root.height * 12%;
+        padding-left: 24px;
+        padding-right: 24px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: root.col-w;
+                accessible-role: groupbox;
+                accessible-label: Tx.tr("nav.overview");
+                HorizontalLayout {
+                    alignment: root.narrow ? start : center;
+                    Mark {
+                        size: 28px;
+                        tint: Theme.text;
+                    }
+                }
+                Rectangle {
+                    height: 20px;
+                }
+                // An empty ledger: three hairlines, for the eye only.
+                HorizontalLayout {
+                    alignment: root.narrow ? start : center;
+                    VerticalLayout {
+                        width: 120px;
+                        spacing: 5px;
+                        accessible-role: none;
+                        for i in 3: Rectangle {
+                            height: 1px;
+                            background: Theme.border;
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 20px;
+                }
+                title-scope := FocusScope {
+                    focus-on-tab-navigation: false;
+                    focus-on-click: false;
+                    height: ttl.preferred-height;
+                    // The scope is what the screen reader lands on when the page opens: it reads the title.
+                    accessible-role: text;
+                    accessible-label: Tx.tr("overview.start.title");
+                    changed has-focus => {
+                        StartState.title-focused = self.has-focus;
+                    }
+                    ttl := Text {
+                        width: parent.width;
+                        text: Tx.tr("overview.start.title");
+                        font-family: Theme.serif;
+                        font-size: root.narrow ? 24px : Theme.fs-title;
+                        font-weight: root.narrow ? 600 : 500;
+                        color: Theme.text;
+                        horizontal-alignment: root.narrow ? left : center;
+                        wrap: word-wrap;
+                        accessible-role: none;
+                    }
+                }
+                Rectangle {
+                    height: 8px;
+                }
+                Label {
+                    text: Tx.tr("overview.start.subtitle");
+                    font-size: Theme.fs-body;
+                    lh: Theme.lh-body;
+                    color: Theme.muted;
+                    horizontal-alignment: root.narrow ? left : center;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+                Rectangle {
+                    height: 32px;
+                }
+                Rectangle {
+                    height: card.preferred-height + 2px;
+                    border-radius: Theme.r-xl;
+                    border-width: 1px;
+                    border-color: Theme.accent;
+                    background: Theme.accent-soft;
+                    card := VerticalLayout {
+                        padding: 20px;
+                        spacing: 8px;
+                        if StartState.step-text != "": Label {
+                            text: StartState.step-text;
+                            font-size: Theme.fs-xs;
+                            lh: Theme.lh-xs;
+                            font-weight: 600;
+                            color: Theme.accent-hover;
+                            wrap: word-wrap;
+                            accessible-role: text;
+                        }
+                        HorizontalLayout {
+                            spacing: 16px;
+                            VerticalLayout {
+                                alignment: start;
+                                IconTile {
+                                    icon: Icons.file-up;
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 2px;
+                                Label {
+                                    text: Tx.tr("overview.start.importTitle");
+                                    font-family: Theme.sans;
+                                    font-size: Theme.fs-card-title;
+                                    font-weight: 600;
+                                    lh: Theme.lh-card-title;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                                Label {
+                                    text: Tx.tr("overview.start.importBody");
+                                    font-size: Theme.fs-ui;
+                                    lh: Theme.lh-ui;
+                                    color: Theme.muted;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                                if root.narrow && !StartState.needs-account: Label {
+                                    text: Tx.tr("overview.start.importAction");
+                                    font-size: Theme.fs-ui;
+                                    lh: Theme.lh-ui;
+                                    font-weight: 500;
+                                    color: Theme.accent-hover;
+                                    accessible-role: none;
+                                }
+                                if root.narrow && StartState.needs-account: Rectangle {
+                                    height: 8px;
+                                }
+                                if root.narrow && StartState.needs-account: HorizontalLayout {
+                                    alignment: start;
+                                    Button {
+                                        variant: "primary";
+                                        text: Tx.tr("overview.start.addAccount");
+                                        clicked => {
+                                            StartState.add-account-clicked();
+                                        }
+                                    }
+                                }
+                            }
+                            if !root.narrow && !StartState.needs-account: VerticalLayout {
+                                alignment: center;
+                                Label {
+                                    text: Tx.tr("overview.start.importAction");
+                                    font-size: Theme.fs-ui;
+                                    lh: Theme.lh-ui;
+                                    font-weight: 500;
+                                    color: Theme.accent-hover;
+                                    accessible-role: none;
+                                }
+                            }
+                            if !root.narrow && StartState.needs-account: VerticalLayout {
+                                alignment: center;
+                                Button {
+                                    variant: "primary";
+                                    text: Tx.tr("overview.start.addAccount");
+                                    clicked => {
+                                        StartState.add-account-clicked();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if !StartState.needs-account: PressTarget {
+                        // The request is met whether it comes before the card is there (init) or after (changed).
+                        property <bool> asked: StartState.focus-import;
+                        init => {
+                            if ((StartState.focus-import || StartState.step-text != "") && !AccountFormState.dialog-open) {
+                                self.focus();
+                            }
+                            StartState.focus-import = false;
+                            StartState.import-focused = self.has-focus;
+                        }
+                        changed asked => {
+                            if (self.asked) {
+                                if (!AccountFormState.dialog-open) {
+                                    self.focus();
+                                }
+                                StartState.focus-import = false;
+                            }
+                        }
+                        changed has-focus => {
+                            StartState.import-focused = self.has-focus;
+                        }
+                        label: Tx.tr("overview.start.importAction");
+                        description: Tx.tr("overview.start.importTitle") + ". " + Tx.tr("overview.start.importBody");
+                        ring-radius: 12px;
+                        activated => {
+                            StartState.import-clicked();
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 12px;
+                }
+                if !root.narrow: HorizontalLayout {
+                    spacing: 12px;
+                    SecondaryCard {
+                        icon: Icons.pen-line;
+                        title: Tx.tr("overview.start.manualTitle");
+                        body: Tx.tr("overview.start.manualBody");
+                        clicked => {
+                            StartState.manual-clicked();
+                        }
+                    }
+                    SecondaryCard {
+                        icon: Icons.archive-restore;
+                        title: Tx.tr("overview.start.restoreTitle");
+                        body: Tx.tr("overview.start.restoreBody");
+                        clicked => {
+                            StartState.restore-clicked();
+                        }
+                    }
+                }
+                if root.narrow: VerticalLayout {
+                    spacing: 12px;
+                    SecondaryCard {
+                        icon: Icons.pen-line;
+                        title: Tx.tr("overview.start.manualTitle");
+                        body: Tx.tr("overview.start.manualBody");
+                        clicked => {
+                            StartState.manual-clicked();
+                        }
+                    }
+                    SecondaryCard {
+                        icon: Icons.archive-restore;
+                        title: Tx.tr("overview.start.restoreTitle");
+                        body: Tx.tr("overview.start.restoreBody");
+                        clicked => {
+                            StartState.restore-clicked();
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 24px;
+                }
+                HorizontalLayout {
+                    alignment: root.narrow ? start : center;
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: start;
+                        padding-top: 2px;
+                        Icon {
+                            source: Icons.lock;
+                            size: 13px;
+                            tint: Theme.muted;
+                        }
+                    }
+                    Label {
+                        text: StartState.privacy;
+                        font-size: Theme.fs-xs;
+                        lh: Theme.lh-xs;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+                if StartState.assistant-visible: Rectangle {
+                    height: 8px;
+                }
+                if StartState.assistant-visible: HorizontalLayout {
+                    alignment: root.narrow ? start : center;
+                    Button {
+                        variant: "ghost";
+                        small: true;
+                        text: Tx.tr("overview.start.askAssistant");
+                        clicked => {
+                            StartState.assistant-clicked();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

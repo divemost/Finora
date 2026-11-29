@@ -420,6 +420,10 @@ export component OverviewPage inherits Rectangle {
     // A section that could not be loaded says why (for instance that the operation is not ported yet).
     in property <string> summary-error;
     in property <string> accounts-error;
+    in property <bool> first-tip-visible: false;
+    in property <string> first-tip-text;
+    in property <string> first-tip-close-label;
+    callback first-tip-close();
     in property <bool> tips-visible: true;
     in property <bool> tips-collapsed;
     in property <bool> tips-show-get;
@@ -489,7 +493,7 @@ export component OverviewPage inherits Rectangle {
                             root.review();
                         }
                     }
-                    MonthNav {
+                    month-nav := MonthNav {
                         year <=> root.year;
                         month <=> root.month;
                         label: root.month-label;
@@ -518,6 +522,34 @@ export component OverviewPage inherits Rectangle {
                 }
                 Rectangle {
                     height: 8px;
+                }
+            }
+            if root.first-tip-visible: VerticalLayout {
+                HorizontalLayout {
+                    spacing: 8px;
+                    Label {
+                        horizontal-stretch: 1;
+                        text: root.first-tip-text;
+                        font-size: Theme.fs-ui;
+                        lh: Theme.lh-ui;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        accessible-role: text;
+                    }
+                    IconButton {
+                        icon: Icons.x;
+                        label: root.first-tip-close-label;
+                        size: 24px;
+                        clicked => {
+                            root.first-tip-close();
+                            // The × is about to go: the focus moves on to the month button.
+                            month-nav.focus();
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 12px;
                 }
             }
             if root.summary-error != "": Placeholder {
@@ -647,6 +679,14 @@ export component OverviewPage inherits Rectangle {
                             title: root.accounts-title;
                             eye := HoldEye {
                                 label: root.eye-label;
+                            }
+                            Button {
+                                small: true;
+                                variant: "ghost";
+                                text: Tx.tr("accounts.allAccounts");
+                                clicked => {
+                                    root.go("accounts");
+                                }
                             }
                         }
                         if root.accounts-error != "": VerticalLayout {

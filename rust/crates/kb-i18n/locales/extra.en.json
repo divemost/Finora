@@ -75,5 +75,72 @@
       "noticesHint": "The licences of the libraries Finora contains.",
       "noticesFailed": "The notices could not be opened."
     }
+  },
+  "nav": {
+    "accounts": "Accounts",
+    "currentPage": "Current page",
+    "importHint": "Import a bank file"
+  },
+  "accounts": {
+    "title": "Accounts",
+    "subtitle": "Where your money is, and what you own minus what you owe.",
+    "emptyTitle": "No accounts yet",
+    "emptyBody": "Start with the account you pay from most, like your current account. Savings, cards and investments can follow later.",
+    "firstHint": "Transactions belong to an account. Add that account first.",
+    "archive": "Archive account",
+    "archiveHint": "Its transactions stay. It is no longer offered for imports or new transactions.",
+    "archivedToast": "{{name}} archived.",
+    "archivedTitle": "Archived accounts ({{count}})",
+    "allAccounts": "All accounts",
+    "showTransactions": "Show transactions of {{name}}",
+    "archiveDiscardAsk": "Your changes will not be saved. Archive anyway?",
+    "checkBalance": "Check balance",
+    "checkBalanceNamed": "Check balance of {{name}}",
+    "updateValueNamed": "Update value of {{name}}",
+    "editNamed": "Edit {{name}}",
+    "restoreNamed": "Restore {{name}}"
+  },
+  "overview": {
+    "firstTip": "Tip: give uncategorised transactions a category, and your budgets fill in by themselves.",
+    "firstTipDismiss": "Dismiss tip",
+    "start": {
+      "title": "Let’s get your money in",
+      "subtitle": "Start with your bank’s transactions. You can change everything later.",
+      "importTitle": "Import from your bank",
+      "importBody": "A CSV export or PDF statement. You see every row before anything is saved.",
+      "importAction": "Choose file…",
+      "manualTitle": "Add by hand",
+      "manualBody": "Type in your first transaction yourself.",
+      "needAccount": "First add the account it belongs to.",
+      "restoreTitle": "Restore a backup or move computers",
+      "restoreBody": "Open a backup or export. This replaces what’s here.",
+      "privacy": "Everything stays on this computer, encrypted.",
+      "privacyCloud": "Your data stays on this computer, encrypted. When you ask the assistant something, your question and the data it needs go to {{aiCompany}}; account numbers are hidden.",
+      "askAssistant": "Not sure where to start? Ask the assistant",
+      "accountStep": "Step 1 of 2 · Which account is this for?",
+      "importStep": "Step 2 of 2",
+      "addAccount": "Add account",
+      "accountAdded": "{{name}} added",
+      "doneTitle": "Your overview is ready",
+      "doneBody_one": "{{count}} transaction from {{account}} is in. Here’s your month.",
+      "doneBody_other": "{{count}} transactions from {{account}} are in. Here’s your month.",
+      "doneAction": "Show my overview",
+      "readyToast": "Your overview is ready",
+      "show": "Show"
+    }
+  },
+  "toast": {
+    "withAction": "{{message}}, {{action}}"
+  },
+  "settings": {
+    "shownForAWhile": "Shown for 10 seconds",
+    "ibanPlaceholder": "e.g. BE68 5390 0754 7034"
+  },
+  "import": {
+    "needAccount": "Add the account these transactions belong to first."
+  },
+  "errors": {
+    "valuations_bank_account": "For a bank account, record the balance your bank shows instead: use Check balance on the Accounts page.",
+    "balance_investment": "An investment account has a value, not a bank balance: use Update value on the Accounts page."
   }
 }

@@ -12,5 +12,72 @@
     "opNotPorted": "{{op}} todavía no está disponible en esta versión.",
     "holdToShowNumbers": "Mantén pulsado para mostrar los números de cuenta",
     "assistantNote": "El asistente todavía no está disponible en esta versión."
+  },
+  "nav": {
+    "accounts": "Cuentas",
+    "importHint": "Importar un archivo del banco",
+    "currentPage": "Página actual"
+  },
+  "accounts": {
+    "title": "Cuentas",
+    "subtitle": "Dónde está tu dinero, y lo que tienes menos lo que debes.",
+    "emptyTitle": "Aún no hay cuentas",
+    "emptyBody": "Empieza por la cuenta con la que más pagas, como tu cuenta corriente. Los ahorros, las tarjetas y las inversiones pueden venir después.",
+    "firstHint": "Los movimientos pertenecen a una cuenta. Añade primero esa cuenta.",
+    "archive": "Archivar cuenta",
+    "archiveHint": "Sus movimientos se conservan. Ya no se ofrece para importaciones ni movimientos nuevos.",
+    "archivedToast": "{{name}} archivada.",
+    "archivedTitle": "Cuentas archivadas ({{count}})",
+    "allAccounts": "Todas las cuentas",
+    "showTransactions": "Mostrar los movimientos de {{name}}",
+    "archiveDiscardAsk": "Tus cambios no se guardarán. ¿Archivar de todos modos?",
+    "checkBalance": "Comprobar saldo",
+    "checkBalanceNamed": "Comprobar saldo de {{name}}",
+    "updateValueNamed": "Actualizar valor de {{name}}",
+    "editNamed": "Editar {{name}}",
+    "restoreNamed": "Restaurar {{name}}"
+  },
+  "overview": {
+    "firstTip": "Consejo: asigna una categoría a los movimientos sin categoría y tus presupuestos se rellenarán solos.",
+    "start": {
+      "title": "Vamos a meter tu dinero",
+      "subtitle": "Empieza con los movimientos de tu banco. Todo se puede cambiar después.",
+      "importTitle": "Importar desde tu banco",
+      "importBody": "Una exportación CSV o un extracto en PDF. Ves cada fila antes de guardar nada.",
+      "importAction": "Elegir archivo…",
+      "manualTitle": "Añadir a mano",
+      "manualBody": "Escribe tu primer movimiento.",
+      "needAccount": "Añade primero la cuenta a la que pertenece.",
+      "restoreTitle": "Restaurar una copia o cambiar de ordenador",
+      "restoreBody": "Abre una copia o exportación. Esto sustituye lo que hay aquí.",
+      "privacy": "Todo se queda en este ordenador, cifrado.",
+      "privacyCloud": "Tus datos se quedan cifrados en este ordenador. Cuando le preguntas algo al asistente, tu pregunta y los datos que necesita se envían a {{aiCompany}}; los números de cuenta se ocultan.",
+      "askAssistant": "¿No sabes por dónde empezar? Pregunta al asistente",
+      "accountStep": "Paso 1 de 2 · ¿Para qué cuenta es?",
+      "importStep": "Paso 2 de 2",
+      "addAccount": "Añadir cuenta",
+      "accountAdded": "{{name}} añadida",
+      "doneTitle": "Tu resumen está listo",
+      "doneBody_one": "Ya está {{count}} movimiento de {{account}}. Este es tu mes.",
+      "doneBody_other": "Ya están {{count}} movimientos de {{account}}. Este es tu mes.",
+      "doneAction": "Ver mi resumen",
+      "readyToast": "Tu resumen está listo",
+      "show": "Ver"
+    },
+    "firstTipDismiss": "Cerrar consejo"
+  },
+  "import": {
+    "needAccount": "Añade primero la cuenta a la que pertenecen estos movimientos."
+  },
+  "errors": {
+    "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Comprobar saldo en la página Cuentas.",
+    "balance_investment": "Una cuenta de inversión tiene un valor, no un saldo bancario: usa Actualizar valor en la página Cuentas."
+  },
+  "toast": {
+    "withAction": "{{message}}, {{action}}"
+  },
+  "settings": {
+    "shownForAWhile": "Se muestra durante 10 segundos",
+    "ibanPlaceholder": "p. ej. BE68 5390 0754 7034"
   }
 }

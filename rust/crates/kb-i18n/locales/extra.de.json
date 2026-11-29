@@ -63,5 +63,72 @@
       "noticesHint": "Die Lizenzen der Bibliotheken, die Finora enthält.",
       "noticesFailed": "Die Hinweise konnten nicht geöffnet werden."
     }
+  },
+  "nav": {
+    "accounts": "Konten",
+    "importHint": "Bankdatei importieren",
+    "currentPage": "Aktuelle Seite"
+  },
+  "accounts": {
+    "title": "Konten",
+    "subtitle": "Wo dein Geld liegt, und was du besitzt abzüglich dessen, was du schuldest.",
+    "emptyTitle": "Noch keine Konten",
+    "emptyBody": "Beginne mit dem Konto, von dem du am meisten zahlst, zum Beispiel deinem Girokonto. Sparkonten, Karten und Geldanlagen können später folgen.",
+    "firstHint": "Buchungen gehören zu einem Konto. Füge zuerst dieses Konto hinzu.",
+    "archive": "Konto archivieren",
+    "archiveHint": "Die Buchungen bleiben erhalten. Das Konto wird für Importe und neue Buchungen nicht mehr angeboten.",
+    "archivedToast": "{{name}} archiviert.",
+    "archivedTitle": "Archivierte Konten ({{count}})",
+    "allAccounts": "Alle Konten",
+    "showTransactions": "Buchungen von {{name}} anzeigen",
+    "archiveDiscardAsk": "Deine Änderungen werden nicht gespeichert. Trotzdem archivieren?",
+    "checkBalance": "Kontostand prüfen",
+    "checkBalanceNamed": "Kontostand prüfen von {{name}}",
+    "updateValueNamed": "Wert aktualisieren von {{name}}",
+    "editNamed": "Bearbeiten: {{name}}",
+    "restoreNamed": "Wiederherstellen: {{name}}"
+  },
+  "overview": {
+    "firstTip": "Tipp: Gib Buchungen ohne Kategorie eine Kategorie, dann füllen sich deine Budgets von selbst.",
+    "start": {
+      "title": "Holen wir dein Geld rein",
+      "subtitle": "Beginne mit den Buchungen deiner Bank. Alles lässt sich später ändern.",
+      "importTitle": "Aus deiner Bank importieren",
+      "importBody": "Ein CSV-Export oder PDF-Kontoauszug. Du siehst jede Zeile, bevor etwas gespeichert wird.",
+      "importAction": "Datei wählen…",
+      "manualTitle": "Von Hand hinzufügen",
+      "manualBody": "Gib deine erste Buchung selbst ein.",
+      "needAccount": "Füge zuerst das Konto hinzu, zu dem sie gehört.",
+      "restoreTitle": "Eine Sicherung wiederherstellen oder den Computer wechseln",
+      "restoreBody": "Öffne eine Sicherung oder einen Export. Das ersetzt, was hier ist.",
+      "privacy": "Alles bleibt verschlüsselt auf diesem Computer.",
+      "privacyCloud": "Deine Daten bleiben verschlüsselt auf diesem Computer. Wenn du den Assistenten etwas fragst, gehen deine Frage und die Daten, die er dafür braucht, an {{aiCompany}}; Kontonummern werden verborgen.",
+      "askAssistant": "Du weißt nicht, wo du anfangen sollst? Frag den Assistenten",
+      "accountStep": "Schritt 1 von 2 · Für welches Konto ist das?",
+      "importStep": "Schritt 2 von 2",
+      "addAccount": "Konto hinzufügen",
+      "accountAdded": "{{name}} hinzugefügt",
+      "doneTitle": "Deine Übersicht ist bereit",
+      "doneBody_one": "{{count}} Buchung von {{account}} ist drin. Hier ist dein Monat.",
+      "doneBody_other": "{{count}} Buchungen von {{account}} sind drin. Hier ist dein Monat.",
+      "doneAction": "Meine Übersicht anzeigen",
+      "readyToast": "Deine Übersicht ist bereit",
+      "show": "Anzeigen"
+    },
+    "firstTipDismiss": "Tipp schließen"
+  },
+  "import": {
+    "needAccount": "Füge zuerst das Konto hinzu, zu dem diese Buchungen gehören."
+  },
+  "errors": {
+    "valuations_bank_account": "Für ein Bankkonto trägst du stattdessen den Kontostand ein, den deine Bank anzeigt: Nutze Kontostand prüfen auf der Seite Konten.",
+    "balance_investment": "Ein Anlagekonto hat einen Wert, keinen Kontostand bei der Bank: Nutze Wert aktualisieren auf der Seite Konten."
+  },
+  "toast": {
+    "withAction": "{{message}}, {{action}}"
+  },
+  "settings": {
+    "shownForAWhile": "10 Sekunden lang sichtbar",
+    "ibanPlaceholder": "z. B. BE68 5390 0754 7034"
   }
 }
