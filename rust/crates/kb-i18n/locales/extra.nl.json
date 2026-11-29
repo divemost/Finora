@@ -63,5 +63,72 @@
       "noticesHint": "De licenties van de bibliotheken die in Finora zitten.",
       "noticesFailed": "De licenties konden niet worden geopend."
     }
+  },
+  "nav": {
+    "accounts": "Rekeningen",
+    "importHint": "Een bankbestand importeren",
+    "currentPage": "Huidige pagina"
+  },
+  "accounts": {
+    "title": "Rekeningen",
+    "subtitle": "Waar je geld staat, en wat je bezit min wat je schuldig bent.",
+    "emptyTitle": "Nog geen rekeningen",
+    "emptyBody": "Begin met de rekening waarmee je het meest betaalt, zoals je zichtrekening. Spaarrekeningen, kaarten en beleggingen kunnen later volgen.",
+    "firstHint": "Verrichtingen horen bij een rekening. Voeg eerst die rekening toe.",
+    "archive": "Rekening archiveren",
+    "archiveHint": "De verrichtingen blijven staan. De rekening wordt niet meer aangeboden bij importeren of nieuwe verrichtingen.",
+    "archivedToast": "{{name}} gearchiveerd.",
+    "archivedTitle": "Gearchiveerde rekeningen ({{count}})",
+    "allAccounts": "Alle rekeningen",
+    "showTransactions": "Verrichtingen van {{name}} tonen",
+    "archiveDiscardAsk": "Je wijzigingen worden niet bewaard. Toch archiveren?",
+    "checkBalance": "Saldo controleren",
+    "checkBalanceNamed": "Saldo controleren van {{name}}",
+    "updateValueNamed": "Waarde bijwerken van {{name}}",
+    "editNamed": "Bewerken: {{name}}",
+    "restoreNamed": "Terugzetten: {{name}}"
+  },
+  "overview": {
+    "firstTip": "Tip: geef verrichtingen zonder categorie een categorie, dan vullen je budgetten zich vanzelf.",
+    "start": {
+      "title": "Laten we je geld erin krijgen",
+      "subtitle": "Begin met de verrichtingen van je bank. Je kunt later alles aanpassen.",
+      "importTitle": "Importeren uit je bank",
+      "importBody": "Een CSV-export of pdf-afschrift. Je ziet elke rij voordat er iets wordt bewaard.",
+      "importAction": "Bestand kiezen…",
+      "manualTitle": "Zelf toevoegen",
+      "manualBody": "Typ zelf je eerste verrichting in.",
+      "needAccount": "Voeg eerst de rekening toe waar die bij hoort.",
+      "restoreTitle": "Een back-up terugzetten of naar een andere computer verhuizen",
+      "restoreBody": "Open een back-up of export. Dit vervangt wat hier staat.",
+      "privacy": "Alles blijft versleuteld op deze computer.",
+      "privacyCloud": "Je gegevens blijven versleuteld op deze computer. Als je de assistent iets vraagt, gaan je vraag en de gegevens die hij nodig heeft naar {{aiCompany}}; rekeningnummers worden verborgen.",
+      "askAssistant": "Weet je niet waar je moet beginnen? Vraag het de assistent",
+      "accountStep": "Stap 1 van 2 · Voor welke rekening is dit?",
+      "importStep": "Stap 2 van 2",
+      "addAccount": "Rekening toevoegen",
+      "accountAdded": "{{name}} toegevoegd",
+      "doneTitle": "Je overzicht is klaar",
+      "doneBody_one": "{{count}} verrichting van {{account}} is binnen. Hier is je maand.",
+      "doneBody_other": "{{count}} verrichtingen van {{account}} zijn binnen. Hier is je maand.",
+      "doneAction": "Mijn overzicht tonen",
+      "readyToast": "Je overzicht is klaar",
+      "show": "Tonen"
+    },
+    "firstTipDismiss": "Tip sluiten"
+  },
+  "import": {
+    "needAccount": "Voeg eerst de rekening toe waar deze verrichtingen bij horen."
+  },
+  "errors": {
+    "valuations_bank_account": "Voor een bankrekening geef je in plaats daarvan het saldo in dat je bank toont: gebruik Saldo controleren op de pagina Rekeningen.",
+    "balance_investment": "Een beleggingsrekening heeft een waarde, geen banksaldo: gebruik Waarde bijwerken op de pagina Rekeningen."
+  },
+  "toast": {
+    "withAction": "{{message}}, {{action}}"
+  },
+  "settings": {
+    "shownForAWhile": "10 seconden zichtbaar",
+    "ibanPlaceholder": "bijv. BE68 5390 0754 7034"
   }
 }
