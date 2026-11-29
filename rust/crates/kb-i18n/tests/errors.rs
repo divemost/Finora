@@ -3,27 +3,7 @@ use kb_i18n::{Catalog, LANGUAGES};
 
 /// Keys (`errors.<code>`) whose text in a language other than English is still the English one, waiting for the translator.
 /// Remove a key here when it is translated: the test below fails for a key that is listed but already translated.
-const PENDING: &[&str] = &[
-    "assistant_failed",
-    "db_newer_schema",
-    "db_unique",
-    "db_engine",
-    "crypto_kdf",
-    "transfer_not_finora",
-    "transfer_changed",
-    "transfer_too_large",
-    "transfer_swap_pending",
-    "job_cancelled",
-    "op_not_ported",
-    "op_denied",
-    "sync_bad_change",
-    "sync_bad_file",
-    "sync_bad_state",
-    "sync_failed",
-    "webdav_too_large",
-    "update_bad_file",
-    "update_checksum",
-];
+const PENDING: &[&str] = &[];
 
 fn app_names(text: &str) -> bool {
     let t = text.to_lowercase();
