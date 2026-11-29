@@ -29,7 +29,7 @@ A build for distribution sets `FINORA_DIST=1`: `build.rs` then fails when `dev-s
 `prefs.json` is written by the service only (`kb_service::update_prefs_key`; the app reads it for the first frame): a file that
 can't be read is moved to `prefs.json.bad`, not overwritten; writes go through a new 0600 temporary file and only happen when a value changed.
 `lastAuth` also keeps the count of wrong tries, so that the throttle holds before a sealed account file is opened.
-`startup.log` is written next to the binary (previous run: `startup.prev.log`) with the milestones of plan section 5.
+`startup.log` is written in the `logs` folder of the data folder (previous run: `startup.prev.log`; `--log FILE` writes just that file) with the milestones of plan section 5. `logs/app.log` (and `app.1.log`, rotated at 512 KB) is the app log, see `src/applog.rs`: JSON lines with the public code of every failed operation and a redacted message, nothing else, nothing sent anywhere.
 
 ## Screenshots and checks
 
@@ -67,6 +67,7 @@ module's test, e.g. `P7_SHOTS=DIR P7_THEME=light P7_LANG=en cargo test -p finora
 | `src/prefs.rs` | prefs.json as far as the first frame needs it: theme, language, `lastAuth` cache |
 | `src/pages/` | one file per page (`wire`, `show`, `on_data_changed`), settings sections in `pages/settings/` (every section is real except Data -> Sync, which is a stub; `welcome.rs` is a stub); `pages/accounts.rs` + `pages/accounts/` is the Accounts page (sidebar, replaces Net worth), `pages/accounts/form.rs` the account dialog shared by Accounts, Import, Transactions and Get started; `pages/start.rs` Get started (which screen the Overview shows, and its actions); `src/setup_rules.rs`: the recovery-key and 2FA rules of `setup-rules.ts` |
 | `ui/panels.slint`, `ui/page.slint`, `ui/pages.slint`, `ui/pages/` | recovery key and 2FA panels (shared by Setup and Security), shared page parts and stubs, the Settings page with its tabs, one file (with its own global) per page and section |
+| `src/applog.rs` | the app log (`logs/app.log`) |
 | `src/log.rs`, `src/device.rs` | startup.log and the Hello / Touch ID prompt, moved here from the UI spike |
 | `src/titlebar.rs` | Windows 11 title bar colour (DWM), system theme detection |
 | `fixtures/pages/<page>.json` | the answers each page reads, written by `tools/gen-fixtures.mjs` next to household.json (not loaded yet) |

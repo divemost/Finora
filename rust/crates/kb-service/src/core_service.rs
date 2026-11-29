@@ -20,7 +20,7 @@ use crate::jobs::{CoreJob, JobCtx, Jobs, ServiceHandler, ServiceTable};
 use crate::ops::{PdfReader, UpdateState};
 use crate::prefs_store::PrefsStore;
 use crate::sync_scheduler::{Env as SyncEnv, SyncScheduler};
-use crate::{AppError, AppEvent, AppService, Listener, Listeners, LoadStep, OpFuture, DEMO_PASSWORD};
+use crate::{AppError, AppEvent, AppService, Listener, Listeners, LoadStep, NoOpLog, OpFuture, OpLog, DEMO_PASSWORD};
 use kb_assistant::chat::Chat;
 use kb_core::backup_tiers::LocalZone;
 use kb_core::{locked_refusal, Actor, Core, CoreConfig, Rng, SeededRng};
@@ -132,6 +132,8 @@ pub struct CoreOptions {
     /// The computer as the MCP setup sees it (config files of Claude Desktop, the `claude` command, the helper program). The
     /// real one from `native`; `new` gives one that stays inside `data_dir` and runs nothing.
     pub mcp: Arc<McpSetup>,
+    /// Told about every operation that answers with an error (the app writes its log there); nothing by default.
+    pub op_log: Arc<dyn OpLog>,
 }
 
 impl CoreOptions {
@@ -147,6 +149,7 @@ impl CoreOptions {
     pub fn new(data_dir: PathBuf) -> Self {
         Self {
             mcp: Arc::new(McpSetup::isolated(data_dir.clone())),
+            op_log: Arc::new(NoOpLog),
             data_dir,
             seal: Box::new(Unsupported),
             device: Box::new(NoDevice),
@@ -181,6 +184,7 @@ pub struct CoreService {
     desktop: Arc<dyn Desktop>,
     http: Arc<dyn Http>,
     mcp: Arc<McpSetup>,
+    op_log: Arc<dyn OpLog>,
     worker: Mutex<Option<JoinHandle<()>>>,
     // Dropping this stops the idle timer thread (`shutdown` drops it too).
     ticker: Mutex<Option<Sender<()>>>,
@@ -238,6 +242,7 @@ impl CoreService {
             backup_timing,
             pdf_reader,
             mcp,
+            op_log,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
         let listeners = Arc::new(Listeners::default());
@@ -349,6 +354,7 @@ impl CoreService {
             desktop,
             http,
             mcp,
+            op_log,
             worker: Mutex::new(Some(worker)),
             ticker: Mutex::new(Some(stop_tx)),
             _temp: temp,
@@ -533,21 +539,30 @@ impl CoreService {
     pub fn invoke_as(&self, actor: Actor, op: &str, input: Value) -> OpFuture<'_> {
         let op = op.to_string();
         Box::pin(async move {
-            if actor != Actor::User && (self.services.get(&op).is_some() || self.is_person_only(&op)) {
-                return Err(AppError::new("op.denied", "This operation is not available to the assistant."));
+            let result = self.answer(actor, &op, input);
+            if let Err(e) = &result {
+                self.op_log.failed(&op, e);
             }
-            // Ahead of the session: the app and preference operations.
-            if op.starts_with("app.") || op.starts_with("prefs.") {
-                return self.app_or_prefs(&op, input);
-            }
-            if op != "auth.status" {
-                self.activity();
-            }
-            if let Some(handler) = self.services.get(&op) {
-                return self.run_service(&op, handler, input);
-            }
-            self.send(actor, op, input)
+            result
         })
+    }
+
+    /// The answer to one operation; `invoke_as` logs it when it is an error.
+    fn answer(&self, actor: Actor, op: &str, input: Value) -> Result<Value, AppError> {
+        if actor != Actor::User && (self.services.get(op).is_some() || self.is_person_only(op)) {
+            return Err(AppError::new("op.denied", "This operation is not available to the assistant."));
+        }
+        // Ahead of the session: the app and preference operations.
+        if op.starts_with("app.") || op.starts_with("prefs.") {
+            return self.app_or_prefs(op, input);
+        }
+        if op != "auth.status" {
+            self.activity();
+        }
+        if let Some(handler) = self.services.get(op) {
+            return self.run_service(op, handler, input);
+        }
+        self.send(actor, op.to_owned(), input)
     }
 
     /// The operations of the app and the login, which are never offered to anyone but the person.

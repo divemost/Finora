@@ -33,6 +33,7 @@ pub mod numbers;
 mod ops;
 pub mod prefs;
 pub mod recurring;
+pub mod redact;
 pub mod review;
 pub mod rules;
 pub mod settings;

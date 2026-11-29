@@ -1,8 +1,9 @@
 //! startup.log in the style of the app's (src/main/startup-plan.ts), moved here from the UI spike (rust/spike/ui/src/log.rs): `{ms} ms  {text}`, at most 200 lines per run,
 //! the log of the previous run kept as startup.prev.log. Times count from the OS creation time of the process where
 //! the OS tells it (Windows, Linux, macOS), otherwise from `main`. Safe to call from any thread.
+use crate::applog;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
@@ -19,17 +20,35 @@ struct Log {
 
 static LOG: OnceLock<Mutex<Log>> = OnceLock::new();
 
-/// Starts the log. `file` is where lines go: None keeps them in memory only. When `rotate` is set the previous
-/// log is moved to startup.prev.log first.
+/// Starts the log. `file` is where lines go: None keeps them in memory until [`attach`] gives a file. When `rotate` is set the
+/// previous log is moved to startup.prev.log first.
 pub fn init(t0: Instant, before_main_ms: Option<f64>, file: Option<PathBuf>, rotate: bool) {
     if let Some(f) = &file {
-        // Never fails the start: the log is a convenience.
-        if rotate && f.exists() {
-            let _ = std::fs::rename(f, f.with_file_name("startup.prev.log"));
-        }
-        let _ = std::fs::write(f, "");
+        prepare(f, rotate);
     }
     let _ = LOG.set(Mutex::new(Log { t0, before_main_ms, lines: vec![], written: 0, file }));
+}
+
+/// Never fails the start: the log is a convenience.
+fn prepare(file: &Path, rotate: bool) {
+    if let Some(dir) = file.parent() {
+        let _ = applog::make_private_dir(dir);
+    }
+    if rotate && file.exists() {
+        let _ = std::fs::rename(file, file.with_file_name("startup.prev.log"));
+        applog::restrict_file(&file.with_file_name("startup.prev.log"));
+    }
+    let _ = applog::open_private(file, true);
+}
+
+/// Gives a log that started in memory its file (the data folder is known only after the start), previous log kept as
+/// startup.prev.log. The lines so far are written at the next `flush`.
+pub fn attach(file: PathBuf) {
+    let Some(m) = LOG.get() else { return };
+    prepare(&file, true);
+    let mut l = m.lock().unwrap_or_else(|e| e.into_inner());
+    l.file = Some(file);
+    l.written = 0;
 }
 
 /// Milliseconds since the process started (or since `main` when the OS does not tell).
@@ -63,16 +82,16 @@ pub fn flush() {
         return;
     }
     let text = l.lines[l.written..].join("\n") + "\n";
-    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(path) {
+    if let Ok(mut f) = applog::open_private(&path, false) {
         if f.write_all(text.as_bytes()).is_ok() {
             l.written = l.lines.len();
         }
     }
 }
 
-/// The path of startup.log next to the running binary.
-pub fn default_path() -> Option<PathBuf> {
-    Some(std::env::current_exe().ok()?.parent()?.join("startup.log"))
+/// The path of startup.log: in the logs folder of the data folder (next to the binary it could not be written under Program Files).
+pub fn default_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("logs").join("startup.log")
 }
 
 /// Milliseconds since the OS created this process, if the OS tells.
