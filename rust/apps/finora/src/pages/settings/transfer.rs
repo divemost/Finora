@@ -113,7 +113,7 @@ impl Ctl {
                     c.toast("success", c.cat.tv("transfer.exported", &[("file", file)]));
                 }
             }
-            Err(e) => c.toast("error", c.err_text(&e)),
+            Err(e) => c.toast("error", c.error_shown(&e)),
         });
     }
 
@@ -154,7 +154,7 @@ impl Ctl {
                 // Cancelled in the file dialog: the first step stays.
                 Ok(Value::Null) => {}
                 Ok(picked) => c.show_picked(ui, &picked),
-                Err(e) => c.toast("error", c.err_text(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
         });
     }
@@ -229,7 +229,7 @@ impl Ctl {
                 }
                 Err(e) => {
                     c.import_fields_edited();
-                    c.toast("error", c.err_text(&e));
+                    c.toast("error", c.error_shown(&e));
                 }
             }
         });

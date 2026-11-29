@@ -170,7 +170,7 @@ impl Ctl {
             Ok(st) => c.apply_status(ui, &st),
             Err(e) => {
                 let mut st = json!({ "state": "locked", "mode": "password", "throttleSeconds": 0 });
-                st["error"] = json!({ "code": e.code, "message": e.message });
+                st["error"] = e.to_json();
                 c.apply_status(ui, &st);
             }
         });
@@ -262,16 +262,6 @@ impl Ctl {
     }
 
     // ---- text helpers ----
-
-    pub(crate) fn err_text(&self, e: &AppError) -> String {
-        let key = format!("errors.{}", e.code.replace('.', "_"));
-        let text = self.cat.t(&key);
-        if text == key {
-            e.message.clone()
-        } else {
-            text
-        }
-    }
 
     pub(crate) fn toast(&self, tone: &str, message: String) {
         let id = {
@@ -374,7 +364,10 @@ impl Ctl {
             }
             _ => String::new(),
         }));
-        lock.set_cant_open(s(st["error"]["message"].as_str().unwrap_or("")));
+        lock.set_cant_open(s(match st["error"]["code"].as_str() {
+            Some(code) => self.error_shown(&AppError::new(code, st["error"]["message"].as_str().unwrap_or(""))),
+            None => String::new(),
+        }));
         lock.set_erase_word(s(self.cat.t("auth.eraseWord")));
         lock.set_busy(false);
         lock.set_error(s(""));
@@ -476,7 +469,7 @@ impl Ctl {
                     c.show_recovery(ui, r["recoveryKey"].as_str().unwrap_or(""));
                     setup.set_step(s("recovery"));
                 }
-                Err(e) => setup.set_error(s(c.err_text(&e))),
+                Err(e) => setup.set_error(s(c.error_shown(&e))),
             }
         });
     }
@@ -544,12 +537,12 @@ impl Ctl {
                     TotpBegin::Ready
                 }
                 None => {
-                    totp.set_error(s(self.cat.t("errors.op_failed")));
+                    totp.set_error(s(self.error_shown(&AppError::failed())));
                     TotpBegin::Failed
                 }
             },
             Err(e) => {
-                let text = self.err_text(&e);
+                let text = self.error_shown(&e);
                 self.toast("error", text.clone());
                 totp.set_error(s(text));
                 TotpBegin::Failed
@@ -579,7 +572,7 @@ impl Ctl {
                         c.refresh_security(ui);
                     }
                 }
-                Err(e) => totp.set_error(s(c.err_text(&e))),
+                Err(e) => totp.set_error(s(c.error_shown(&e))),
             }
         });
     }
@@ -604,7 +597,7 @@ impl Ctl {
             Ok(_) => c.start(),
             Err(e) => {
                 log::mark(&format!("demo: failed with {}", e.code));
-                c.show_lock(ui, &json!({ "state": "locked", "mode": "password", "throttleSeconds": 0, "error": { "code": e.code, "message": e.message } }));
+                c.show_lock(ui, &json!({ "state": "locked", "mode": "password", "throttleSeconds": 0, "error": e.to_json() }));
             }
         });
     }
@@ -653,7 +646,7 @@ impl Ctl {
                 }
                 Err(e) => {
                     lock.set_busy(false);
-                    lock.set_error(s(c.err_text(&e)));
+                    lock.set_error(s(c.error_shown(&e)));
                     lock.set_code(s(""));
                     // The throttle after a wrong try: the seconds are in the error's details, else the status says.
                     match e.details.as_ref().and_then(|d| d["throttleSeconds"].as_u64()) {
@@ -724,7 +717,7 @@ impl Ctl {
             Err(e) => {
                 let lock = ui.global::<Lock>();
                 lock.set_busy(false);
-                lock.set_error(s(c.err_text(&e)));
+                lock.set_error(s(c.error_shown(&e)));
             }
         });
     }
@@ -732,7 +725,7 @@ impl Ctl {
     fn erase(&self) {
         self.run("auth.erase", json!({ "confirm": "ERASE" }), |c, ui, res| match res {
             Ok(st) => c.apply_status(ui, &st),
-            Err(e) => ui.global::<Lock>().set_error(s(c.err_text(&e))),
+            Err(e) => ui.global::<Lock>().set_error(s(c.error_shown(&e))),
         });
     }
 

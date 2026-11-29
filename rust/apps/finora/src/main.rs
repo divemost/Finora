@@ -20,6 +20,7 @@
 mod app;
 mod desktop;
 mod device;
+mod errors;
 mod format;
 mod loading;
 mod log;

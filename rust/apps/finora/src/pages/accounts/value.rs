@@ -100,7 +100,7 @@ impl Page {
                     p.show_values(account.id, &list);
                     p.load();
                 }
-                Err(e) => state.set_value_error(s(ctl.err_text(&e))),
+                Err(e) => state.set_value_error(s(ctl.error_shown(&e))),
             }
         });
     }

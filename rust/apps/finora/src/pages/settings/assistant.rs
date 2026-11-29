@@ -625,7 +625,7 @@ impl Ctl {
         call(self, "assistant.configure", patch, |c, _, res| {
             match res {
                 Ok(settings) => state(|st| st.settings = settings),
-                Err(e) => c.toast("error", c.assistant_error(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
             c.ai_render();
             // The panel's model and the key's state follow.
@@ -638,7 +638,7 @@ impl Ctl {
         call(self, op, input, |c, _, res| {
             match res {
                 Ok(settings) => state(|st| st.settings = settings),
-                Err(e) => c.toast("error", c.assistant_error(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
             c.ai_render();
             c.assistant_read_status();
@@ -653,7 +653,7 @@ impl Ctl {
             }
             Err(e) => {
                 ui.global::<AssistantSettingsState>().set_enabled(!on);
-                c.toast("error", c.err_text(&e));
+                c.toast("error", c.error_shown(&e));
             }
         });
     }
@@ -763,7 +763,7 @@ impl Ctl {
                         st.kept.insert(models_key, (list.clone(), Instant::now()));
                         st.models = list;
                     }
-                    Err(e) => st.found = Found::Failed(c.assistant_error(&e)),
+                    Err(e) => st.found = Found::Failed(c.error_shown(&e)),
                 }
             });
             c.ai_render();
@@ -824,7 +824,7 @@ impl Ctl {
                     c.toast("info", c.cat.t("claude.keySaved"));
                     crate::pages::assistant::on_update(c, &status);
                 }
-                Err(e) => st.set_key_error(s(c.assistant_error(&e))),
+                Err(e) => st.set_key_error(s(c.error_shown(&e))),
             }
         });
     }
@@ -841,7 +841,7 @@ impl Ctl {
     fn ai_key_clear(self: &Rc<Self>) {
         call(self, "assistant.clearKey", json!({}), |c, _, res| match res {
             Ok(status) => crate::pages::assistant::on_update(c, &status),
-            Err(e) => c.toast("error", c.assistant_error(&e)),
+            Err(e) => c.toast("error", c.error_shown(&e)),
         });
     }
 
@@ -883,11 +883,11 @@ impl Ctl {
                     if !key.is_empty() {
                         call(c, "assistant.setKey", json!({ "apiKey": key, "provider": provider }), |c, _, res| match res {
                             Ok(status) => crate::pages::assistant::on_update(c, &status),
-                            Err(e) => c.toast("error", c.assistant_error(&e)),
+                            Err(e) => c.toast("error", c.error_shown(&e)),
                         });
                     }
                 }
-                Err(e) => st.set_add_error(s(c.assistant_error(&e))),
+                Err(e) => st.set_add_error(s(c.error_shown(&e))),
             }
         });
     }
