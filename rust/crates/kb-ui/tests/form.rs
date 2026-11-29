@@ -62,6 +62,7 @@ fn form_dialog_amount_and_toast_action() {
         tone: "success".into(),
         message: "3 transactions deleted.".into(),
         action: "Undo".into(),
+        announce: "3 transactions deleted., Undo".into(),
     }])));
     shot::press(&window, "Tab");
     shot::press(&window, "Enter");

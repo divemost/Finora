@@ -54,7 +54,13 @@ fn wire(ui: &Gallery) -> (Rc<VecModel<ToastItem>>, kb_ui::demo::Demo) {
     ui.on_push_action_toast(move || {
         let id = next.get();
         next.set(id + 1);
-        model.push(ToastActionItem { id, tone: "success".into(), message: "3 transactions deleted.".into(), action: "Undo".into() });
+        model.push(ToastActionItem {
+            id,
+            tone: "success".into(),
+            message: "3 transactions deleted.".into(),
+            action: "Undo".into(),
+            announce: "3 transactions deleted., Undo".into(),
+        });
     });
     let model = actions.clone();
     let weak = ui.as_weak();

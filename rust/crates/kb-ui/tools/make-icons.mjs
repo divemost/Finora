@@ -13,7 +13,10 @@ const out = join(kbUi, 'assets', 'icons')
 const lucide = join(root, 'node_modules', 'lucide-react', 'dist', 'esm')
 
 // Extra variants the components need: [lucide file, output name, stroke width].
-const extras = [['check', 'check-3', 3]]
+const extras = [
+  ['check', 'check-3', 3],
+  ['archive-arrow-up', 'archive-restore', 2]
+]
 
 function* sources(dir) {
   for (const name of readdirSync(dir)) {
