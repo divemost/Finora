@@ -72,3 +72,36 @@ fn the_real_service_exits_cleanly() {
     check("core", &["--service", "core"]);
     check("core-temp", &["--service", "core-temp", "--state", "unlocked"]);
 }
+
+/// Without `--log` the start-up log is in the logs folder of the data folder (not next to the program), next to app.log.
+#[test]
+fn the_logs_are_in_the_logs_folder_of_the_data_folder() {
+    if std::env::var_os("DISPLAY").is_none() && !have_xvfb() {
+        eprintln!("skipped: no display and no xvfb-run");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let mut cmd = if std::env::var_os("DISPLAY").is_some() {
+        Command::new(env!("CARGO_BIN_EXE_finora"))
+    } else {
+        let mut c = Command::new("xvfb-run");
+        c.arg("-a").arg(env!("CARGO_BIN_EXE_finora"));
+        c
+    };
+    let status = cmd
+        .arg("--data-dir")
+        .arg(&data)
+        .args(["--service", "core", "--exit-after-ms", "1500"])
+        .env_remove("FINORA_DATA_DIR")
+        .stdout(Stdio::null())
+        .stderr(Stdio::inherit())
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(0));
+    let startup = std::fs::read_to_string(data.join("logs/startup.log")).unwrap();
+    assert!(startup.contains("shutdown: done"), "{startup}");
+    let app = std::fs::read_to_string(data.join("logs/app.log")).unwrap();
+    assert!(app.lines().next().unwrap().contains("\"ev\":\"start\""), "{app}");
+    assert!(!dir.path().join("startup.log").exists());
+}

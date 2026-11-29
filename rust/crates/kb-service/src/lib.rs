@@ -127,6 +127,19 @@ pub trait AppService: Send + Sync {
     }
 }
 
+/// Told about every operation that answers with an error, where the service answers it. The app writes its log from this; the
+/// error carries the internal code and the message (the log redacts it), never the input of the operation.
+pub trait OpLog: Send + Sync {
+    fn failed(&self, op: &str, error: &AppError);
+}
+
+/// No log: the default of the service.
+pub struct NoOpLog;
+
+impl OpLog for NoOpLog {
+    fn failed(&self, _op: &str, _error: &AppError) {}
+}
+
 /// `op.not_ported`: the same code kb-core answers for an operation of the contract it does not have yet.
 pub fn not_ported(op: &str) -> AppError {
     AppError::new("op.not_ported", format!("{op} is not ported to the native app yet."))
