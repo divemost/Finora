@@ -89,7 +89,7 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
     st.on_open_settings(|| {
         with(|c| {
             if let Some(ui) = c.ui.upgrade() {
-                ui.global::<SettingsState>().set_tab(4);
+                ui.global::<SettingsState>().set_tab(3);
                 c.go("settings");
             }
         })

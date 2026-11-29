@@ -446,17 +446,17 @@ fn screenshots() {
         }
         h.ctl.reload_backups();
         hook::pump();
-        tab(3);
+        tab(2);
         snap("data-tab");
         tab(0);
         snap("general-insights");
-        tab(4);
+        tab(3);
         snap("assistant-memory");
         h.ui.global::<MemoryState>().invoke_edit(1);
         snap("memory-edit");
-        tab(5);
+        tab(4);
         snap("about");
-        tab(3);
+        tab(2);
         h.ui.global::<TransferState>().invoke_export();
         hook::pump();
         h.ui.global::<TransferState>().invoke_import_open();
@@ -468,7 +468,7 @@ fn screenshots() {
         h.ui.global::<MemoryState>().set_forget_all_text(h.ctl.cat.tv("memory.forgetAllText", &[("count", "3")]).into());
         h.ui.global::<TransferState>().invoke_cancel();
         h.ui.global::<MemoryState>().set_forget_all_open(true);
-        tab(4);
+        tab(3);
         snap("memory-forget-all");
     });
 }

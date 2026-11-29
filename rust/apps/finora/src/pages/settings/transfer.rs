@@ -118,7 +118,7 @@ impl Ctl {
     }
 
     /// The dialog opens at its first step, with nothing typed.
-    pub(super) fn open_import(&self, title: &str) {
+    pub(crate) fn open_import(&self, title: &str) {
         let Some(ui) = self.ui.upgrade() else { return };
         self.wipe_import(&ui);
         let st = ui.global::<TransferState>();

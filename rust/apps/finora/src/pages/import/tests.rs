@@ -6,7 +6,7 @@ use super::*;
 use crate::app::{Config, Ctl};
 use crate::prefs::Prefs;
 use crate::testkit::hook;
-use crate::DateCheck;
+use crate::{AccountFormState, DateCheck};
 use kb_service::{block_on, CoreService, FakeDesktop};
 use kb_ui::shot;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
@@ -419,6 +419,168 @@ fn the_fixture_answers_what_the_page_reads() {
     });
 }
 
+const CLEAN: &str = "Date;Amount;Description;Counterparty\n\
+03/10/2026;-12,50;BAKERY;Bakery\n\
+05/10/2026;2500,00;SALARY OCTOBER;Employer\n\
+09/10/2026;-45,10;GROCERIES;Supermarket\n";
+
+const LATER: &str = "Date;Amount;Description;Counterparty\n12/10/2026;-3,00;TEA;Cafe\n";
+
+/// Draws frames so that the components behind `if` exist and their `init` has run.
+fn draw(h: &Harness) {
+    shot::open(&h.window, &h.ui, 1440, 900, 1.0);
+    hook::pump();
+    for _ in 0..3 {
+        drop(shot::pixels(&h.window));
+    }
+}
+
+/// No account is left to import into: the ones of the seeded database are archived.
+fn archive_all(h: &Harness) {
+    for a in h.call("accounts.list", json!({})).as_array().unwrap() {
+        h.call("accounts.update", json!({ "id": a["id"], "archived": true }));
+    }
+}
+
+#[test]
+fn the_top_bar_button_opens_the_import_page() {
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        crate::pages::show(&h.ctl, &h.ui, "transactions");
+        h.ui.global::<ShellState>().set_page("transactions".into());
+        h.ui.set_screen("shell".into());
+        hook::pump();
+        // The top bar's Import button goes through the shell's `go`.
+        h.ui.global::<ShellState>().invoke_go("import".into());
+        hook::pump();
+        assert_eq!(h.ui.global::<ShellState>().get_page(), "import");
+        assert_eq!(h.state().get_view(), "start");
+    });
+}
+
+#[test]
+fn adding_the_first_account_from_the_page_selects_it_and_shows_the_drop_zone() {
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        archive_all(&h);
+        h.open();
+        let state = h.state();
+        assert!(state.get_loaded() && !state.get_has_accounts());
+
+        state.invoke_add_account_clicked();
+        hook::pump();
+        let form = h.ui.global::<AccountFormState>();
+        assert!(form.get_dialog_open() && form.get_is_new());
+        assert_eq!(form.get_intro(), "Transactions belong to an account. Add that account first.");
+        form.set_name("Brand new".into());
+        form.invoke_form_edited();
+        form.invoke_save();
+        hook::pump();
+
+        assert!(!form.get_dialog_open());
+        assert!(state.get_has_accounts());
+        draw(&h);
+        assert!(state.get_choose_focused(), "the file button has the focus the card's button had");
+        assert!(!state.get_focus_choose());
+        let id = h.call("accounts.list", json!({})).as_array().unwrap().iter().find(|a| a["name"] == "Brand new").unwrap()["id"].as_i64();
+        let shown = state.get_accounts();
+        assert_eq!(shown.row_count(), 1);
+        assert_eq!(shown.row_data(state.get_account_index() as usize).unwrap(), "Brand new");
+        assert!(id.is_some());
+    });
+}
+
+#[test]
+fn the_first_import_says_the_overview_is_ready_and_the_second_does_not() {
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.open();
+        let state = h.state();
+        h.choose("october.csv", CLEAN.as_bytes());
+        assert_eq!(state.get_view(), "review");
+        state.invoke_commit_clicked();
+        hook::pump();
+        assert!(state.get_done_visible() && state.get_done_first());
+        assert_eq!(state.get_done_title(), "Your overview is ready");
+        assert_eq!(state.get_done_body(), "3 transactions from Everyday account are in. Here\u{2019}s your month.");
+        assert_eq!(h.call("prefs.get", json!({}))["firstTipDone"], false);
+        draw(&h);
+        assert!(state.get_done_show_focused(), "Show my overview has the focus");
+
+        // Show my overview goes to the month of the last transaction.
+        state.invoke_done_show();
+        assert_eq!(h.ui.global::<ShellState>().get_page(), "overview");
+        assert_eq!(h.ctl.shown_month(), (2026, 10));
+
+        h.open();
+        h.choose("later.csv", LATER.as_bytes());
+        state.invoke_commit_clicked();
+        hook::pump();
+        assert!(state.get_done_visible() && !state.get_done_first());
+        assert!(state.get_done_text().contains("1 transaction imported"), "{}", state.get_done_text());
+    });
+}
+
+#[test]
+fn only_a_first_import_that_brings_something_in_is_the_ready_moment() {
+    assert!(ready_moment(true, 3));
+    assert!(!ready_moment(true, 0), "nothing came in");
+    assert!(!ready_moment(false, 3), "not the first");
+}
+
+#[test]
+fn the_ready_card_does_not_take_the_focus_from_an_open_dialog() {
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.open();
+        let state = h.state();
+        h.choose("october.csv", CLEAN.as_bytes());
+        state.invoke_commit_clicked();
+        state.set_undo_open(true);
+        hook::pump();
+        draw(&h);
+        assert!(state.get_done_first() && !state.get_done_show_focused());
+    });
+}
+
+#[test]
+fn select_account_picks_the_account_in_the_list() {
+    crate::testkit::run(|| {
+        let h = Harness::new("light", "en");
+        h.open();
+        let state = h.state();
+        assert_eq!(state.get_account_index(), 0);
+        let last = h.call("accounts.list", json!({})).as_array().unwrap().last().unwrap()["id"].as_i64().unwrap();
+        select_account(last);
+        hook::pump();
+        assert_eq!(state.get_account_index(), state.get_accounts().row_count() as i32 - 1);
+    });
+}
+
+/// The "Your overview is ready" card (`P4_SHOTS`, `P4_THEME`, `P4_LANG`).
+#[test]
+#[ignore = "writes screenshots: needs P4_SHOTS"]
+fn ready_screenshot() {
+    crate::testkit::run(|| {
+        let (Ok(dir), theme, lang) = (
+            std::env::var("P4_SHOTS"),
+            std::env::var("P4_THEME").unwrap_or("light".into()),
+            std::env::var("P4_LANG").unwrap_or("en".into()),
+        ) else {
+            return;
+        };
+        let h = Harness::new(&theme, &lang);
+        h.open();
+        h.choose("october.csv", CLEAN.as_bytes());
+        h.state().invoke_commit_clicked();
+        hook::pump();
+        shot::open(&h.window, &h.ui, 1440, 900, 1.0);
+        hook::pump();
+        slint::platform::update_timers_and_animations();
+        shot::write_png(&h.window, &PathBuf::from(dir).join(format!("import-ready-{theme}-{lang}.png")));
+    });
+}
+
 /// The page in its states (`P4_SHOTS`, `P4_THEME`, `P4_LANG`).
 #[test]
 #[ignore = "writes screenshots: needs P4_SHOTS"]
@@ -482,5 +644,13 @@ fn screenshots() {
         snap("done");
         h.state().invoke_batch_undo(0);
         snap("undo");
+        // The page of a database without accounts (the top bar shows Import as the current page).
+        let empty = Harness::new(&theme, &lang);
+        archive_all(&empty);
+        empty.open();
+        shot::open(&empty.window, &empty.ui, 1440, 900, 1.0);
+        hook::pump();
+        slint::platform::update_timers_and_animations();
+        shot::write_png(&empty.window, &out("no-account"));
     });
 }

@@ -11,13 +11,14 @@ export struct RuleRow {
 // assets/brand/mark.svg: 520x624, drawn `size` wide. Decorative; the name next to it says it all.
 export component Mark inherits Rectangle {
     in property <length> size: 20px;
+    in property <color> tint: Theme.accent;
     width: root.size;
     height: root.size * 624 / 520;
     Image {
         width: 100%;
         height: 100%;
         source: Icons.mark;
-        colorize: Theme.accent;
+        colorize: root.tint;
         accessible-role: none;
     }
 }
@@ -137,13 +138,34 @@ export component LinkText inherits Rectangle {
 
 // An eye that shows what it hides only while it is held (pointer, or Space/Enter): the account numbers of the Overview.
 // Same release rules as the password field: pointer up, key up, focus lost; `Session.hide-secrets` is handled by the owner.
+// A screen reader cannot hold: its click shows what is hidden for 10 seconds (or until it clicks again), and while it is shown the
+// eye's description says so, with `reveal-text` (the number) when the owner has one. `held` is true in both cases.
 export component HoldEye inherits Rectangle {
     in property <string> label;
-    out property <bool> held: tgt.down;
+    in property <string> reveal-text;
+    out property <bool> held: tgt.down || root.revealed;
+    property <bool> revealed: false;
+    // A row that is reused for another account must not go on showing what was revealed for the one before.
+    property <string> reveal-key: root.reveal-text;
+    changed reveal-key => {
+        root.revealed = false;
+    }
+    changed visible => {
+        if (!root.visible) {
+            root.revealed = false;
+        }
+    }
     width: 32px;
     height: 32px;
     border-radius: Theme.r-md;
     background: tgt.hovered ? Theme.surface-2 : transparent;
+    Timer {
+        interval: 10s;
+        running: root.revealed;
+        triggered => {
+            root.revealed = false;
+        }
+    }
     Icon {
         source: root.held ? Icons.eye-off : Icons.eye;
         size: 16px;
@@ -151,11 +173,12 @@ export component HoldEye inherits Rectangle {
     }
     tgt := PressTarget {
         label: root.label;
+        description: root.revealed ? (root.reveal-text != "" ? root.reveal-text : Tx.tr("settings.shownForAWhile")) : "";
         ring-radius: 8px;
         accessible-checkable: true;
         accessible-checked: root.held;
         accessible-action-default => {
-            // A screen reader's click cannot hold: nothing happens, as with the password eye.
+            root.revealed = !root.revealed;
         }
     }
 }

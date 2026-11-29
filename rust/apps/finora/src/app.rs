@@ -45,7 +45,12 @@ struct State {
     pending: Option<OverviewData>,
     throttle_left: u64,
     toast_id: i32,
+    /// The number of the latest `reload`: an answer of an earlier one is dropped, whatever it read.
+    reload_gen: u64,
 }
+
+/// What the button of a toast does.
+type ToastAction = Box<dyn FnOnce(&Rc<Ctl>)>;
 
 pub struct Ctl {
     pub(crate) ui: slint::Weak<App>,
@@ -57,6 +62,9 @@ pub struct Ctl {
     state: RefCell<State>,
     status: RefCell<Value>,
     toasts: Rc<VecModel<crate::ToastItem>>,
+    /// The toasts with a button, and what each button does (by the id of the toast).
+    action_toasts: Rc<VecModel<crate::ToastActionItem>>,
+    actions: RefCell<Vec<(i32, ToastAction)>>,
     /// The last group of the recovery key on screen, to check what the person types back. Nothing else of the key is kept.
     recovery_tail: RefCell<String>,
     /// The development start `--demo-setup`: create the account (or unlock it) with this password without the screens.
@@ -105,6 +113,8 @@ impl Ctl {
         let cat = Rc::new(Catalog::new(&prefs.language));
         let toasts = Rc::new(VecModel::<crate::ToastItem>::default());
         ui.set_toasts(ModelRc::from(toasts.clone()));
+        let action_toasts = Rc::new(VecModel::<crate::ToastActionItem>::default());
+        ui.set_action_toasts(ModelRc::from(action_toasts.clone()));
         let today = (cfg.today.0, cfg.today.1);
         let ctl = Rc::new(Ctl {
             ui: ui.as_weak(),
@@ -118,6 +128,8 @@ impl Ctl {
             state: RefCell::new(State { month: today, ..State::default() }),
             status: RefCell::new(Value::Null),
             toasts,
+            action_toasts,
+            actions: RefCell::new(Vec::new()),
             recovery_tail: RefCell::new(String::new()),
             gate_timer: Timer::default(),
             throttle_timer: Timer::default(),
@@ -207,12 +219,14 @@ impl Ctl {
             })
         });
         ov.on_tip_feedback(|_, _| with(|c| c.not_ported_toast("insights.feedback")));
+        ov.on_first_tip_close(|| with(|c| c.first_tip(true)));
         let weak = ui.as_weak();
         ui.on_dismiss_toast(move |id| {
             if let Some(ui) = weak.upgrade() {
                 with(|c| c.dismiss_toast(&ui, id));
             }
         });
+        ui.on_toast_action(|id| with(|c| c.run_toast_action(id)));
         // Events: data changed -> reload the month; locked -> the Lock screen; progress -> the loading view.
         let sink = Mutex::new(ui.as_weak());
         self.service.subscribe(Arc::new(move |event| {
@@ -268,9 +282,44 @@ impl Ctl {
         self.toasts.push(crate::ToastItem { id, tone: tone.into(), message: message.into() });
     }
 
+    /// A toast with a button; `act` runs when the button is pressed (the toast goes away either way).
+    pub(crate) fn action_toast(&self, message: String, action: String, act: impl FnOnce(&Rc<Ctl>) + 'static) {
+        let id = {
+            let mut st = self.state.borrow_mut();
+            st.toast_id += 1;
+            st.toast_id
+        };
+        self.actions.borrow_mut().push((id, Box::new(act)));
+        let announce = self.cat.tv("toast.withAction", &[("message", &message), ("action", &action)]);
+        self.action_toasts.push(crate::ToastActionItem {
+            id,
+            tone: "success".into(),
+            message: message.into(),
+            action: action.into(),
+            announce: announce.into(),
+        });
+    }
+
     fn dismiss_toast(&self, _ui: &App, id: i32) {
         if let Some(i) = self.toasts.iter().position(|t| t.id == id) {
             self.toasts.remove(i);
+        }
+        self.take_action_toast(id);
+    }
+
+    /// Removes the toast with a button and gives its action.
+    fn take_action_toast(&self, id: i32) -> Option<ToastAction> {
+        if let Some(i) = self.action_toasts.iter().position(|t| t.id == id) {
+            self.action_toasts.remove(i);
+        }
+        let mut actions = self.actions.borrow_mut();
+        let at = actions.iter().position(|(i, _)| *i == id)?;
+        Some(actions.remove(at).1)
+    }
+
+    fn run_toast_action(self: &Rc<Self>, id: i32) {
+        if let Some(act) = self.take_action_toast(id) {
+            act(self);
         }
     }
 
@@ -688,8 +737,10 @@ impl Ctl {
     }
 
     /// What a lock takes off the screens: the data of the Overview, revealed secrets, anything typed for Security.
-    fn forget_session_screens(&self, ui: &App) {
+    pub(crate) fn forget_session_screens(&self, ui: &App) {
         self.state.borrow_mut().data = None;
+        self.action_toasts.clear();
+        self.actions.borrow_mut().clear();
         let session = ui.global::<crate::Session>();
         session.set_hide_secrets(session.get_hide_secrets() + 1);
         self.hide_recovery(ui);
@@ -804,6 +855,7 @@ impl Ctl {
     pub fn show_overview(&self, ui: &App, data: OverviewData, tips_all: bool) {
         let opts = view::Options { tips_all, today: (self.cfg.today.0, self.cfg.today.1) };
         view::apply(ui, &self.cat, &self.fmt.borrow(), &data, &opts);
+        pages::start::apply(self, ui, &data);
         self.state.borrow_mut().data = Some(Rc::new(data));
         if ui.global::<ShellState>().get_page().is_empty() {
             ui.global::<ShellState>().set_page(s("overview"));
@@ -811,27 +863,37 @@ impl Ctl {
     }
 
     /// Re-reads the month shown (data changed, month changed), without a loading view.
-    fn reload(self: &Rc<Self>, month: Option<(i32, u32)>) {
+    pub(crate) fn reload(self: &Rc<Self>, month: Option<(i32, u32)>) {
         if let Some(m) = month {
             self.state.borrow_mut().month = m;
         }
-        let (year, month) = self.state.borrow().month;
+        let (year, month, generation) = {
+            let mut st = self.state.borrow_mut();
+            st.reload_gen += 1;
+            (st.month.0, st.month.1, st.reload_gen)
+        };
         let (service, weak) = (self.service.clone(), self.ui.clone());
         std::thread::spawn(move || {
             let data = view::fetch(service.as_ref(), year, month, &mut |_, _, _| {});
             let _ = weak.upgrade_in_event_loop(move |ui| {
                 with(|c| {
-                    let (current, tips_all) = {
+                    let (current, tips_all, latest) = {
                         let st = c.state.borrow();
-                        (st.month, st.tips_all)
+                        (st.month, st.tips_all, st.reload_gen)
                     };
-                    // An answer for a month that is no longer shown is dropped.
-                    if current == (year, month) && ui.get_screen() == "shell" {
+                    // An answer for a month that is no longer shown, or that a later reload has replaced, is dropped.
+                    if current == (year, month) && latest == generation && ui.get_screen() == "shell" {
                         c.show_overview(&ui, data, tips_all);
                     }
                 })
             });
         });
+    }
+
+    /// The month the Overview shows (or is about to show), for the tests.
+    #[cfg(test)]
+    pub(crate) fn shown_month(&self) -> (i32, u32) {
+        self.state.borrow().month
     }
 
     fn change_month(self: &Rc<Self>, year: i32, month: u32) {

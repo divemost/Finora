@@ -1,0 +1,325 @@
+// The shared account form (AccountModal.tsx): add or edit an account, from any page. `AccountDialog` is drawn over the whole
+// window by `SettingsDialogs` (with the other dialogs of Settings), which the window puts at its root (app.slint).
+import { Theme, Label, Select, Field, Input, AmountInput, DateInput, FormDialog, ConfirmDialog, SideAction, Scrollbar } from "@kb-ui";
+import { Tx } from "../../tx.slint";
+import { HoldEye } from "../../parts.slint";
+import { RateDialog, CurrenciesState } from "../settings/currencies.slint";
+import { DataDialogs } from "../settings/transfer.slint";
+import { AssistantDialogs } from "../settings/assistant.slint";
+
+export global AccountFormState {
+    // Whether account numbers are hidden (the number field shows `CC…1234` until it is focused or the eye is held).
+    in property <bool> hide-numbers: false;
+    in-out property <bool> dialog-open: false;
+    in property <string> dialog-title;
+    // Why the form is open when the page says so ("Add the account these transactions belong to first."); empty for none.
+    in property <string> intro;
+    // Archive (an existing account that is not archived yet), and the question when the form holds unsaved changes.
+    in property <[SideAction]> side-actions;
+    in-out property <bool> archive-ask-open: false;
+    // Whether the Archive button has the focus (the tests read it).
+    in-out property <bool> archive-focused: false;
+    in property <bool> is-new: true;
+    in property <[string]> kinds;
+    in-out property <string> name;
+    in-out property <string> bank;
+    in-out property <int> kind-index: 0;
+    in property <string> kind-hint;
+    in-out property <int> currency-index: -1;
+    in property <string> currency-hint;
+    in-out property <string> iban;
+    // The number as it shows while the field is masked (`CC…1234`).
+    in property <string> iban-masked;
+    in-out property <string> fx-cost;
+    in property <string> fx-error;
+    in-out property <string> balance;
+    in-out property <string> balance-date;
+    in property <string> balance-title;
+    in property <string> balance-label;
+    in property <string> balance-error;
+    in property <string> date-example;
+    in property <string> error;
+    in property <bool> can-save: false;
+    in property <bool> dirty: false;
+    in property <bool> busy: false;
+    callback form-edited();
+    callback save();
+    callback cancel();
+    callback archive();
+    callback archive-confirmed();
+}
+
+// The number field (`IbanInput` of hide-numbers.tsx): while numbers are hidden it shows `CC…1234` and cannot be edited, until it
+// is focused or the eye is held, so that editing always works on the real value.
+component IbanField inherits Rectangle {
+    property <bool> editing: false;
+    property <bool> masked: AccountFormState.hide-numbers && AccountFormState.iban != "" && !root.editing && !eye.held;
+    height: Theme.h-control;
+
+    if root.masked: Input {
+        text: AccountFormState.iban-masked;
+        label: Tx.tr("settings.iban");
+        read-only: true;
+        numeric: true;
+        right-inset: 40px;
+        changed has-focus => {
+            if (self.has-focus) {
+                root.editing = true;
+            }
+        }
+    }
+    if !root.masked: Input {
+        text <=> AccountFormState.iban;
+        label: Tx.tr("settings.iban");
+        placeholder: Tx.tr("settings.ibanPlaceholder");
+        numeric: true;
+        right-inset: AccountFormState.hide-numbers ? 40px : 0px;
+        init => {
+            if (root.editing) {
+                self.focus();
+            }
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.editing = false;
+            }
+        }
+        edited(t) => {
+            AccountFormState.form-edited();
+        }
+    }
+    eye := HoldEye {
+        // Nothing to hold the eye for while the field is empty.
+        visible: AccountFormState.hide-numbers && AccountFormState.iban != "";
+        x: parent.width - self.width - 6px;
+        y: (parent.height - self.height) / 2;
+        width: 28px;
+        height: 28px;
+        label: Tx.tr("settings.holdToShowNumber");
+    }
+}
+
+// The balance at the bank on a date, asked of a new account only (it is not sent when empty).
+component OpeningBalanceBlock inherits VerticalLayout {
+    spacing: 4px;
+    Label {
+        text: AccountFormState.balance-title;
+        font-size: Theme.fs-ui;
+        font-weight: 500;
+        lh: Theme.lh-ui;
+        accessible-role: AccessibleRole.text;
+    }
+    Label {
+        text: Tx.tr("balance.newHint");
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    Rectangle {
+        height: 4px;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Field {
+            label: AccountFormState.balance-label;
+            AmountInput {
+                text <=> AccountFormState.balance;
+                label: AccountFormState.balance-label;
+                invalid: AccountFormState.balance-error != "";
+                edited(t) => {
+                    AccountFormState.form-edited();
+                }
+                committed(t) => {
+                    AccountFormState.form-edited();
+                }
+            }
+        }
+        Field {
+            label: Tx.tr("balance.onDate");
+            DateInput {
+                value <=> AccountFormState.balance-date;
+                label: Tx.tr("balance.onDate");
+                example: AccountFormState.date-example;
+                max: AccountFormState.date-example;
+                changed-date(iso, ok) => {
+                    AccountFormState.form-edited();
+                }
+            }
+        }
+    }
+    if AccountFormState.balance-error != "": Label {
+        text: AccountFormState.balance-error;
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.negative;
+        accessible-live-region: polite;
+    }
+}
+
+component AccountDialog inherits FormDialog {
+    open: true;
+    title: AccountFormState.dialog-title;
+    primary-text: Tx.tr("settings.save");
+    secondary-text: Tx.tr("settings.cancel");
+    primary-enabled: AccountFormState.can-save;
+    side-actions: AccountFormState.side-actions;
+    busy: AccountFormState.busy;
+    error: AccountFormState.error;
+    dirty: AccountFormState.dirty;
+    close-requested => {
+        AccountFormState.cancel();
+    }
+    submitted => {
+        AccountFormState.save();
+    }
+    side-action(i) => {
+        AccountFormState.archive();
+    }
+    changed side-focused => {
+        AccountFormState.archive-focused = root.side-focused == 0;
+    }
+    // The question about archiving is answered with Cancel: the focus is back on the Archive button it came from.
+    property <bool> archive-ask: AccountFormState.archive-ask-open;
+    changed archive-ask => {
+        if (!root.archive-ask) {
+            root.focus-side = 0;
+        }
+    }
+    opened => {
+        name.focus();
+    }
+
+    // The form scrolls when the window is too small for it.
+    Rectangle {
+        height: min(form.preferred-height, max(160px, root.height - 260px));
+        fl := Flickable {
+            width: parent.width - 10px;
+            height: parent.height;
+            content-height: form.preferred-height;
+            form := VerticalLayout {
+                width: fl.width;
+                spacing: 16px;
+                if AccountFormState.intro != "": Label {
+                    text: AccountFormState.intro;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+                Field {
+                    label: Tx.tr("settings.accountName");
+                    name := Input {
+                        text <=> AccountFormState.name;
+                        label: Tx.tr("settings.accountName");
+                        placeholder: Tx.tr("settings.accountNamePlaceholder");
+                        edited(t) => {
+                            AccountFormState.form-edited();
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("settings.bankName");
+                    hint: Tx.tr("settings.bankNameHint");
+                    Input {
+                        text <=> AccountFormState.bank;
+                        label: Tx.tr("settings.bankName");
+                        edited(t) => {
+                            AccountFormState.form-edited();
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("settings.accountKind");
+                    hint: AccountFormState.kind-hint;
+                    Select {
+                        model: AccountFormState.kinds;
+                        label: Tx.tr("settings.accountKind");
+                        current-index <=> AccountFormState.kind-index;
+                        selected(i) => {
+                            AccountFormState.form-edited();
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("settings.accountCurrency");
+                    hint: AccountFormState.currency-hint;
+                    Select {
+                        model: CurrenciesState.codes;
+                        label: Tx.tr("settings.accountCurrency");
+                        current-index <=> AccountFormState.currency-index;
+                        selected(i) => {
+                            AccountFormState.form-edited();
+                        }
+                    }
+                }
+                Field {
+                    label: Tx.tr("settings.iban");
+                    hint: Tx.tr("settings.ibanOptional");
+                    IbanField { }
+                }
+                Field {
+                    label: Tx.tr("settings.fxCost");
+                    error: AccountFormState.fx-error;
+                    hint: AccountFormState.fx-error == "" ? Tx.tr("settings.fxCostHint") : "";
+                    Input {
+                        width: 128px;
+                        text <=> AccountFormState.fx-cost;
+                        label: Tx.tr("settings.fxCost");
+                        placeholder: "1,5";
+                        numeric: true;
+                        invalid: AccountFormState.fx-error != "";
+                        edited(t) => {
+                            AccountFormState.form-edited();
+                        }
+                    }
+                }
+                if AccountFormState.is-new: OpeningBalanceBlock { }
+            }
+        }
+        Scrollbar {
+            x: parent.width - self.width;
+            height: parent.height;
+            content-height: fl.content-height;
+            visible-height: fl.height;
+            content-y <=> fl.content-y;
+        }
+    }
+}
+
+// The dialogs of the Settings tabs, drawn over the whole window.
+export component SettingsDialogs inherits Rectangle {
+    if AccountFormState.dialog-open: AccountDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if AccountFormState.dialog-open && AccountFormState.archive-ask-open: ConfirmDialog {
+        open: true;
+        width: parent.width;
+        height: parent.height;
+        title: Tx.tr("accounts.archive");
+        message: Tx.tr("accounts.archiveDiscardAsk");
+        confirm-text: Tx.tr("accounts.archive");
+        cancel-text: Tx.tr("settings.cancel");
+        close-requested => {
+            AccountFormState.archive-ask-open = false;
+        }
+        confirmed => {
+            AccountFormState.archive-confirmed();
+        }
+    }
+    if CurrenciesState.dialog-open: RateDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    DataDialogs {
+        width: parent.width;
+        height: parent.height;
+    }
+    AssistantDialogs {
+        width: parent.width;
+        height: parent.height;
+    }
+}

@@ -1,8 +1,9 @@
 //! The dialogs of the page: the transaction (edit, create, split, transfer and its exchange cost), the name prompt (save a search,
 //! rename), the delete question, the rule from a row and the transfers found between the person's own accounts.
 use super::rows::Tx;
-use super::{ordered, strings, with_page, Page};
+use super::{ordered, strings, with_page, Account, Page};
 use crate::app::s;
+use crate::pages::accounts::form::FormRequest;
 use crate::{App, TransactionsState, TxPart, TxTransfer};
 use kb_ui::amount::{format_amount, parse_amount};
 use serde_json::{json, Value};
@@ -23,6 +24,8 @@ struct Edit {
     /// The ids behind the category list of the dialog (index 0 is "uncategorised") and their kinds.
     cats: Vec<Option<i64>>,
     kinds: Vec<String>,
+    /// The ids behind the account list of the dialog: the active accounts, and the transaction's own when it is archived.
+    accounts: Vec<i64>,
 }
 
 #[derive(Default)]
@@ -199,6 +202,37 @@ impl Page {
         self.st.borrow().dialogs.edit.as_ref().and_then(|e| e.tx.clone())
     }
 
+    /// The Add button: the dialog for a new transaction, or, with no active account to put it in, the account form first and
+    /// then the dialog in the account that was made.
+    pub(crate) fn add_clicked(self: &Rc<Self>) {
+        if self.st.borrow().accounts.iter().any(|a| !a.archived) {
+            return self.open_edit(None);
+        }
+        let Some(ctl) = self.ctl() else { return };
+        let intro = Some(ctl.cat.t("accounts.firstHint"));
+        let then: crate::pages::accounts::form::Then = Box::new(|c, _, account| {
+            if let Some(id) = account["id"].as_i64() {
+                super::open_with(c, super::Intent::NewIn(id));
+            }
+        });
+        ctl.open_account_form(FormRequest { account: None, intro, then: Some(then) });
+    }
+
+    /// The dialog for a new transaction with `account_id` chosen.
+    /// Nothing opens when that account is not one that takes transactions: the dialog never starts in another one.
+    pub(crate) fn open_new_in(self: &Rc<Self>, account_id: i64) {
+        if !self.st.borrow().accounts.iter().any(|a| a.id == account_id && !a.archived) {
+            return;
+        }
+        self.open_edit(None);
+        let (Some(ui), Some(i)) =
+            (self.ui.upgrade(), self.st.borrow().dialogs.edit.as_ref().and_then(|e| e.accounts.iter().position(|a| *a == account_id)))
+        else {
+            return;
+        };
+        ui.global::<TransactionsState>().set_edit_account(i as i32);
+    }
+
     /// The transaction dialog for a transaction, or for a new one.
     pub(crate) fn open_edit(self: &Rc<Self>, tx: Option<Tx>) {
         let (Some(ui), Some(ctl)) = (self.ui.upgrade(), self.ctl()) else { return };
@@ -207,7 +241,9 @@ impl Page {
         let state = ui.global::<TransactionsState>();
         let (hide, accounts, today) = {
             let st = self.st.borrow();
-            (st.hide_numbers, st.accounts.clone(), ctl.cfg.today)
+            let own = tx.as_ref().map(|t| t.account_id);
+            let accounts: Vec<Account> = st.accounts.iter().filter(|a| !a.archived || Some(a.id) == own).cloned().collect();
+            (st.hide_numbers, accounts, ctl.cfg.today)
         };
         let mut cats = vec![None];
         let mut kinds = vec![String::new()];
@@ -234,6 +270,7 @@ impl Page {
         state.set_edit_accounts(strings(accounts.iter().map(|a| a.name.clone())));
         state.set_edit_categories(strings(names));
         state.set_edit_account(tx.as_ref().and_then(|t| accounts.iter().position(|a| a.id == t.account_id)).unwrap_or(0) as i32);
+        let account_ids: Vec<i64> = accounts.iter().map(|a| a.id).collect();
         state.set_edit_date(s(tx
             .as_ref()
             .map_or_else(|| format!("{:04}-{:02}-{:02}", today.0, today.1, today.2), |t| t.booking_date.clone())));
@@ -261,7 +298,7 @@ impl Page {
         {
             let mut st = self.st.borrow_mut();
             st.dialogs.split.clear();
-            st.dialogs.edit = Some(Edit { tx, cats, kinds });
+            st.dialogs.edit = Some(Edit { tx, cats, kinds, accounts: account_ids });
         }
         state.set_edit_open(true);
         if let (Some(id), true) = (id, split_count > 0) {
@@ -320,7 +357,11 @@ impl Page {
         let (tx, category, account_id) = {
             let st = self.st.borrow();
             let edit = st.dialogs.edit.as_ref();
-            (edit.and_then(|e| e.tx.clone()), edit.and_then(|e| e.cats.get(cat).copied()).flatten(), st.accounts.get(account).map(|a| a.id))
+            (
+                edit.and_then(|e| e.tx.clone()),
+                edit.and_then(|e| e.cats.get(cat).copied()).flatten(),
+                edit.and_then(|e| e.accounts.get(account).copied()),
+            )
         };
         let common = |m: &mut serde_json::Map<String, Value>| {
             m.insert("bookingDate".into(), json!(date));
@@ -330,6 +371,8 @@ impl Page {
             m.insert("categoryId".into(), json!(category));
             m.insert("notes".into(), if notes.is_empty() { Value::Null } else { json!(notes) });
         };
+        let first = tx.is_none() && self.st.borrow().book_empty;
+        let booked = date.to_owned();
         let mut input = serde_json::Map::new();
         let op = match &tx {
             None => {
@@ -346,8 +389,13 @@ impl Page {
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<TransactionsState>().set_edit_busy(true);
         }
-        self.op(op, Value::Object(input), |p, res| match res {
-            Ok(_) => p.saved_edit(),
+        self.op(op, Value::Object(input), move |p, res| match res {
+            Ok(_) => {
+                p.saved_edit();
+                if let Some(ctl) = p.ctl().filter(|_| first) {
+                    ctl.ready_toast(&booked);
+                }
+            }
             Err(e) => {
                 if let Some(ui) = p.ui.upgrade() {
                     ui.global::<TransactionsState>().set_edit_busy(false);

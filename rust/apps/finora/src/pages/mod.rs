@@ -7,13 +7,15 @@ use crate::App;
 use slint::SharedString;
 use std::rc::Rc;
 
+pub mod accounts;
 pub mod assistant;
 pub mod budgets;
 pub mod goals;
 pub mod import;
-pub mod networth;
+
 pub mod recurring;
 pub mod settings;
+pub mod start;
 pub mod transactions;
 pub mod welcome;
 pub mod year;
@@ -25,8 +27,9 @@ pub fn wire_all(ctl: &Rc<Ctl>, ui: &App) {
     recurring::wire(ctl, ui);
     goals::wire(ctl, ui);
     year::wire(ctl, ui);
-    networth::wire(ctl, ui);
+    accounts::wire(ctl, ui);
     import::wire(ctl, ui);
+    start::wire(ctl, ui);
     settings::wire(ctl, ui);
     assistant::wire(ctl, ui);
     welcome::wire(ctl, ui);
@@ -41,7 +44,7 @@ pub fn show(ctl: &Ctl, ui: &App, page: &str) {
         "recurring" => recurring::show(ctl, ui),
         "goals" => goals::show(ctl, ui),
         "year" => year::show(ctl, ui),
-        "networth" => networth::show(ctl, ui),
+        "accounts" => accounts::show(ctl, ui),
         "import" => import::show(ctl, ui),
         "settings" => settings::show(ctl, ui),
         "assistant" => assistant::show(ctl, ui),
@@ -58,7 +61,7 @@ pub fn on_data_changed(ctl: &Rc<Ctl>, ui: &App) {
     recurring::on_data_changed(ctl, ui);
     goals::on_data_changed(ctl, ui);
     year::on_data_changed(ctl, ui);
-    networth::on_data_changed(ctl, ui);
+    accounts::on_data_changed(ctl, ui);
     import::on_data_changed(ctl, ui);
     settings::on_data_changed(ctl, ui);
     assistant::on_data_changed(ctl, ui);

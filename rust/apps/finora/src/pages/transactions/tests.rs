@@ -398,3 +398,151 @@ fn screenshots() {
         snap("rule");
     });
 }
+
+fn archive(h: &Harness, id: i64) {
+    h.call("accounts.update", json!({ "id": id, "archived": true }));
+}
+
+#[test]
+fn archived_accounts_stay_in_the_list_and_keep_their_transactions_when_edited() {
+    crate::testkit::run(|| {
+        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+        let h = Harness::new(service, "light", "en");
+        household(&h);
+        archive(&h, 2);
+        h.open();
+        let state = h.state();
+        assert_eq!(h.rows(), 6, "the archived account's transaction is listed");
+        let names: Vec<String> = state.get_accounts().iter().map(|n| n.to_string()).collect();
+        assert!(names.last().unwrap().ends_with("(Archived)") && !names[1].contains("Archived"), "{names:?}");
+
+        // Editing a transaction of the archived account shows that account and does not move it.
+        let tx = h.list(json!({ "accountId": 2 }))["items"][0].clone();
+        let row = h.list(json!({}))["items"].as_array().unwrap().iter().position(|t| t["id"] == tx["id"]).unwrap();
+        state.invoke_activated(row as i32);
+        assert!(state.get_edit_open());
+        let accounts: Vec<String> = state.get_edit_accounts().iter().map(|n| n.to_string()).collect();
+        assert_eq!(accounts.len(), names.len() - 1, "the active accounts and its own");
+        assert_eq!(accounts[state.get_edit_account() as usize], names.last().unwrap().trim_end_matches(" (Archived)"));
+        state.invoke_edit_save(
+            state.get_edit_account(),
+            "2026-11-10".into(),
+            "500,00".into(),
+            "".into(),
+            "FROM CURRENT".into(),
+            0,
+            "".into(),
+        );
+        hook::pump();
+        let kept = h.list(json!({ "accountId": 2 }));
+        assert_eq!(kept["items"].as_array().unwrap().len(), 1);
+        assert_eq!(kept["items"][0]["id"], tx["id"]);
+    });
+}
+
+#[test]
+fn an_intent_filters_to_an_archived_account_or_opens_a_new_transaction_in_one() {
+    crate::testkit::run(|| {
+        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+        let h = Harness::new(service, "light", "en");
+        household(&h);
+        archive(&h, 2);
+        let visa =
+            h.call("accounts.create", json!({ "name": "Visa card", "kind": "credit_card", "currency": "EUR" }))["id"].as_i64().unwrap();
+        h.open();
+        let state = h.state();
+        open_with(&h.ctl, Intent::Account(2));
+        hook::pump();
+        assert_eq!(h.rows(), 1);
+        assert_eq!(state.get_account_index(), 3, "the archived account is the last of the list");
+
+        open_with(&h.ctl, Intent::NewIn(visa));
+        hook::pump();
+        assert!(state.get_edit_open() && state.get_edit_new());
+        let accounts: Vec<String> = state.get_edit_accounts().iter().map(|n| n.to_string()).collect();
+        assert_eq!(accounts[state.get_edit_account() as usize], "Visa card");
+    });
+}
+
+#[test]
+fn a_new_transaction_is_never_opened_in_another_account_than_asked() {
+    crate::testkit::run(|| {
+        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+        let h = Harness::new(service, "light", "en");
+        h.open();
+        let state = h.state();
+        // An account made after the page read its lookups is found by reading them once more.
+        let late = h.call("accounts.create", json!({ "name": "Late", "kind": "current", "currency": "EUR" }))["id"].as_i64().unwrap();
+        open_with(&h.ctl, Intent::NewIn(late));
+        hook::pump();
+        assert!(state.get_edit_open() && state.get_edit_new());
+        let accounts: Vec<String> = state.get_edit_accounts().iter().map(|n| n.to_string()).collect();
+        assert_eq!(accounts[state.get_edit_account() as usize], "Late");
+
+        // One that does not exist opens nothing.
+        state.invoke_edit_close();
+        open_with(&h.ctl, Intent::NewIn(9_999));
+        hook::pump();
+        assert!(!state.get_edit_open());
+    });
+}
+
+#[test]
+fn add_with_no_active_account_opens_the_account_form_and_then_the_transaction_in_it() {
+    crate::testkit::run(|| {
+        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+        let h = Harness::new(service, "light", "en");
+        for id in 1..=2 {
+            archive(&h, id);
+        }
+        h.open();
+        let state = h.state();
+        assert!(state.get_can_add());
+        state.invoke_add_clicked();
+        hook::pump();
+        let form = h.ui.global::<crate::AccountFormState>();
+        assert!(form.get_dialog_open() && !state.get_edit_open());
+        assert_eq!(form.get_intro(), "Transactions belong to an account. Add that account first.");
+        form.set_name("Fresh".into());
+        form.invoke_form_edited();
+        form.invoke_save();
+        hook::pump();
+        assert!(!form.get_dialog_open() && state.get_edit_open() && state.get_edit_new());
+        let accounts: Vec<String> = state.get_edit_accounts().iter().map(|n| n.to_string()).collect();
+        assert_eq!(accounts, ["Fresh"]);
+    });
+}
+
+#[test]
+fn the_first_transaction_by_hand_offers_the_overview_and_the_next_does_not() {
+    crate::testkit::run(|| {
+        let service: Arc<dyn AppService> = Arc::new(CoreService::temporary(true).expect("service"));
+        let h = Harness::new(service, "light", "en");
+        h.open();
+        let state = h.state();
+        state.invoke_add_clicked();
+        hook::pump();
+        state.invoke_edit_save(0, "2026-10-20".into(), "-3,20".into(), "".into(), "NEWSPAPER".into(), 0, "".into());
+        hook::pump();
+        let toasts = h.ui.get_action_toasts();
+        assert_eq!(toasts.row_count(), 1);
+        let toast = toasts.row_data(0).unwrap();
+        assert_eq!((toast.message.as_str(), toast.action.as_str()), ("Your overview is ready", "Show"));
+        assert_eq!(h.call("prefs.get", json!({}))["firstTipDone"], false);
+        assert!(h.ui.global::<crate::Ov>().get_first_tip_visible());
+
+        // Show goes to the month of the transaction.
+        h.ui.invoke_toast_action(toast.id);
+        assert_eq!(h.ui.global::<crate::ShellState>().get_page(), "overview");
+        assert_eq!(h.ctl.shown_month(), (2026, 10));
+        assert_eq!(h.ui.get_action_toasts().row_count(), 0);
+
+        // The book has data now: the next transaction is no first one.
+        h.open();
+        state.invoke_add_clicked();
+        hook::pump();
+        state.invoke_edit_save(0, "2026-10-21".into(), "-1,00".into(), "".into(), "TEA".into(), 0, "".into());
+        hook::pump();
+        assert_eq!(h.ui.get_action_toasts().row_count(), 0);
+    });
+}

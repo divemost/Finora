@@ -1,9 +1,9 @@
-// App.tsx `Shell`: sidebar (mark, nav items, Settings, Lock, version), top bar with the assistant toggle, the content area
+// App.tsx `Shell`: sidebar (mark, nav items, Settings, Lock, version), top bar with Import and the assistant toggle, the content area
 // with the pages (its children), and the assistant panel.
 import { Theme, Icons, Icon, Label, PressTarget } from "@kb-ui";
 import { Tx } from "tx.slint";
 import { Mark } from "parts.slint";
-import { AssistantPanel } from "assistant/panel.slint";
+import { AssistantPanel, AssistantPanelState } from "assistant/panel.slint";
 
 component NavItem inherits Rectangle {
     in property <string> text;
@@ -36,7 +36,7 @@ component NavItem inherits Rectangle {
     }
     tgt := PressTarget {
         label: root.text;
-        description: root.active ? "current page" : "";
+        description: root.active ? Tx.tr("nav.currentPage") : "";
         ring-radius: 10px;
         activated => {
             root.clicked();
@@ -45,7 +45,7 @@ component NavItem inherits Rectangle {
 }
 
 export component Shell inherits Rectangle {
-    // "overview" | "transactions" | "budgets" | "recurring" | "goals" | "year" | "networth" | "import" | "settings".
+    // "overview" | "transactions" | "budgets" | "recurring" | "goals" | "year" | "accounts" | "import" | "settings".
     // The pages are children of the shell (app.slint).
     in-out property <string> page: "overview";
     in-out property <bool> assistant-open: false;
@@ -59,6 +59,13 @@ export component Shell inherits Rectangle {
     // The room of a page: what is left of the window beside the sidebar, under the top bar and beside the assistant panel.
     out property <length> content-width: root.width - 224px - (root.assistant-open && root.assistant-enabled ? 340px : 0px);
     out property <length> content-height: root.height - 44px;
+    // A request for the assistant's message box does not outlive the panel.
+    property <bool> panel-on: root.assistant-open && root.assistant-enabled;
+    changed panel-on => {
+        if (!root.panel-on) {
+            AssistantPanelState.focus-request = false;
+        }
+    }
     callback lock();
     callback go(string);
     callback about();
@@ -116,6 +123,14 @@ export component Shell inherits Rectangle {
                         }
                     }
                     NavItem {
+                        text: Tx.tr("nav.accounts");
+                        icon: Icons.landmark;
+                        active: root.page == "accounts";
+                        clicked => {
+                            root.go("accounts");
+                        }
+                    }
+                    NavItem {
                         text: Tx.tr("nav.transactions");
                         icon: Icons.arrow-left-right;
                         active: root.page == "transactions";
@@ -153,14 +168,6 @@ export component Shell inherits Rectangle {
                         active: root.page == "year";
                         clicked => {
                             root.go("year");
-                        }
-                    }
-                    NavItem {
-                        text: Tx.tr("nav.networth");
-                        icon: Icons.trending-up;
-                        active: root.page == "networth";
-                        clicked => {
-                            root.go("networth");
                         }
                     }
                     NavItem {
@@ -225,12 +232,50 @@ export component Shell inherits Rectangle {
         }
         VerticalLayout {
             horizontal-stretch: 1;
-            // Top bar: `h-11`, the assistant toggle at the right.
+            // Top bar: `h-11`, Import and the assistant toggle at the right.
             Rectangle {
                 height: 44px;
             HorizontalLayout {
                 alignment: end;
                 padding-right: root.caption-inset;
+                VerticalLayout {
+                    alignment: center;
+                    imp := Rectangle {
+                        height: 28px;
+                        width: im.preferred-width;
+                        border-radius: Theme.r-md;
+                        property <color> tint: root.page == "import" ? Theme.accent : import-press.hovered ? Theme.text : Theme.muted;
+                        im := HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 6px;
+                            alignment: start;
+                            VerticalLayout {
+                                alignment: center;
+                                Icon {
+                                    source: Icons.file-up;
+                                    size: 15px;
+                                    tint: imp.tint;
+                                }
+                            }
+                            Label {
+                                text: Tx.tr("nav.import");
+                                font-size: Theme.fs-ui;
+                                font-weight: 500;
+                                lh: Theme.lh-ui;
+                                color: imp.tint;
+                            }
+                        }
+                        import-press := PressTarget {
+                            label: Tx.tr("nav.import");
+                            description: root.page == "import" ? Tx.tr("nav.currentPage") : Tx.tr("nav.importHint");
+                            ring-radius: 8px;
+                            activated => {
+                                root.go("import");
+                            }
+                        }
+                    }
+                }
                 VerticalLayout {
                     alignment: center;
                     if root.assistant-enabled: tgl := Rectangle {

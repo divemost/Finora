@@ -107,6 +107,11 @@ export global Ov {
     in property <string> left-hint;
     in property <string> summary-error;
     in property <string> accounts-error;
+    // The one-time tip above the stat cards (after the first import or the first transaction by hand), and its close button.
+    in property <bool> first-tip-visible;
+    in property <string> first-tip-text;
+    in property <string> first-tip-close-label;
+    callback first-tip-close();
     in property <bool> tips-visible;
     in-out property <bool> tips-collapsed;
     in property <bool> tips-show-get;
