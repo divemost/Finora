@@ -97,6 +97,29 @@
   },
   "settings": {
     "shownForAWhile": "Mostrado durante 10 segundos",
-    "ibanPlaceholder": "p. ex. BE68 5390 0754 7034"
+    "ibanPlaceholder": "p. ex. BE68 5390 0754 7034",
+    "log": "Registo",
+    "logHint": "O que aconteceu recentemente neste computador, sem dados pessoais. Nada é enviado.",
+    "openLogFolder": "Abrir a pasta do registo",
+    "saveLog": "Guardar registo…",
+    "logSaved": "Registo guardado.",
+    "logFolderFailed": "Não foi possível abrir a pasta do registo.",
+    "reportProblem": "Comunicar um problema",
+    "reportProblemHint": "Veja exatamente o que um relatório contém. Você escolhe se o guarda ou o comunica no GitHub.",
+    "reportProblemButton": "Criar relatório…"
+  },
+  "report": {
+    "title": "Relatório de problema",
+    "intro": "Isto é tudo o que o relatório contém. Nada é enviado automaticamente.",
+    "public": "Os relatórios no GitHub são públicos. O relatório não contém montantes, números de conta nem nomes.",
+    "what": "O que aconteceu? (opcional)",
+    "whatWarning": "Não escreva nomes, números de conta nem palavras-passe.",
+    "contents": "Conteúdo do relatório",
+    "save": "Guardar relatório…",
+    "github": "Comunicar no GitHub",
+    "action": "Comunicar",
+    "reportThis": "Comunicar este problema",
+    "saved": "Relatório guardado. Anexe-o ao seu relatório no GitHub.",
+    "openFailed": "Não foi possível abrir o navegador."
   }
 }

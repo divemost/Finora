@@ -148,6 +148,29 @@
   },
   "settings": {
     "shownForAWhile": "Affiché pendant 10 secondes",
-    "ibanPlaceholder": "p. ex. BE68 5390 0754 7034"
+    "ibanPlaceholder": "p. ex. BE68 5390 0754 7034",
+    "log": "Journal",
+    "logHint": "Ce qui s’est passé récemment sur cet ordinateur, sans données personnelles. Rien n’est envoyé.",
+    "openLogFolder": "Ouvrir le dossier du journal",
+    "saveLog": "Enregistrer le journal…",
+    "logSaved": "Journal enregistré.",
+    "logFolderFailed": "Impossible d’ouvrir le dossier du journal.",
+    "reportProblem": "Signaler un problème",
+    "reportProblemHint": "Voyez exactement ce que contient un rapport. Vous choisissez de l’enregistrer ou de le signaler sur GitHub.",
+    "reportProblemButton": "Créer un rapport…"
+  },
+  "report": {
+    "title": "Rapport de problème",
+    "intro": "Voici tout ce que contient le rapport. Rien n’est envoyé automatiquement.",
+    "public": "Les signalements sur GitHub sont publics. Le rapport ne contient ni montants, ni numéros de compte, ni noms.",
+    "what": "Que s’est-il passé ? (facultatif)",
+    "whatWarning": "Ne saisissez ni noms, ni numéros de compte, ni mots de passe.",
+    "contents": "Contenu du rapport",
+    "save": "Enregistrer le rapport…",
+    "github": "Signaler sur GitHub",
+    "action": "Signaler",
+    "reportThis": "Signaler ce problème",
+    "saved": "Rapport enregistré. Joignez-le à votre signalement sur GitHub.",
+    "openFailed": "Impossible d’ouvrir le navigateur."
   }
 }
