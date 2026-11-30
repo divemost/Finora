@@ -96,8 +96,8 @@ pub fn service_from(
     let ms = |name: &str| arg(args, name).and_then(|v| v.parse::<u64>().ok()).map(Duration::from_millis);
     match kind {
         Kind::Core => {
-            kb_service::report::set_app_version(env!("CARGO_PKG_VERSION"));
             let mut options = CoreOptions::native(data_dir.to_path_buf());
+            options.version = env!("CARGO_PKG_VERSION");
             options.device = Box::new(device::SessionDevice::new(window));
             options.desktop = Arc::new(desktop::SystemDesktop::new());
             options.op_log = op_log;

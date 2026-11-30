@@ -9,6 +9,7 @@ use crate::report::{self, Facts, Settings, ISSUES_NEW_URL};
 use crate::AppError;
 use kb_core::input::{optional, parse_input, Empty};
 use kb_core::insight_plan::is_custom_id;
+use kb_core::prefs::PrefsFile;
 use kb_core::redact::Redactor;
 use kb_core::settings::get_settings;
 use kb_session::time::iso;
@@ -94,19 +95,16 @@ fn sync_kind(data_dir: &std::path::Path) -> &'static str {
     }
 }
 
-/// The interface language of `prefs.json`, when it looks like one.
+/// The interface language the app uses: the one in `prefs.json`, else the one it would pick for this system.
 fn language(data_dir: &std::path::Path) -> String {
-    let prefs: Value =
-        std::fs::read_to_string(data_dir.join("prefs.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-    match prefs["language"].as_str() {
-        Some(l) if (2..=10).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-') => l.to_owned(),
-        _ => "unknown".to_owned(),
-    }
+    let prefs = PrefsFile::new(Some(data_dir.join("prefs.json")), crate::core_service::system_languages()).get().unwrap_or_default();
+    prefs.get("language").and_then(Value::as_str).unwrap_or("unknown").to_owned()
 }
 
 fn gather(ctx: &JobCtx) -> Result<Gathered, AppError> {
-    let (data_dir, now_ms, status, assistant) = ctx.with_core(|w| {
+    let (data_dir, now_ms, version, status, assistant) = ctx.with_core(|w| {
         let now_ms = w.now_ms();
+        let version = w.version();
         let session = w.session();
         let data_dir = session.paths().data_dir.clone();
         let status = session.status();
@@ -129,7 +127,7 @@ fn gather(ctx: &JobCtx) -> Result<Gathered, AppError> {
         } else {
             None
         };
-        (data_dir, now_ms, status, assistant)
+        (data_dir, now_ms, version, status, assistant)
     })?;
     let on_off = |on: bool| if on { "on" } else { "off" };
     let settings = Settings {
@@ -146,7 +144,7 @@ fn gather(ctx: &JobCtx) -> Result<Gathered, AppError> {
         language: language(&data_dir),
         data_dir,
         now_ms,
-        version: report::app_version(),
+        version,
         os_release: report::os_release(),
         settings,
         read_failure: status.error.map(|e| (e.code, status.key_protection.to_owned())),

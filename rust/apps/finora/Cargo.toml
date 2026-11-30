@@ -1,6 +1,6 @@
 [package]
 name = "finora"
-version = "0.22.0"
+version = "0.1.0"
 description = "Finora, the native app: window, start-up, Lock, Setup and Overview on the design system, over the AppService seam"
 edition.workspace = true
 license.workspace = true

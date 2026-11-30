@@ -30,7 +30,6 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use zeroize::{Zeroize, Zeroizing};
 
-const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const FILTER: [(&str, &[&str]); 1] = [("Finora export", &[TRANSFER_EXTENSION])];
 const WEAK_PASSWORD: &str = "This password doesn’t meet the requirements: at least 12 characters, three kinds of characters, and not a common or predictable password.";
 
@@ -189,6 +188,7 @@ pub(crate) fn encode_current(worker: &mut crate::Worker, kind: TransferKind) -> 
 /// the tips of a sync snapshot stay on their own computer. The names are the code's own, never the person's.
 pub(crate) fn encode_current_leaving_out(worker: &mut crate::Worker, kind: TransferKind, leave_out: &[&str]) -> Result<Encoded, AppError> {
     let now = worker.now_ms();
+    let version = worker.version();
     let session = worker.session();
     let tmp = session.paths().data_dir.join(format!("snapshot-{}.tmp", uuid()));
     let (account, master, vault) = session.secrets().map_err(session_error)?;
@@ -210,7 +210,7 @@ pub(crate) fn encode_current_leaving_out(worker: &mut crate::Worker, kind: Trans
     let bytes = encode_transfer(&TransferInput {
         kind,
         created_at: iso(now),
-        app_version: APP_VERSION.to_owned(),
+        app_version: version.to_owned(),
         schema_version,
         mode,
         two_factor: account.two_factor,

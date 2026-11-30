@@ -134,6 +134,9 @@ pub struct CoreOptions {
     pub mcp: Arc<McpSetup>,
     /// Told about every operation that answers with an error (the app writes its log there); nothing by default.
     pub op_log: Arc<dyn OpLog>,
+    /// The version of the program: only the app knows it (this crate's own is not it). It is the version of `app.info`, the
+    /// updater, the files the app exports and the problem report.
+    pub version: &'static str,
 }
 
 impl CoreOptions {
@@ -150,6 +153,7 @@ impl CoreOptions {
         Self {
             mcp: Arc::new(McpSetup::isolated(data_dir.clone())),
             op_log: Arc::new(NoOpLog),
+            version: env!("CARGO_PKG_VERSION"),
             data_dir,
             seal: Box::new(Unsupported),
             device: Box::new(NoDevice),
@@ -181,6 +185,7 @@ pub struct CoreService {
     syncs: SyncScheduler,
     pdf: Arc<PdfReader>,
     update: Arc<UpdateState>,
+    version: &'static str,
     desktop: Arc<dyn Desktop>,
     http: Arc<dyn Http>,
     mcp: Arc<McpSetup>,
@@ -196,7 +201,7 @@ pub struct CoreService {
 const NOW_MS: i64 = 1_794_650_400_000;
 
 /// `nl_BE.UTF-8` -> `nl-BE`: the system's preferred languages, for the first start.
-fn system_languages() -> Vec<String> {
+pub(crate) fn system_languages() -> Vec<String> {
     let lang =
         ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|l| !l.is_empty() && l != "C" && l != "POSIX"));
     lang.map(|l| vec![l.split(['.', '@']).next().unwrap_or("en").replace('_', "-")]).unwrap_or_default()
@@ -243,6 +248,7 @@ impl CoreService {
             pdf_reader,
             mcp,
             op_log,
+            version,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
         let listeners = Arc::new(Listeners::default());
@@ -313,8 +319,23 @@ impl CoreService {
                         .filter(|o| o.in_contract)
                         .map(|o| (o.name, (o.mutates, o.handler)))
                         .collect();
-                    Worker { session, core, auth, listeners, jobs, chat, backups, syncs, prefs, activity, os_events, clock, attempts }
-                        .run(rx);
+                    Worker {
+                        session,
+                        core,
+                        auth,
+                        listeners,
+                        jobs,
+                        chat,
+                        backups,
+                        syncs,
+                        prefs,
+                        activity,
+                        os_events,
+                        clock,
+                        attempts,
+                        version,
+                    }
+                    .run(rx);
                 })
                 .map_err(|_| AppError::failed())?
         };
@@ -342,7 +363,8 @@ impl CoreService {
             tx: Mutex::new(tx),
             listeners,
             prefs,
-            update: Arc::new(UpdateState::new(data_dir.clone(), env!("CARGO_PKG_VERSION"))),
+            update: Arc::new(UpdateState::new(data_dir.clone(), version)),
+            version,
             data_dir,
             last_activity: activity,
             services: service_ops,
@@ -606,7 +628,7 @@ impl CoreService {
                 let entry = self.mcp.server_entry();
                 Ok(json!({
                 "name": "Finora",
-                "version": env!("CARGO_PKG_VERSION"),
+                "version": self.version,
                 "commit": "native",
                 "platform": std::env::consts::OS,
                 "dataDir": self.data_dir.display().to_string(),
@@ -657,9 +679,15 @@ pub struct Worker {
     /// The wrong tries of the login, kept in `lastAuth` so that the next start can throttle before a sealed account file
     /// is opened (the session does not tell its counter).
     attempts: Attempts,
+    version: &'static str,
 }
 
 impl Worker {
+    /// The version of the program (`CoreOptions::version`).
+    pub fn version(&self) -> &'static str {
+        self.version
+    }
+
     pub fn core(&self) -> &Core<SqliteStore> {
         &self.core
     }
