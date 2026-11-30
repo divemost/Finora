@@ -128,7 +128,8 @@
     "backupPasswordRemoved": "Palavra-passe de reserva removida.",
     "backupPasswordRemoveTitle": "Remover a palavra-passe de reserva?",
     "backupPasswordRemoveBody": "Sem ela, só {{name}} e a sua chave de recuperação podem abrir os seus dados. Se {{name}} deixar de funcionar, só resta a chave de recuperação.",
-    "backupPasswordCurrent": "A sua palavra-passe de reserva, se {{name}} não funcionar"
+    "backupPasswordCurrent": "A sua palavra-passe de reserva, se {{name}} não funcionar",
+    "backupPasswordRepeat": "Repita a palavra-passe de reserva"
   },
   "report": {
     "title": "Relatório de problema",
@@ -163,6 +164,10 @@
     "unlockPasswordBody": "A sua palavra-passe de reserva funciona quando {{name}} não funciona.",
     "backupPassword": "Palavra-passe de reserva",
     "deviceFailedPassword": "Não foi possível desbloquear com {{name}}. Tente novamente ou use a sua palavra-passe.",
-    "deviceMissingPassword": "{{name}} não está disponível neste momento. Use a sua palavra-passe de reserva."
+    "deviceMissingPassword": "{{name}} não está disponível neste momento. Use a sua palavra-passe de reserva.",
+    "useBackupPasswordInstead": "Usar antes a palavra-passe de reserva",
+    "deviceFailedReauth": "{{name}} não confirmou. Escreva acima a sua palavra-passe de reserva ou tente novamente.",
+    "ruleMet": "cumprida",
+    "ruleNotMet": "ainda não cumprida"
   }
 }

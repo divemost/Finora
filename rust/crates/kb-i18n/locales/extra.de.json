@@ -179,7 +179,8 @@
     "backupPasswordRemoved": "Ersatzpasswort entfernt.",
     "backupPasswordRemoveTitle": "Ersatzpasswort entfernen?",
     "backupPasswordRemoveBody": "Ohne es können nur {{name}} und dein Wiederherstellungsschlüssel deine Daten öffnen. Wenn {{name}} nicht mehr funktioniert, bleibt nur der Wiederherstellungsschlüssel.",
-    "backupPasswordCurrent": "Dein Ersatzpasswort, falls {{name}} nicht funktioniert"
+    "backupPasswordCurrent": "Dein Ersatzpasswort, falls {{name}} nicht funktioniert",
+    "backupPasswordRepeat": "Ersatzpasswort wiederholen"
   },
   "report": {
     "title": "Problembericht",
@@ -214,6 +215,10 @@
     "unlockPasswordBody": "Dein Ersatzpasswort funktioniert, wenn {{name}} nicht geht.",
     "backupPassword": "Ersatzpasswort",
     "deviceFailedPassword": "Entsperren mit {{name}} hat nicht geklappt. Versuche es erneut oder nutze dein Passwort.",
-    "deviceMissingPassword": "{{name}} ist gerade nicht verfügbar. Nutze stattdessen dein Ersatzpasswort."
+    "deviceMissingPassword": "{{name}} ist gerade nicht verfügbar. Nutze stattdessen dein Ersatzpasswort.",
+    "useBackupPasswordInstead": "Stattdessen das Ersatzpasswort verwenden",
+    "deviceFailedReauth": "{{name}} hat nicht bestätigt. Gib oben dein Ersatzpasswort ein oder versuche es noch einmal.",
+    "ruleMet": "erfüllt",
+    "ruleNotMet": "noch nicht erfüllt"
   }
 }

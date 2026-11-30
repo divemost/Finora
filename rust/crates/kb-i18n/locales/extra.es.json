@@ -128,7 +128,8 @@
     "backupPasswordRemoved": "Contraseña de respaldo quitada.",
     "backupPasswordRemoveTitle": "¿Quitar la contraseña de respaldo?",
     "backupPasswordRemoveBody": "Sin ella, solo {{name}} y tu clave de recuperación pueden abrir tus datos. Si {{name}} deja de funcionar, solo queda la clave de recuperación.",
-    "backupPasswordCurrent": "Tu contraseña de respaldo, si {{name}} no funciona"
+    "backupPasswordCurrent": "Tu contraseña de respaldo, si {{name}} no funciona",
+    "backupPasswordRepeat": "Repite la contraseña de respaldo"
   },
   "report": {
     "title": "Informe de problema",
@@ -163,6 +164,10 @@
     "unlockPasswordBody": "Tu contraseña de respaldo funciona cuando {{name}} no lo hace.",
     "backupPassword": "Contraseña de respaldo",
     "deviceFailedPassword": "No se pudo desbloquear con {{name}}. Inténtalo de nuevo o usa tu contraseña.",
-    "deviceMissingPassword": "{{name}} no está disponible ahora mismo. Usa tu contraseña de respaldo."
+    "deviceMissingPassword": "{{name}} no está disponible ahora mismo. Usa tu contraseña de respaldo.",
+    "useBackupPasswordInstead": "Usar la contraseña de respaldo",
+    "deviceFailedReauth": "{{name}} no lo confirmó. Escribe arriba tu contraseña de respaldo o inténtalo de nuevo.",
+    "ruleMet": "cumplida",
+    "ruleNotMet": "aún no cumplida"
   }
 }
