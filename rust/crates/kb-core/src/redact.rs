@@ -14,7 +14,13 @@ use std::sync::OnceLock;
 /// slow the log down.
 const LOOK_AT: usize = 64 * 1024;
 
-const WORD: &str = r#"[^\\/\s:*?"<>|;,()]"#;
+/// What `\s` is in JavaScript (not what it is in Rust: U+FEFF is in, U+0085 is out), as the inside of a character class.
+const SPACE: &str = r"\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}";
+
+/// A file name part: no slash, no space, none of the characters Windows forbids.
+fn word() -> String {
+    format!(r#"[^\\/{SPACE}:*?"<>|;,()]"#)
+}
 
 fn build(pattern: &str) -> Regex {
     RegexBuilder::new(pattern).size_limit(64 << 20).build().expect("redaction pattern is valid")
@@ -126,12 +132,13 @@ fn rules() -> &'static Rules {
         let currency = "(?i-u:EUR|USD|GBP|euros?)";
         let sign = "[€$£¥]";
         let home_children = r"(?:AppData|Documents|Desktop|Downloads|OneDrive[^\\/]*|Library|Pictures|Music|Videos|\.config|\.local|\.cache)";
+        let word = word();
         let start = format!(
-            r"(?:[A-Za-z]:[\\/]|\\\\{WORD}+[\\/]|~[\\/]|[\\/](?:media|run|Volumes|var|mnt|opt|tmp|usr|etc|home|Users|app|srv)[\\/])"
+            r"(?:[A-Za-z]:[\\/]|\\\\{word}+[\\/]|~[\\/]|[\\/](?:media|run|Volumes|var|mnt|opt|tmp|usr|etc|home|Users|app|srv)[\\/])"
         );
-        let name = format!("{WORD}+(?: {WORD}+){{0,3}}");
+        let name = format!("{word}+(?: {word}+){{0,3}}");
         let path = format!(
-            r#"{start}(?:{name}[\\/])*(?:(?:{WORD}+ ){{0,3}}{WORD}*(\.[A-Za-z0-9]{{1,8}})(?:$|(?P<t>[\s:,;)\]'"]))|{WORD}+)"#
+            r#"{start}(?:{name}[\\/])*(?:(?:{word}+ ){{0,3}}{word}*(\.[A-Za-z0-9]{{1,8}})(?:$|(?P<t>[{SPACE}:,;)\]'"]))|{word}+)"#
         );
         // Four letters or digits with at least one digit (the look-ahead of the IBAN groups).
         let group = "(?:[0-9][A-Za-z0-9]{3}|[A-Za-z][0-9][A-Za-z0-9]{2}|[A-Za-z]{2}[0-9][A-Za-z0-9]|[A-Za-z]{3}[0-9])";
@@ -145,31 +152,32 @@ fn rules() -> &'static Rules {
                 Branch::new(r#""[^"\n]*""#),
                 Branch::new("“[^”\n]*”"),
                 Branch::new("`[^`\n]*`"),
-                Branch::after(&format!("'(?:[^'\\n]|'[A-Za-z0-9_])*'{word_end}"), is_word),
+                // `(?<!\w)` in front of a character that is not a word character is `\B`: no scan is started where it fails.
+                Branch::new(&format!("(?-u:\\B)'(?:[^'\\n]|'[A-Za-z0-9_])*'{word_end}")),
             ],
-            unclosed: vec![Branch::after("['\"“`][^\\n]*", is_word)],
-            url: build(r"(?-u:\b)((?i-u:[a-z][a-z0-9+.-]*))://\S+"),
+            unclosed: vec![Branch::new("(?-u:\\B)['\"“`][^\\n]*")],
+            url: build(&format!(r"(?-u:\b)((?i-u:[a-z][a-z0-9+.-]*))://[^{SPACE}]+")),
             home: build(&format!(
-                r"(?i)(?:[A-Za-z]:|[\\/]var)?[\\/](?:Users|home)[\\/](?:[^\\/\n]+?(?P<c>[\\/]{home_children})|[^\\/\s]+)"
+                r"(?i)(?:[A-Za-z]:|[\\/]var)?[\\/](?:Users|home)[\\/](?:[^\\/\n]+?(?P<c>[\\/]{home_children})|[^\\/{SPACE}]+)"
             )),
             path: vec![Branch::new(&path)],
             file: build(r"(?-u:\b)[A-Za-z0-9_-]+(?:[._-][A-Za-z0-9_-]+)*(\.(?i-u:csv|xlsx?|pdf|json|kasboek|ofx|qif|xml|txt|mt940|sta|camt|db|log|zip|bak))(?-u:\b)"),
             email: build(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+"),
             sk: build(r"(?-u:\b)sk-[A-Za-z0-9_-]{8,}"),
-            bearer: build(r"(?-u:\b)(?i-u:Bearer)\s+\S+"),
+            bearer: build(&format!(r"(?-u:\b)(?i-u:Bearer)[{SPACE}]+[^{SPACE}]+")),
             recovery: build(r"(?-u:\b)(?i-u:[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3,})(?-u:\b)"),
             base32: build(r"(?-u:\b)[A-Z2-7]{16,}(?-u:\b)"),
             hex: build(r"(?-u:\b)(?i-u:[0-9a-f]{20,})(?-u:\b)"),
             base64: build(r"[A-Za-z0-9+/]{20,}={0,2}"),
             iban: vec![Branch::new(&iban)],
-            password: vec![Branch::after(
-                "(?i)(password|wachtwoord|passwort|mot de passe|contraseña|senha|pin)(\\s*[:=]\\s*|\\s+is\\s+)\\S+",
-                char::is_alphabetic,
-            )],
+            // `(?<!\p{L})` as a character in front (nothing can follow a match of this rule that another one needs).
+            password: vec![Branch::new(&format!(
+                r"(?i)(?:\A|(?P<p>[^\p{{L}}]))(password|wachtwoord|passwort|mot de passe|contraseña|senha|pin)([{SPACE}]*[:=][{SPACE}]*|[{SPACE}]+is[{SPACE}]+)[^{SPACE}]+"
+            ))],
             number: build(r"[0-9](?:[ -]?[0-9]){12,}"),
             amount: vec![
-                Branch::new(&format!(r"(?:{sign}|(?-u:\b){currency})\s?[0-9]+(?:[.,][0-9]+)*")),
-                Branch::new(&format!(r"[0-9]+(?:[.,][0-9]+)*\s?(?:{sign}|{currency}(?:$|(?P<t>[^A-Za-z])))")),
+                Branch::new(&format!(r"(?:{sign}|(?-u:\b){currency})[{SPACE}]?[0-9]+(?:[.,][0-9]+)*")),
+                Branch::new(&format!(r"[0-9]+(?:[.,][0-9]+)*[{SPACE}]?(?:{sign}|{currency}(?:$|(?P<t>[^A-Za-z])))")),
                 Branch::after(r"[0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?(?:$|(?P<t>[^0-9]))", |c| c.is_ascii_digit() || c == '.' || c == ','),
                 Branch::after(r"[0-9]+[.,][0-9]{2}(?:$|(?P<t>[^0-9.,]|[.,](?:$|[^0-9])))", |c| c.is_ascii_digit() || c == '.'),
             ],
@@ -271,7 +279,7 @@ impl Redactor {
         out = r.file.replace_all(&out, "[file]$1").into_owned();
         out = only(&r.email, &out, "[email]");
         // The word after "password:", "wachtwoord is", "pin =" and the like.
-        out = replace_scan(&out, &r.password, |c| format!("{}{}[secret]", &c[1], &c[2]));
+        out = replace_scan(&out, &r.password, |c| format!("{}{}{}[secret]", c.name("p").map_or("", |p| p.as_str()), &c[2], &c[3]));
         for (re, to) in [(&r.sk, "[secret]"), (&r.bearer, "[secret]"), (&r.recovery, "[secret]")] {
             out = only(re, &out, to);
         }
