@@ -27,18 +27,6 @@ const LINE_MAX: usize = 1200;
 /// Enough of a folder to see what is there, not a listing of everything.
 const MAX_LISTED: usize = 30;
 
-static APP_VERSION: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-
-/// The version of the program, which only the app knows (this crate's own version is not it). Call once at start.
-pub fn set_app_version(version: &'static str) {
-    let _ = APP_VERSION.set(version);
-}
-
-/// The version a report states: the app's when it said so, else this crate's.
-pub fn app_version() -> &'static str {
-    APP_VERSION.get().copied().unwrap_or(env!("CARGO_PKG_VERSION"))
-}
-
 /// A public error code, e.g. `AUTH-003`.
 pub fn is_code_shaped(code: &str) -> bool {
     static CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z]{2,4}-[0-9]{3}$").expect("code pattern"));

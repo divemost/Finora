@@ -86,6 +86,7 @@ fn a_report_has_the_code_and_the_version_and_none_of_the_fixture_values() {
     let (input, _) = fixture();
     let text = text_of(&h.call("report.build", json!({ "errorCode": "AUTH-003", "what": input })).unwrap());
     assert!(text.contains("Code: AUTH-003"), "{text}");
+    assert!(text.contains("Language: ") && !text.contains("Language: unknown"), "{text}");
     assert!(text.contains("Internal code: auth.failed"));
     assert!(text.contains(&format!("Finora {} (native)", env!("CARGO_PKG_VERSION"))));
     assert!(text.contains("Operation: auth.unlock"));

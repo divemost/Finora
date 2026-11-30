@@ -38,6 +38,8 @@ fn every_code_has_a_text_in_every_language_without_the_app_name() {
                     ("status", "500"),
                     ("limit", "50"),
                     ("max", "300"),
+                    ("version", "0.2.0"),
+                    ("exitCode", "1603"),
                 ],
             );
             assert_ne!(&text, key, "{lang} {key} is missing");
