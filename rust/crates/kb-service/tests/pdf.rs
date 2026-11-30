@@ -10,7 +10,6 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
-#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 #[path = "../../kb-pdf/tests/support/mod.rs"]
@@ -36,7 +35,21 @@ fn reader() -> &'static Path {
         if profile_dir.file_name().is_some_and(|n| n == "release") {
             build.arg("--release");
         }
-        assert!(build.status().expect("cargo").success(), "building kb-pdf-cli failed");
+        // Bounded: a build that never ends must fail the tests, not hold the run until the CI step limit. CI builds the reader
+        // in an earlier step, so this is a no-op there; the limit is for a cold build on a slow machine.
+        let mut child = build.spawn().expect("cargo");
+        let deadline = Instant::now() + Duration::from_secs(20 * 60);
+        let status = loop {
+            if let Some(status) = child.try_wait().expect("cargo") {
+                break status;
+            }
+            if Instant::now() > deadline {
+                let _ = child.kill();
+                panic!("building kb-pdf-cli took more than 20 minutes");
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        };
+        assert!(status.success(), "building kb-pdf-cli failed");
         assert!(exe.exists(), "{} was not built", exe.display());
         exe
     })
