@@ -211,6 +211,8 @@ impl Ctl {
         if st.get_needs_new_password() {
             input["newPassword"] = json!(st.get_new_a().as_str());
         }
+        // The old error goes first, so that the same one again is a change a screen reader announces.
+        st.set_error(s(""));
         st.set_busy(true);
         call(self, "transfer.import", input, |c, ui, res| {
             let st = ui.global::<TransferState>();

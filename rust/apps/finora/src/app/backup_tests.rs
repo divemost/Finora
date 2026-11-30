@@ -34,6 +34,10 @@ impl Fx {
     /// A locked device account (Windows Hello) with or without a backup password. `in_service`: the service asks the device
     /// itself, as in the real app.
     fn new(backup: bool, in_service: bool) -> Self {
+        Self::in_language(backup, in_service, "en")
+    }
+
+    fn in_language(backup: bool, in_service: bool, language: &str) -> Self {
         let dir = tempfile::tempdir().expect("folder");
         let device = Arc::new(FakeDevice::new(Some(DeviceKind::WindowsHello), true));
         let mut options = CoreOptions::new(dir.path().join("data"));
@@ -52,7 +56,7 @@ impl Fx {
         let window = crate::testkit::window();
         let ui = App::new().expect("ui");
         kb_ui::wire_rules!(&ui);
-        let prefs = Prefs { theme: "light".into(), language: "en".into(), ..Prefs::default() };
+        let prefs = Prefs { theme: "light".into(), language: language.into(), ..Prefs::default() };
         let cfg = Config {
             data_dir: dir.path().join("prefs"),
             today: (2026, 11, 15),
@@ -168,7 +172,7 @@ fn the_password_unlocks_and_the_device_is_never_asked() {
             lock.invoke_unlock(OTHER.into(), "".into(), false);
             hook::pump();
             assert!(lock.get_error().starts_with("The password is not right."), "{}", lock.get_error());
-            assert!(lock.get_error().contains("AUTH-013"));
+            assert!(lock.get_error().starts_with("The password is not right."), "{}", lock.get_error());
             assert_eq!((lock.get_use_password(), lock.get_focus_first(), lock.get_password().as_str()), (true, 1, ""));
             lock.invoke_unlock(BACKUP.into(), "".into(), false);
             hook::pump();
@@ -187,7 +191,7 @@ fn the_device_unlock_still_asks_the_device_and_a_failure_offers_the_password() {
         lock.invoke_unlock("".into(), "".into(), false);
         hook::pump();
         assert_eq!(fx.asked(), 1, "error {:?} busy {}", lock.get_error(), lock.get_busy());
-        assert_eq!(lock.get_error(), "Couldn’t unlock with Windows Hello. Try again, or use your password.\nCode: AUTH-005");
+        assert_eq!(lock.get_error(), "Couldn’t unlock with Windows Hello. Try again, or use your password.\nError code: AUTH-005");
         assert!(!lock.get_use_password() && lock.get_backup_password());
         assert_eq!(lock.get_focus_device(), 1);
         // The same failure without a backup password still points to the recovery key.
@@ -247,7 +251,7 @@ fn the_backup_password_is_set_changed_and_removed_in_security() {
         assert!(sec.get_backup_strength() < 4);
         sec.invoke_set_backup_password("".into(), "short".into());
         hook::pump();
-        assert!(sec.get_error().contains("Code: "), "{}", sec.get_error());
+        assert!(sec.get_error().contains("Error code: "), "{}", sec.get_error());
         assert_eq!(sec.get_error_at(), "backup");
         assert!(!sec.get_has_backup());
         // Set.
@@ -316,5 +320,20 @@ fn screenshots() {
         let fx = Fx::new(true, true);
         fx.open_security();
         snap(&fx, 1100, 1900, &out("security"));
+        // After the accessibility fixes: the lock screen in both views, in German (the longest link text), in a small window
+        // (it scrolls), and Security.
+        let fixed = |name: &str| std::path::PathBuf::from(&dir).join(format!("fix-{name}.png"));
+        let fx = Fx::new(true, true);
+        snap(&fx, 900, 700, &fixed("lock-device"));
+        fx.lock().invoke_choose_password(true);
+        snap(&fx, 900, 700, &fixed("lock-password"));
+        fx.lock().invoke_choose_password(false);
+        snap(&fx, 640, 480, &fixed("lock-device-640x480"));
+        let fx = Fx::in_language(true, true, "de");
+        snap(&fx, 900, 700, &fixed("lock-device-de"));
+        snap(&fx, 360, 700, &fixed("lock-device-de-narrow"));
+        let fx = Fx::new(true, true);
+        fx.open_security();
+        snap(&fx, 1100, 1900, &fixed("security"));
     });
 }

@@ -96,6 +96,7 @@ component LoginDialog inherits FormDialog {
     primary-text: Tx.tr("transfer.importConfirm");
     secondary-text: Tx.tr("settings.cancel");
     primary-enabled: TransferState.can-submit;
+    property <string> new-mismatch: TransferState.new-b != "" && TransferState.new-a != TransferState.new-b ? Tx.tr("auth.passwordMismatch") : "";
     error: TransferState.error;
     busy: TransferState.busy;
     busy-label: Tx.tr("auth.working");
@@ -173,7 +174,7 @@ component LoginDialog inherits FormDialog {
         lh: Theme.lh-xs;
         color: Theme.muted;
         wrap: word-wrap;
-        accessible-role: AccessibleRole.text;
+        accessible-role: AccessibleRole.none;
     }
     if TransferState.has-password: HorizontalLayout {
         alignment: start;
@@ -217,12 +218,13 @@ component LoginDialog inherits FormDialog {
         }
         Field {
             label: Tx.tr("auth.repeatPassword");
-            error: TransferState.new-b != "" && TransferState.new-a != TransferState.new-b ? Tx.tr("auth.passwordMismatch") : "";
+            error: root.new-mismatch;
             PasswordInput {
                 text <=> TransferState.new-b;
                 label: Tx.tr("auth.repeatPassword");
                 eye-label: Tx.tr("auth.holdToShowPassword");
-                invalid: TransferState.new-b != "" && TransferState.new-a != TransferState.new-b;
+                description: root.new-mismatch;
+                invalid: root.new-mismatch != "";
                 enabled: !TransferState.busy;
                 edited(t) => {
                     TransferState.fields-edited();

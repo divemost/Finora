@@ -1,6 +1,6 @@
 // Pieces the auth screens and the shell share, built from kb-ui: AuthLayout and AuthCard (pages/auth/AuthLayout.tsx),
 // link text, the Finora mark, hold-to-show eye, choice cards, the strength meter.
-import { Theme, Icons, Icon, Label, PressTarget, Elevated } from "@kb-ui";
+import { Theme, Icons, Icon, Label, PressTarget, Elevated, Scrollbar, FocusAt } from "@kb-ui";
 import { Tx } from "tx.slint";
 
 export struct RuleRow {
@@ -27,44 +27,72 @@ export component Mark inherits Rectangle {
 // and `px-6`; the column is `max-w-sm` (384px), `max-w-xl` (576px) when wide. The logo row sits above the children.
 export component AuthLayout inherits Rectangle {
     in property <bool> wide: false;
+    property <int> focus-seen: FocusAt.seq;
     background: Theme.bg;
     accessible-role: none;
-    VerticalLayout {
-        padding-top: 44px;
-        padding-bottom: 64px;
-        padding-left: 24px;
-        padding-right: 24px;
-        alignment: center;
-        HorizontalLayout {
+    // Tab to a control that is out of sight (a short window, a large text size): scroll just enough to show it.
+    changed focus-seen => {
+        let top = FocusAt.top - fl.absolute-position.y;
+        let bottom = FocusAt.bottom - fl.absolute-position.y;
+        if (top < 8px) {
+            fl.content-y = min(0px, fl.content-y + 8px - top);
+        } else if (bottom > fl.height - 8px) {
+            fl.content-y = max(fl.height - fl.content-height, fl.content-y - (bottom - fl.height + 8px));
+        }
+    }
+
+    // The column is centred when it fits and scrolls when the window is too short for it (640x480, or large text).
+    fl := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: max(self.height, col.preferred-height);
+        col := VerticalLayout {
+            width: parent.width;
+            height: fl.content-height;
+            padding-top: 44px;
+            padding-bottom: 64px;
+            padding-left: 24px;
+            padding-right: 24px;
             alignment: center;
-            VerticalLayout {
-                width: min(root.wide ? 576px : 384px, root.width - 48px);
-                HorizontalLayout {
-                    height: 36px;
-                    alignment: center;
-                    spacing: 10px;
-                    VerticalLayout {
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    width: min(root.wide ? 576px : 384px, root.width - 48px);
+                    HorizontalLayout {
+                        height: 36px;
                         alignment: center;
-                        Mark {
-                            size: 20px;
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Mark {
+                                size: 20px;
+                            }
+                        }
+                        Text {
+                            text: Tx.tr("app.name");
+                            font-family: Theme.serif;
+                            font-weight: 600;
+                            font-size: 24px;
+                            letter-spacing: -0.24px;
+                            color: Theme.text;
+                            vertical-alignment: center;
                         }
                     }
-                    Text {
-                        text: Tx.tr("app.name");
-                        font-family: Theme.serif;
-                        font-weight: 600;
-                        font-size: 24px;
-                        letter-spacing: -0.24px;
-                        color: Theme.text;
-                        vertical-alignment: center;
+                    Rectangle {
+                        height: 32px;
                     }
+                    @children
                 }
-                Rectangle {
-                    height: 32px;
-                }
-                @children
             }
         }
+    }
+    Scrollbar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content-height: fl.content-height;
+        visible-height: fl.height;
+        content-y <=> fl.content-y;
     }
 }
 
@@ -109,29 +137,49 @@ export component AuthCard inherits Rectangle {
 }
 
 // A text button (`font-medium text-accent hover:underline`, or muted that turns red). Tab, Space/Enter and Invoke work.
+// The button is as wide as its text, at most the width of the space it is given, and wraps to more lines after that (the
+// space around it does nothing; `end` puts it at the right). Slint's Text has no underline: a hovered link gets a 1px line
+// under each line (the last line of a wrapped one too, as wide as the others).
 export component LinkText inherits Rectangle {
     in property <string> text;
     in property <color> tint: Theme.accent;
     in property <color> hover-tint: Theme.accent-hover;
     in property <int> weight: 500;
     in property <length> size: Theme.fs-ui;
+    in property <bool> end: false;
+    in property <string> simulate;
     callback clicked();
-    width: label.preferred-width;
-    height: Theme.lh-ui;
-    label := Label {
-        width: parent.width;
-        text: root.text;
-        font-size: root.size;
-        font-weight: root.weight;
-        lh: Theme.lh-ui;
-        color: tgt.hovered ? root.hover-tint : root.tint;
-        accessible-role: none;
-    }
-    tgt := PressTarget {
-        label: root.text;
-        ring-radius: 8px;
-        activated => {
-            root.clicked();
+    property <int> lines: max(1, round(label.preferred-height / Theme.lh-ui));
+    height: root.lines * Theme.lh-ui;
+
+    box := Rectangle {
+        x: root.end ? parent.width - self.width : 0px;
+        width: min(label.preferred-width, parent.width);
+        label := Label {
+            width: parent.width;
+            height: parent.height;
+            text: root.text;
+            font-size: root.size;
+            font-weight: root.weight;
+            lh: Theme.lh-ui;
+            color: tgt.hovered ? root.hover-tint : root.tint;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        for i in root.lines: Rectangle {
+            visible: tgt.hovered;
+            y: i * Theme.lh-ui + Theme.lh-ui / 2 + root.size * 0.5;
+            width: root.lines == 1 ? label.preferred-width : parent.width;
+            height: 1px;
+            background: root.hover-tint;
+        }
+        tgt := PressTarget {
+            label: root.text;
+            simulate: root.simulate;
+            ring-radius: 8px;
+            activated => {
+                root.clicked();
+            }
         }
     }
 }
@@ -317,7 +365,7 @@ export component StrengthMeter inherits Rectangle {
                 lh: Theme.lh-xs;
                 color: r.ok ? Theme.accent : Theme.muted;
                 accessible-role: AccessibleRole.text;
-                accessible-description: r.ok ? "OK" : "";
+                accessible-description: r.ok ? Tx.tr("auth.ruleMet") : Tx.tr("auth.ruleNotMet");
             }
         }
     }

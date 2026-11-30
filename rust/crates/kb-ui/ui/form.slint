@@ -1,7 +1,7 @@
 // Form controls of ui.tsx: Field, Input, PasswordInput, CodeInput, Switch, Checkbox, Radio(Group), Segmented.
 // A control that has a visible label elsewhere (Field) still gets the same text in `label`: Slint cannot link them.
 import { Theme } from "theme.slint";
-import { FocusRing, Icon, Label, PressTarget, Pressable, SwitchTarget, CheckboxTarget, RadioTarget, Session } from "base.slint";
+import { FocusRing, Icon, Label, PressTarget, Pressable, SwitchTarget, CheckboxTarget, RadioTarget, Session, PressFocus, FocusAt } from "base.slint";
 import { Icons } from "icons.slint";
 import { Elevated } from "theme.slint";
 import { Scrollbar } from "data.slint";
@@ -29,6 +29,7 @@ export component Field inherits Rectangle {
             lh: Theme.lh-xs;
             color: Theme.negative;
             wrap: word-wrap;
+            accessible-role: text;
             accessible-live-region: polite;
         }
         if root.hint != "": Label {
@@ -76,7 +77,7 @@ export component Input inherits Rectangle {
     height: Theme.h-control;
     border-radius: root.focused ? Theme.r-md : Theme.r-lg;
     border-width: 1px;
-    border-color: root.focused ? Theme.accent : root.invalid ? Theme.negative : Theme.border;
+    border-color: root.focused ? Theme.accent : root.invalid ? Theme.negative : Theme.input-border;
     background: Theme.surface;
     opacity: root.enabled ? 1 : 0.6;
     clip: false;
@@ -97,7 +98,7 @@ export component Input inherits Rectangle {
         font-family: root.numeric ? Theme.num : Theme.sans;
         font-size: root.text-size;
         letter-spacing: root.letter-spacing;
-        color: Theme.muted.with-alpha(0.7);
+        color: Theme.muted;
         horizontal-alignment: root.text-align;
         vertical-alignment: center;
         overflow: clip;
@@ -127,6 +128,12 @@ export component Input inherits Rectangle {
         accessible-description: root.description;
         accessible-placeholder-text: root.placeholder;
         accessible-enabled: root.enabled;
+        changed has-focus => {
+            if (self.has-focus) {
+                PressFocus.on = false;
+                FocusAt.note(root.absolute-position.y, root.height);
+            }
+        }
         edited => {
             root.edited(self.text);
         }
@@ -247,8 +254,13 @@ export component PasswordInput inherits Rectangle {
 export component CodeInput inherits Input {
     in property <int> max-length: 6;
     property <string> last;
+    // Full-width digits (an East Asian keyboard) become ASCII ones.
+    pure function ascii(t: string) -> string {
+        return t.replace-all("\u{ff10}", "0").replace-all("\u{ff11}", "1").replace-all("\u{ff12}", "2").replace-all("\u{ff13}", "3").replace-all("\u{ff14}", "4")
+            .replace-all("\u{ff15}", "5").replace-all("\u{ff16}", "6").replace-all("\u{ff17}", "7").replace-all("\u{ff18}", "8").replace-all("\u{ff19}", "9");
+    }
     pure function strip(t: string) -> string {
-        return t.replace-all(" ", "").replace-all("\u{a0}", "").replace-all("\u{2009}", "").replace-all("\u{202f}", "").replace-all("-", "");
+        return root.ascii(t).replace-all(" ", "").replace-all("\u{a0}", "").replace-all("\u{2009}", "").replace-all("\u{202f}", "").replace-all("-", "");
     }
     pure function digits-only(t: string) -> bool {
         return t.replace-all("0", "").replace-all("1", "").replace-all("2", "").replace-all("3", "").replace-all("4", "")
@@ -261,7 +273,13 @@ export component CodeInput inherits Input {
     letter-spacing: 7.2px;
     edited(t) => {
         let clean = root.strip(t);
-        if (clean.character-count > root.max-length || !root.digits-only(clean)) {
+        if (clean == "") {
+            // Emptied (or only separators typed): a later refused paste falls back to nothing, not to an old code.
+            root.last = "";
+            if (t != "") {
+                root.text = "";
+            }
+        } else if (clean.character-count > root.max-length || !root.digits-only(clean)) {
             root.text = root.last;
         } else {
             root.last = clean;
@@ -628,7 +646,7 @@ export component TextArea inherits Rectangle {
     height: root.rows * root.line + 16px + 2px;
     border-radius: root.focused ? Theme.r-md : Theme.r-lg;
     border-width: 1px;
-    border-color: root.focused ? Theme.accent : root.invalid ? Theme.negative : Theme.border;
+    border-color: root.focused ? Theme.accent : root.invalid ? Theme.negative : Theme.input-border;
     background: Theme.surface;
     opacity: root.enabled ? 1 : 0.6;
 
@@ -646,7 +664,7 @@ export component TextArea inherits Rectangle {
         text: root.placeholder;
         font-family: Theme.sans;
         font-size: Theme.fs-body;
-        color: Theme.muted.with-alpha(0.7);
+        color: Theme.muted;
         wrap: word-wrap;
         accessible-role: none;
     }

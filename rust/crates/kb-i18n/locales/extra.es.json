@@ -70,6 +70,7 @@
     "needAccount": "Añade primero la cuenta a la que pertenecen estos movimientos."
   },
   "errors": {
+    "codeLine": "Código de error: {{code}}",
     "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Comprobar saldo en la página Cuentas.",
     "balance_investment": "Una cuenta de inversión tiene un valor, no un saldo bancario: usa Actualizar valor en la página Cuentas.",
     "assistant_failed": "{{ai}} no pudo completar la solicitud. Inténtalo de nuevo.",

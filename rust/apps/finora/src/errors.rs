@@ -16,8 +16,12 @@ pub struct ErrorView {
 }
 
 impl ErrorView {
-    /// The text and, under it, the line with the code: what a screen or a toast shows.
+    /// The text and, under it, the line with the code: what a screen or a toast shows. A wrong password or code is no problem
+    /// to report: it gets no code line, so no Report button follows it.
     pub fn shown(&self, cat: &Catalog) -> String {
+        if self.code == public("auth.failed") {
+            return self.text.clone();
+        }
         format!("{}\n{}", self.text, cat.tv("errors.codeLine", &[("code", &self.code)]))
     }
 }
@@ -37,8 +41,9 @@ pub enum Ctx {
     Unlock { two_factor: bool, device: bool, backup: bool },
     /// The recovery key on the lock screen.
     Recovery,
-    /// "Enter your password again" before a sensitive change.
-    Reauth,
+    /// "Enter your password again" before a sensitive change; `backup`: the account has a backup password, which the page
+    /// offers when the device check does not confirm.
+    Reauth { backup: bool },
     /// Turning 2FA on: the code from the new app.
     TotpSetup,
     /// Turning 2FA off.
@@ -52,9 +57,10 @@ impl Ctx {
     fn wrong_key(self, code: &str) -> Option<&'static str> {
         match (self, code) {
             (Ctx::Unlock { device: true, backup: true, .. }, "auth.device_failed") => Some("auth.deviceFailedPassword"),
+            (Ctx::Reauth { backup: true }, "auth.device_failed") => Some("auth.deviceFailedReauth"),
             (Ctx::Unlock { device: true, .. }, "auth.failed") | (Ctx::TotpOff, "auth.failed") => Some("auth.wrongCode"),
             (Ctx::Unlock { two_factor: true, .. }, "auth.failed") => Some("auth.wrongPasswordOrCode"),
-            (Ctx::Unlock { .. } | Ctx::Reauth, "auth.failed") => Some("auth.wrongPassword"),
+            (Ctx::Unlock { .. } | Ctx::Reauth { .. }, "auth.failed") => Some("auth.wrongPassword"),
             (Ctx::Recovery, "auth.failed") => Some("auth.wrongRecoveryKey"),
             (Ctx::TotpSetup, "auth.failed") => Some("auth.wrongCodeSetup"),
             (Ctx::Import { recovery: true, .. }, "transfer.wrong_credentials") => Some("auth.wrongRecoveryKeyFile"),

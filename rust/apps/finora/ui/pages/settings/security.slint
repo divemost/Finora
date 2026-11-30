@@ -46,6 +46,8 @@ export global Sec {
     in property <string> backup-strength-text;
     in property <[RuleRow]> backup-rules;
     in-out property <bool> backup-remove-open;
+    // Counts up to give "Remove backup password" the focus again (the question was answered).
+    in-out property <int> focus-remove: 0;
     in-out property <string> backup-a;
     in-out property <string> backup-b;
     in-out property <string> current;
@@ -91,9 +93,17 @@ export component SecuritySection inherits VerticalLayout {
     property <string> mismatch: Sec.next-b != "" && Sec.next-a != Sec.next-b ? Tx.tr("auth.passwordMismatch") : "";
     property <bool> password-ready: Sec.strength >= 4 && Sec.next-a == Sec.next-b && (!Sec.need-current || Sec.current != "") && !Sec.busy;
     property <bool> confirmed: !Sec.need-current || Sec.current != "";
+    // Counts up to put the focus on the new backup password field (after the backup password was removed).
+    property <int> focus-backup-new: 0;
+    property <bool> has-backup: Sec.has-backup;
     spacing: 16px;
     init => {
         Sec.opened();
+    }
+    changed has-backup => {
+        if (!root.has-backup && Sec.mode == "device") {
+            root.focus-backup-new += 1;
+        }
     }
 
     Label {
@@ -192,6 +202,7 @@ export component SecuritySection inherits VerticalLayout {
                 text <=> Sec.next-b;
                 label: Tx.tr("auth.repeatPassword");
                 eye-label: Tx.tr("auth.holdToShowPassword");
+                description: root.mismatch;
                 invalid: root.mismatch != "";
                 enabled: !Sec.busy;
             }
@@ -249,6 +260,10 @@ export component SecuritySection inherits VerticalLayout {
                 label: Sec.backup-current-label;
                 eye-label: Tx.tr("auth.holdToShowPassword");
                 enabled: !Sec.busy;
+                // The device did not confirm: the way out is right here.
+                init => {
+                    self.focus();
+                }
             }
         }
     }
@@ -259,6 +274,7 @@ export component SecuritySection inherits VerticalLayout {
             label: Tx.tr("settings.backupPasswordNew");
             PasswordInput {
                 text <=> Sec.backup-a;
+                focus-seq: root.focus-backup-new;
                 label: Tx.tr("settings.backupPasswordNew");
                 eye-label: Tx.tr("auth.holdToShowPassword");
                 enabled: !Sec.busy;
@@ -274,12 +290,13 @@ export component SecuritySection inherits VerticalLayout {
             rules: Sec.backup-rules;
         }
         Field {
-            label: Tx.tr("auth.repeatPassword");
+            label: Tx.tr("settings.backupPasswordRepeat");
             error: root.backup-mismatch;
             PasswordInput {
                 text <=> Sec.backup-b;
-                label: Tx.tr("auth.repeatPassword");
+                label: Tx.tr("settings.backupPasswordRepeat");
                 eye-label: Tx.tr("auth.holdToShowPassword");
+                description: root.backup-mismatch;
                 invalid: root.backup-mismatch != "";
                 enabled: !Sec.busy;
             }
@@ -297,6 +314,7 @@ export component SecuritySection inherits VerticalLayout {
                 }
             }
             if Sec.has-backup: Button {
+                focus-seq: Sec.focus-remove;
                 variant: "danger";
                 text: Tx.tr("settings.backupPasswordRemove");
                 enabled: !Sec.busy;
@@ -433,9 +451,11 @@ export component SecurityDialogs inherits Rectangle {
         destructive: true;
         close-requested => {
             Sec.backup-remove-open = false;
+            Sec.focus-remove += 1;
         }
         confirmed => {
             Sec.backup-remove-open = false;
+            Sec.focus-remove += 1;
             Sec.remove-backup-password(Sec.current);
         }
     }
