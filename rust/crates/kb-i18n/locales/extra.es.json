@@ -116,7 +116,18 @@
     "reportProblem": "Informar de un problema",
     "reportProblemHint": "Mira exactamente qué contiene un informe. Tú eliges si lo guardas o lo notificas en GitHub.",
     "reportProblemButton": "Crear informe…",
-    "twoFactorOffBody": "Escribe el código que muestra ahora tu app de autenticación."
+    "twoFactorOffBody": "Escribe el código que muestra ahora tu app de autenticación.",
+    "backupPassword": "Contraseña de respaldo",
+    "backupPasswordHint": "Para cuando {{name}} no funcione. Si está activada, también necesitarás el código de tu app de autenticación.",
+    "backupPasswordNew": "Nueva contraseña de respaldo",
+    "backupPasswordSet": "Crear una contraseña de respaldo",
+    "backupPasswordChange": "Cambiar la contraseña de respaldo",
+    "backupPasswordRemove": "Quitar la contraseña de respaldo",
+    "backupPasswordSaved": "Contraseña de respaldo guardada.",
+    "backupPasswordRemoved": "Contraseña de respaldo quitada.",
+    "backupPasswordRemoveTitle": "¿Quitar la contraseña de respaldo?",
+    "backupPasswordRemoveBody": "Sin ella, solo {{name}} y tu clave de recuperación pueden abrir tus datos. Si {{name}} deja de funcionar, solo queda la clave de recuperación.",
+    "backupPasswordCurrent": "Tu contraseña de respaldo, si {{name}} no funciona"
   },
   "report": {
     "title": "Informe de problema",
@@ -145,6 +156,12 @@
     "wrongRecoveryKey": "Esa clave de recuperación no es correcta.",
     "wrongRecoveryKeyFile": "Esta clave de recuperación no corresponde a este archivo.",
     "cantUseDevice": "¿No puedes usar {{name}}? Usa la clave de recuperación",
-    "totpStep1": "Abre una app de autenticación en tu teléfono."
+    "totpStep1": "Abre una app de autenticación en tu teléfono.",
+    "usePasswordInstead": "Usar la contraseña",
+    "useDeviceInstead": "Usar {{name}}",
+    "unlockPasswordBody": "Tu contraseña de respaldo funciona cuando {{name}} no lo hace.",
+    "backupPassword": "Contraseña de respaldo",
+    "deviceFailedPassword": "No se pudo desbloquear con {{name}}. Inténtalo de nuevo o usa tu contraseña.",
+    "deviceMissingPassword": "{{name}} no está disponible ahora mismo. Usa tu contraseña de respaldo."
   }
 }

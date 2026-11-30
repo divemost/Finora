@@ -116,7 +116,18 @@
     "reportProblem": "Comunicar um problema",
     "reportProblemHint": "Veja exatamente o que um relatório contém. Você escolhe se o guarda ou o comunica no GitHub.",
     "reportProblemButton": "Criar relatório…",
-    "twoFactorOffBody": "Introduza o código que a sua aplicação de autenticação mostra agora."
+    "twoFactorOffBody": "Introduza o código que a sua aplicação de autenticação mostra agora.",
+    "backupPassword": "Palavra-passe de reserva",
+    "backupPasswordHint": "Para quando {{name}} não funciona. Se estiver ativa, também vai precisar do código da sua aplicação de autenticação.",
+    "backupPasswordNew": "Nova palavra-passe de reserva",
+    "backupPasswordSet": "Definir uma palavra-passe de reserva",
+    "backupPasswordChange": "Alterar a palavra-passe de reserva",
+    "backupPasswordRemove": "Remover a palavra-passe de reserva",
+    "backupPasswordSaved": "Palavra-passe de reserva guardada.",
+    "backupPasswordRemoved": "Palavra-passe de reserva removida.",
+    "backupPasswordRemoveTitle": "Remover a palavra-passe de reserva?",
+    "backupPasswordRemoveBody": "Sem ela, só {{name}} e a sua chave de recuperação podem abrir os seus dados. Se {{name}} deixar de funcionar, só resta a chave de recuperação.",
+    "backupPasswordCurrent": "A sua palavra-passe de reserva, se {{name}} não funcionar"
   },
   "report": {
     "title": "Relatório de problema",
@@ -145,6 +156,12 @@
     "wrongRecoveryKey": "Essa chave de recuperação não está correta.",
     "wrongRecoveryKeyFile": "Esta chave de recuperação não corresponde a este ficheiro.",
     "cantUseDevice": "Não consegue usar {{name}}? Use a chave de recuperação",
-    "totpStep1": "Abra uma aplicação de autenticação no seu telemóvel."
+    "totpStep1": "Abra uma aplicação de autenticação no seu telemóvel.",
+    "usePasswordInstead": "Usar a palavra-passe",
+    "useDeviceInstead": "Usar {{name}}",
+    "unlockPasswordBody": "A sua palavra-passe de reserva funciona quando {{name}} não funciona.",
+    "backupPassword": "Palavra-passe de reserva",
+    "deviceFailedPassword": "Não foi possível desbloquear com {{name}}. Tente novamente ou use a sua palavra-passe.",
+    "deviceMissingPassword": "{{name}} não está disponível neste momento. Use a sua palavra-passe de reserva."
   }
 }

@@ -62,7 +62,18 @@
     "reportProblem": "Relatar um problema",
     "reportProblemHint": "Veja exatamente o que um relatório contém. Você escolhe se o salva ou o relata no GitHub.",
     "reportProblemButton": "Criar relatório…",
-    "twoFactorOffBody": "Digite o código que o seu aplicativo de autenticação mostra agora."
+    "twoFactorOffBody": "Digite o código que o seu aplicativo de autenticação mostra agora.",
+    "backupPassword": "Senha de reserva",
+    "backupPasswordHint": "Para quando {{name}} não funciona. Se estiver ativa, você também vai precisar do código do seu aplicativo de autenticação.",
+    "backupPasswordNew": "Nova senha de reserva",
+    "backupPasswordSet": "Definir uma senha de reserva",
+    "backupPasswordChange": "Alterar a senha de reserva",
+    "backupPasswordRemove": "Remover a senha de reserva",
+    "backupPasswordSaved": "Senha de reserva salva.",
+    "backupPasswordRemoved": "Senha de reserva removida.",
+    "backupPasswordRemoveTitle": "Remover a senha de reserva?",
+    "backupPasswordRemoveBody": "Sem ela, só {{name}} e sua chave de recuperação podem abrir seus dados. Se {{name}} deixar de funcionar, só resta a chave de recuperação.",
+    "backupPasswordCurrent": "Sua senha de reserva, se {{name}} não funcionar"
   },
   "report": {
     "public": "Os relatórios no GitHub são públicos. O relatório não contém valores, números de conta nem nomes.",
@@ -84,6 +95,12 @@
     "wrongCodeSetup": "Esse código não está correto. Verifique se a hora do seu celular está definida automaticamente e tente novamente.",
     "wrongPassword": "A senha não está correta.",
     "wrongRecoveryKeyFile": "Esta chave de recuperação não corresponde a este arquivo.",
-    "totpStep1": "Abra um aplicativo de autenticação no seu celular."
+    "totpStep1": "Abra um aplicativo de autenticação no seu celular.",
+    "usePasswordInstead": "Usar a senha",
+    "useDeviceInstead": "Usar {{name}}",
+    "unlockPasswordBody": "Sua senha de reserva funciona quando {{name}} não funciona.",
+    "backupPassword": "Senha de reserva",
+    "deviceFailedPassword": "Não foi possível desbloquear com {{name}}. Tente novamente ou use sua senha.",
+    "deviceMissingPassword": "{{name}} não está disponível no momento. Use sua senha de reserva."
   }
 }

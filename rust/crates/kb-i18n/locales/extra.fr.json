@@ -167,7 +167,18 @@
     "reportProblem": "Signaler un problème",
     "reportProblemHint": "Voyez exactement ce que contient un rapport. Vous choisissez de l’enregistrer ou de le signaler sur GitHub.",
     "reportProblemButton": "Créer un rapport…",
-    "twoFactorOffBody": "Saisissez le code que votre application d’authentification affiche maintenant."
+    "twoFactorOffBody": "Saisissez le code que votre application d’authentification affiche maintenant.",
+    "backupPassword": "Mot de passe de secours",
+    "backupPasswordHint": "Pour les moments où {{name}} ne fonctionne pas. Si elle est activée, vous aurez aussi besoin du code de votre application d’authentification.",
+    "backupPasswordNew": "Nouveau mot de passe de secours",
+    "backupPasswordSet": "Définir un mot de passe de secours",
+    "backupPasswordChange": "Changer le mot de passe de secours",
+    "backupPasswordRemove": "Supprimer le mot de passe de secours",
+    "backupPasswordSaved": "Mot de passe de secours enregistré.",
+    "backupPasswordRemoved": "Mot de passe de secours supprimé.",
+    "backupPasswordRemoveTitle": "Supprimer le mot de passe de secours ?",
+    "backupPasswordRemoveBody": "Sans lui, seuls {{name}} et votre clé de récupération peuvent ouvrir vos données. Si {{name}} ne fonctionne plus, il ne reste que la clé de récupération.",
+    "backupPasswordCurrent": "Votre mot de passe de secours, si {{name}} ne fonctionne pas"
   },
   "report": {
     "title": "Rapport de problème",
@@ -196,6 +207,12 @@
     "wrongRecoveryKey": "Cette clé de récupération n’est pas correcte.",
     "wrongRecoveryKeyFile": "Cette clé de récupération ne correspond pas à ce fichier.",
     "cantUseDevice": "Impossible d’utiliser {{name}} ? Utilisez la clé de récupération",
-    "totpStep1": "Ouvrez une application d’authentification sur votre téléphone."
+    "totpStep1": "Ouvrez une application d’authentification sur votre téléphone.",
+    "usePasswordInstead": "Utiliser plutôt le mot de passe",
+    "useDeviceInstead": "Utiliser plutôt {{name}}",
+    "unlockPasswordBody": "Votre mot de passe de secours fonctionne quand {{name}} ne fonctionne pas.",
+    "backupPassword": "Mot de passe de secours",
+    "deviceFailedPassword": "Le déverrouillage avec {{name}} a échoué. Réessayez ou utilisez votre mot de passe.",
+    "deviceMissingPassword": "{{name}} n’est pas disponible pour le moment. Utilisez plutôt votre mot de passe de secours."
   }
 }
