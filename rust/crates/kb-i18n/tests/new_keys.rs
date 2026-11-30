@@ -3,6 +3,11 @@ use kb_i18n::{Catalog, LANGUAGES};
 
 const KEYS: &[&str] = &[
     "auth.code",
+    "auth.useBackupPasswordInstead",
+    "auth.deviceFailedReauth",
+    "auth.ruleMet",
+    "auth.ruleNotMet",
+    "settings.backupPasswordRepeat",
     "auth.codeHint",
     "auth.codeHintImport",
     "auth.codeLost",

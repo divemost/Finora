@@ -179,7 +179,8 @@
     "backupPasswordRemoved": "Mot de passe de secours supprimé.",
     "backupPasswordRemoveTitle": "Supprimer le mot de passe de secours ?",
     "backupPasswordRemoveBody": "Sans lui, seuls {{name}} et votre clé de récupération peuvent ouvrir vos données. Si {{name}} ne fonctionne plus, il ne reste que la clé de récupération.",
-    "backupPasswordCurrent": "Votre mot de passe de secours, si {{name}} ne fonctionne pas"
+    "backupPasswordCurrent": "Votre mot de passe de secours, si {{name}} ne fonctionne pas",
+    "backupPasswordRepeat": "Répétez le mot de passe de secours"
   },
   "report": {
     "title": "Rapport de problème",
@@ -214,6 +215,10 @@
     "unlockPasswordBody": "Votre mot de passe de secours fonctionne quand {{name}} ne fonctionne pas.",
     "backupPassword": "Mot de passe de secours",
     "deviceFailedPassword": "Le déverrouillage avec {{name}} a échoué. Réessayez ou utilisez votre mot de passe.",
-    "deviceMissingPassword": "{{name}} n’est pas disponible pour le moment. Utilisez plutôt votre mot de passe de secours."
+    "deviceMissingPassword": "{{name}} n’est pas disponible pour le moment. Utilisez plutôt votre mot de passe de secours.",
+    "useBackupPasswordInstead": "Utiliser plutôt le mot de passe de secours",
+    "deviceFailedReauth": "{{name}} n’a pas confirmé. Saisissez votre mot de passe de secours ci-dessus, ou réessayez.",
+    "ruleMet": "respectée",
+    "ruleNotMet": "pas encore respectée"
   }
 }

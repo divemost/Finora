@@ -179,7 +179,8 @@
     "backupPasswordRemoved": "Back-upwachtwoord verwijderd.",
     "backupPasswordRemoveTitle": "Back-upwachtwoord verwijderen?",
     "backupPasswordRemoveBody": "Zonder dit wachtwoord kunnen alleen {{name}} en je herstelsleutel je gegevens openen. Als {{name}} niet meer werkt, blijft alleen de herstelsleutel over.",
-    "backupPasswordCurrent": "Je back-upwachtwoord, als {{name}} niet werkt"
+    "backupPasswordCurrent": "Je back-upwachtwoord, als {{name}} niet werkt",
+    "backupPasswordRepeat": "Herhaal het back-upwachtwoord"
   },
   "report": {
     "title": "Probleemmelding",
@@ -214,6 +215,10 @@
     "unlockPasswordBody": "Je back-upwachtwoord werkt als {{name}} niet werkt.",
     "backupPassword": "Back-upwachtwoord",
     "deviceFailedPassword": "Ontgrendelen met {{name}} is niet gelukt. Probeer het opnieuw of gebruik je wachtwoord.",
-    "deviceMissingPassword": "{{name}} is op dit moment niet beschikbaar. Gebruik in plaats daarvan je back-upwachtwoord."
+    "deviceMissingPassword": "{{name}} is op dit moment niet beschikbaar. Gebruik in plaats daarvan je back-upwachtwoord.",
+    "useBackupPasswordInstead": "Gebruik in plaats daarvan het back-upwachtwoord",
+    "deviceFailedReauth": "{{name}} heeft het niet bevestigd. Typ hierboven je back-upwachtwoord of probeer het opnieuw.",
+    "ruleMet": "voldaan",
+    "ruleNotMet": "nog niet voldaan"
   }
 }

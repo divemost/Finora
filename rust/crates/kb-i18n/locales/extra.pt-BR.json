@@ -73,7 +73,8 @@
     "backupPasswordRemoved": "Senha de reserva removida.",
     "backupPasswordRemoveTitle": "Remover a senha de reserva?",
     "backupPasswordRemoveBody": "Sem ela, só {{name}} e sua chave de recuperação podem abrir seus dados. Se {{name}} deixar de funcionar, só resta a chave de recuperação.",
-    "backupPasswordCurrent": "Sua senha de reserva, se {{name}} não funcionar"
+    "backupPasswordCurrent": "Sua senha de reserva, se {{name}} não funcionar",
+    "backupPasswordRepeat": "Repita a senha de reserva"
   },
   "report": {
     "public": "Os relatórios no GitHub são públicos. O relatório não contém valores, números de conta nem nomes.",
@@ -101,6 +102,10 @@
     "unlockPasswordBody": "Sua senha de reserva funciona quando {{name}} não funciona.",
     "backupPassword": "Senha de reserva",
     "deviceFailedPassword": "Não foi possível desbloquear com {{name}}. Tente novamente ou use sua senha.",
-    "deviceMissingPassword": "{{name}} não está disponível no momento. Use sua senha de reserva."
+    "deviceMissingPassword": "{{name}} não está disponível no momento. Use sua senha de reserva.",
+    "useBackupPasswordInstead": "Usar a senha de reserva",
+    "deviceFailedReauth": "{{name}} não confirmou. Digite acima a sua senha de reserva ou tente novamente.",
+    "ruleMet": "cumprida",
+    "ruleNotMet": "ainda não cumprida"
   }
 }
