@@ -1,14 +1,14 @@
 // Settings -> Security (minimal): password, passwordless, a new recovery key, two-factor. Reads the globals below and those of
-// state.slint (Recovery, Totp, shared with Setup); messages and errors come as toasts. The Settings page scrolls and
+// state.slint (Recovery, Totp, shared with Setup); messages come as toasts, errors under the button that was pressed. The Settings page scrolls and
 // holds the header and the tabs.
-import { Theme, Label, Button, Field, PasswordInput, CodeInput, Select, Badge } from "@kb-ui";
+import { Theme, Label, Button, Field, PasswordInput, CodeInput, Select, Badge, ErrorReport, ReportLink } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 import { StrengthMeter } from "../../parts.slint";
 import { RecoveryPanel, TotpPanel } from "../../panels.slint";
 import { RuleRow, Recovery, Totp } from "../../state.slint";
 import { Section } from "../../page.slint";
 
-// Settings -> Security. Messages and errors come as toasts.
+// Settings -> Security. Messages come as toasts; an error is shown under the section it belongs to.
 export global Sec {
     // "main" | "recovery" | "totp"
     in-out property <string> view: "main";
@@ -16,6 +16,9 @@ export global Sec {
     in property <bool> two-factor;
     in property <bool> need-current;
     in property <bool> busy;
+    // The last error and where it belongs: "password" | "device" | "recovery" | "two-factor" ("" = none).
+    in property <string> error;
+    in property <string> error-at;
     in property <string> key-storage;
     in property <string> key-storage-hint;
     in property <bool> key-storage-weak: false;
@@ -46,6 +49,24 @@ export global Sec {
     callback forget-computer();
     callback auto-lock-chosen(int);
     callback back();
+}
+
+// The error of the last change, under the section it belongs to, read out as it appears.
+component InlineError inherits VerticalLayout {
+    in property <string> at;
+    spacing: 8px;
+    if Sec.error != "" && Sec.error-at == root.at: Label {
+        text: Sec.error;
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.negative;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+        accessible-live-region: assertive;
+    }
+    if Sec.error != "" && Sec.error-at == root.at && ErrorReport.code-in(Sec.error) != "": ReportLink {
+        text: Sec.error;
+    }
 }
 
 export component SecuritySection inherits VerticalLayout {
@@ -169,6 +190,9 @@ export component SecuritySection inherits VerticalLayout {
                 }
             }
         }
+        InlineError {
+            at: "password";
+        }
     }
     if Sec.view == "main" && Sec.mode == "password": Section {
         title: Sec.device-title;
@@ -190,6 +214,9 @@ export component SecuritySection inherits VerticalLayout {
                 }
             }
         }
+        InlineError {
+            at: "device";
+        }
     }
     if Sec.view == "main" && Sec.mode == "device": Section {
         title: Sec.device-title;
@@ -207,6 +234,9 @@ export component SecuritySection inherits VerticalLayout {
                     Sec.new-recovery-key(Sec.current);
                 }
             }
+        }
+        InlineError {
+            at: "recovery";
         }
     }
     if Sec.view == "main": Section {
@@ -234,11 +264,19 @@ export component SecuritySection inherits VerticalLayout {
                 }
             }
         }
+        if Sec.two-factor: Label {
+            text: Tx.tr("settings.twoFactorOffBody");
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
         if Sec.two-factor: Field {
-            label: Tx.tr("settings.twoFactorOffBody");
+            label: Tx.tr("auth.code");
             CodeInput {
                 text <=> Sec.off-code;
-                label: Tx.tr("settings.twoFactorOffBody");
+                label: Tx.tr("auth.code");
                 enabled: !Sec.busy;
             }
         }
@@ -252,6 +290,9 @@ export component SecuritySection inherits VerticalLayout {
                     Sec.totp-disable(Sec.off-code);
                 }
             }
+        }
+        InlineError {
+            at: "two-factor";
         }
     }
     if Sec.view == "recovery": Section {

@@ -141,7 +141,10 @@
     "sync_failed": "Die Synchronisierung ist fehlgeschlagen. Die App versucht es erneut.",
     "webdav_too_large": "Der WebDAV-Server hat eine viel zu große Datei gesendet. Prüfe den Ordner und versuche es erneut.",
     "update_bad_file": "Die Update-Datei liegt nicht dort, wo die App sie abgelegt hat, daher wurde sie nicht installiert. Lade sie erneut herunter.",
-    "update_checksum": "Das heruntergeladene Update stimmt nicht mit seiner Prüfsumme überein, daher wurde es nicht installiert. Lade es erneut herunter."
+    "update_checksum": "Das heruntergeladene Update stimmt nicht mit seiner Prüfsumme überein, daher wurde es nicht installiert. Lade es erneut herunter.",
+    "auth_device_failed": "Entsperren mit {{name}} hat nicht geklappt. Versuche es erneut oder nutze deinen Wiederherstellungsschlüssel.",
+    "auth_device_unavailable": "{{name}} ist auf diesem Computer gerade nicht verfügbar. Nutze deinen Wiederherstellungsschlüssel.",
+    "auth_device_cancelled": "Die Prüfung mit {{name}} wurde abgebrochen."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -157,7 +160,8 @@
     "logFolderFailed": "Der Protokollordner konnte nicht geöffnet werden.",
     "reportProblem": "Ein Problem melden",
     "reportProblemHint": "Sieh genau, was ein Bericht enthält. Du entscheidest, ob du ihn speicherst oder auf GitHub meldest.",
-    "reportProblemButton": "Bericht erstellen…"
+    "reportProblemButton": "Bericht erstellen…",
+    "twoFactorOffBody": "Gib den Code ein, den deine Authenticator-App jetzt anzeigt."
   },
   "report": {
     "title": "Problembericht",
@@ -172,5 +176,20 @@
     "reportThis": "Dieses Problem melden",
     "saved": "Bericht gespeichert. Hänge ihn an deine Meldung auf GitHub an.",
     "openFailed": "Der Browser konnte nicht geöffnet werden."
+  },
+  "auth": {
+    "code": "Code aus deiner Authenticator-App",
+    "codeHint": "Der 6-stellige Code, den deine Authenticator-App anzeigt. Er ändert sich alle 30 Sekunden.",
+    "codeHintImport": "Der 6-stellige Code aus deiner Authenticator-App, derselbe, den du auf dem Computer benutzt, von dem diese Datei stammt.",
+    "codeLost": "Handy verloren? Wiederherstellungsschlüssel verwenden",
+    "rememberComputer": "Auf diesem Computer 30 Tage nicht nach dem Code fragen",
+    "wrongPasswordOrCode": "Das Passwort oder der Code stimmt nicht. Der Code ändert sich alle 30 Sekunden: Nimm den, der jetzt angezeigt wird.",
+    "wrongCode": "Dieser Code stimmt nicht. Nimm den Code, den deine Authenticator-App jetzt anzeigt.",
+    "wrongCodeSetup": "Dieser Code stimmt nicht. Prüfe, ob die Uhrzeit auf deinem Handy automatisch eingestellt ist, und versuche es erneut.",
+    "wrongPassword": "Das Passwort stimmt nicht.",
+    "wrongRecoveryKey": "Dieser Wiederherstellungsschlüssel stimmt nicht.",
+    "wrongRecoveryKeyFile": "Dieser Wiederherstellungsschlüssel passt nicht zu dieser Datei.",
+    "cantUseDevice": "{{name}} funktioniert nicht? Wiederherstellungsschlüssel verwenden",
+    "totpStep1": "Öffne auf deinem Handy eine Authenticator-App."
   }
 }

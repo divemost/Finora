@@ -141,7 +141,10 @@
     "sync_failed": "La synchronisation a échoué. L’application va réessayer.",
     "webdav_too_large": "Le serveur WebDAV a envoyé un fichier beaucoup trop volumineux. Vérifiez le dossier et réessayez.",
     "update_bad_file": "Le fichier de mise à jour n’est pas là où l’application l’a placé, il n’a donc pas été installé. Téléchargez-le à nouveau.",
-    "update_checksum": "La mise à jour téléchargée ne correspond pas à sa somme de contrôle, elle n’a donc pas été installée. Téléchargez-la à nouveau."
+    "update_checksum": "La mise à jour téléchargée ne correspond pas à sa somme de contrôle, elle n’a donc pas été installée. Téléchargez-la à nouveau.",
+    "auth_device_failed": "Le déverrouillage avec {{name}} a échoué. Réessayez ou utilisez votre clé de récupération.",
+    "auth_device_unavailable": "{{name}} n’est pas disponible sur cet ordinateur pour le moment. Utilisez votre clé de récupération.",
+    "auth_device_cancelled": "La vérification avec {{name}} a été annulée."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -157,7 +160,8 @@
     "logFolderFailed": "Impossible d’ouvrir le dossier du journal.",
     "reportProblem": "Signaler un problème",
     "reportProblemHint": "Voyez exactement ce que contient un rapport. Vous choisissez de l’enregistrer ou de le signaler sur GitHub.",
-    "reportProblemButton": "Créer un rapport…"
+    "reportProblemButton": "Créer un rapport…",
+    "twoFactorOffBody": "Saisissez le code que votre application d’authentification affiche maintenant."
   },
   "report": {
     "title": "Rapport de problème",
@@ -172,5 +176,20 @@
     "reportThis": "Signaler ce problème",
     "saved": "Rapport enregistré. Joignez-le à votre signalement sur GitHub.",
     "openFailed": "Impossible d’ouvrir le navigateur."
+  },
+  "auth": {
+    "code": "Code de votre application d’authentification",
+    "codeHint": "Le code à 6 chiffres affiché par votre application d’authentification. Il change toutes les 30 secondes.",
+    "codeHintImport": "Le code à 6 chiffres de votre application d’authentification, le même que sur l’ordinateur dont provient ce fichier.",
+    "codeLost": "Téléphone perdu ? Utilisez la clé de récupération",
+    "rememberComputer": "Ne pas demander le code sur cet ordinateur pendant 30 jours",
+    "wrongPasswordOrCode": "Le mot de passe ou le code n’est pas correct. Le code change toutes les 30 secondes : utilisez celui affiché maintenant.",
+    "wrongCode": "Ce code n’est pas correct. Utilisez celui que votre application d’authentification affiche maintenant.",
+    "wrongCodeSetup": "Ce code n’est pas correct. Vérifiez que l’heure de votre téléphone est réglée automatiquement, puis réessayez.",
+    "wrongPassword": "Le mot de passe n’est pas correct.",
+    "wrongRecoveryKey": "Cette clé de récupération n’est pas correcte.",
+    "wrongRecoveryKeyFile": "Cette clé de récupération ne correspond pas à ce fichier.",
+    "cantUseDevice": "Impossible d’utiliser {{name}} ? Utilisez la clé de récupération",
+    "totpStep1": "Ouvrez une application d’authentification sur votre téléphone."
   }
 }

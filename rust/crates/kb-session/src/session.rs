@@ -570,7 +570,8 @@ impl<S: Store> Session<S> {
         let outcome = if view.mode == AuthMode::Device {
             // Check the 2FA code format first so a typo doesn't cost a Hello prompt.
             let need_code = view.two_factor && view.remembered_until.is_none();
-            let typed = input.code.as_ref().map_or("", |c| c.as_str()).trim();
+            // Spaces inside are fine ("123 456"), as in the check of the code itself.
+            let typed: String = input.code.as_ref().map_or("", |c| c.as_str()).chars().filter(|c| !c.is_whitespace()).collect();
             if need_code && !(typed.len() == 6 && typed.bytes().all(|b| b.is_ascii_digit())) {
                 return Err(failed("auth.code_required", "Enter the 6-digit code from your authenticator app."));
             }
@@ -1100,6 +1101,34 @@ mod tests {
             assert_eq!(s.unlock(&input(Some("123456"))).unwrap_err().code, "auth.device_failed");
             assert!(!s.holds_master_key());
         }
+    }
+
+    #[test]
+    fn a_cancelled_or_failed_device_check_keeps_its_own_code_counts_nothing_and_leaves_nothing_unsealed() {
+        let f = Fx::new();
+        f.device_account();
+        for code in ["auth.device_cancelled", "auth.device_failed", "auth.device_unavailable"] {
+            let mut s = f.session(KEY, Some(f.hint(0)));
+            f.device.fail_with(code);
+            assert_eq!(s.unlock(&input(Some("123456"))).unwrap_err().code, code);
+            assert!(!s.holds_master_key());
+            assert_eq!(f.failed_in_file(), 0);
+            assert_eq!(s.status().throttle_seconds, 0);
+        }
+    }
+
+    #[test]
+    fn a_code_with_a_space_in_it_passes_the_check_before_the_device_prompt() {
+        let f = Fx::new();
+        f.device_account();
+        let mut s = f.session(KEY, Some(f.hint(0)));
+        let asked = f.device.asked().len();
+        // The format is fine, so the device is asked and the wrong code is counted (not `auth.code_required`).
+        assert_eq!(s.unlock(&input(Some("000 000"))).unwrap_err().code, "auth.failed");
+        assert_eq!(f.device.asked().len(), asked + 1);
+        assert_eq!(f.failed_in_file(), 1);
+        assert_eq!(s.unlock(&input(Some("00 00"))).unwrap_err().code, "auth.code_required");
+        assert_eq!(f.device.asked().len(), asked + 1);
     }
 
     #[test]

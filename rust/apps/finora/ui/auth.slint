@@ -30,6 +30,10 @@ export component LockScreen inherits AuthLayout {
     in-out property <string> password;
     in-out property <string> code;
     in-out property <bool> remember: false;
+    // Counts up when the device check did not work: the device button takes the focus again (Enter retries).
+    in property <int> focus-device: 0;
+    // Counts up after a wrong try: the first field (the password, or the code of a device unlock) takes the focus.
+    in property <int> focus-first: 0;
     in-out property <string> recovery-key;
     in-out property <string> erase-text;
     callback unlock(string, string, bool);
@@ -83,6 +87,7 @@ export component LockScreen inherits AuthLayout {
                         self.focus();
                     }
                     text <=> root.password;
+                    focus-seq: root.focus-first;
                     label: Tx.tr("auth.password");
                     eye-label: Tx.tr("auth.holdToShowPassword");
                     enabled: !root.busy;
@@ -96,13 +101,39 @@ export component LockScreen inherits AuthLayout {
             if root.need-code: Field {
                 label: Tx.tr("auth.code");
                 code-field := CodeInput {
+                    init => {
+                        if (root.device) {
+                            self.focus();
+                        }
+                    }
                     text <=> root.code;
                     label: Tx.tr("auth.code");
+                    description: Tx.tr("auth.codeHint");
+                    focus-seq: root.device ? root.focus-first : 0;
                     enabled: !root.busy;
                     accepted(t) => {
                         if (root.can-unlock) {
                             root.unlock(root.password, root.code, root.remember);
                         }
+                    }
+                }
+            }
+            if root.need-code: VerticalLayout {
+                spacing: 4px;
+                Label {
+                    text: Tx.tr("auth.codeHint");
+                    font-size: Theme.fs-xs;
+                    lh: Theme.lh-xs;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+                LinkText {
+                    text: Tx.tr("auth.codeLost");
+                    size: Theme.fs-xs;
+                    weight: 400;
+                    clicked => {
+                        root.view = "recovery";
                     }
                 }
             }
@@ -142,6 +173,7 @@ export component LockScreen inherits AuthLayout {
             Wide {
                 Button {
                     width: parent.width;
+                    focus-seq: root.focus-device;
                     variant: "primary";
                     has-icon: true;
                     icon: root.device ? root.device-icon : Icons.lock;
@@ -158,7 +190,26 @@ export component LockScreen inherits AuthLayout {
         Rectangle {
             height: 20px;
         }
-        Rectangle {
+        // With a device the first link is long: the erase link goes under it.
+        if root.device: VerticalLayout {
+            spacing: 8px;
+            LinkText {
+                text: Tx.tr("auth.cantUseDevice").replace-all("{{name}}", root.device-name);
+                clicked => {
+                    root.view = "recovery";
+                }
+            }
+            LinkText {
+                text: Tx.tr("auth.eraseLink");
+                weight: 400;
+                tint: Theme.muted;
+                hover-tint: Theme.negative;
+                clicked => {
+                    root.view = "erase";
+                }
+            }
+        }
+        if !root.device: Rectangle {
             height: Theme.lh-ui;
             LinkText {
                 x: 0px;

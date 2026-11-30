@@ -32,6 +32,7 @@ fn every_code_has_a_text_in_every_language_without_the_app_name() {
                 key,
                 &[
                     ("ai", "A"),
+                    ("name", "Touch ID"),
                     ("aiCompany", "C"),
                     ("code", "AUTH-013"),
                     ("detail", ""),

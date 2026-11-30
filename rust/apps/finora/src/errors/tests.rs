@@ -95,3 +95,38 @@ fn no_screen_shows_the_message_of_an_error_directly() {
         }
     }
 }
+
+fn view_in(ctx: Ctx, code: &str) -> ErrorView {
+    error_view_in(&en(), None, "Touch ID", Some(ctx), &AppError::new(code, "x"))
+}
+
+#[test]
+fn a_wrong_credential_gets_the_words_of_the_screen_it_happened_on() {
+    let text = |ctx, code| view_in(ctx, code).text;
+    let cat = en();
+    let unlock = |two_factor, device| Ctx::Unlock { two_factor, device };
+    assert_eq!(text(unlock(true, false), "auth.failed"), cat.t("auth.wrongPasswordOrCode"));
+    assert_eq!(text(unlock(false, false), "auth.failed"), cat.t("auth.wrongPassword"));
+    assert_eq!(text(unlock(true, true), "auth.failed"), cat.t("auth.wrongCode"));
+    assert_eq!(text(Ctx::Recovery, "auth.failed"), cat.t("auth.wrongRecoveryKey"));
+    assert_eq!(text(Ctx::Reauth, "auth.failed"), cat.t("auth.wrongPassword"));
+    assert_eq!(text(Ctx::TotpOff, "auth.failed"), cat.t("auth.wrongCode"));
+    assert_eq!(text(Ctx::TotpSetup, "auth.failed"), cat.t("auth.wrongCodeSetup"));
+    let file = |recovery| Ctx::Import { two_factor: true, recovery };
+    assert_eq!(text(file(true), "transfer.wrong_credentials"), cat.t("auth.wrongRecoveryKeyFile"));
+    assert_eq!(text(file(false), "transfer.wrong_credentials"), cat.t("errors.transfer_wrong_credentials"));
+    // The code stays the registered one, and what the screen does not know keeps the general text.
+    assert_eq!(view_in(unlock(true, false), "auth.failed").code, "AUTH-013");
+    assert_eq!(text(unlock(true, false), "auth.throttled"), cat.t("errors.auth_throttled"));
+}
+
+#[test]
+fn the_device_errors_name_the_device_in_use() {
+    for (code, public) in
+        [("auth.device_failed", "AUTH-005"), ("auth.device_unavailable", "AUTH-009"), ("auth.device_cancelled", "AUTH-029")]
+    {
+        let v = error_view_in(&en(), None, "Touch ID", None, &AppError::new(code, "x"));
+        assert_eq!(v.code, public);
+        assert!(v.text.contains("Touch ID") && !v.text.contains("Windows Hello"), "{code}: {}", v.text);
+    }
+}

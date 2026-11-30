@@ -1,6 +1,7 @@
 //! The controller: wires the screens to the `AppService`. Everything that touches the screen runs on the UI thread; service
 //! calls run on a worker thread of their own and come back through `upgrade_in_event_loop`.
 use crate::device::{self, Event, Outcome, Report};
+use crate::errors::Ctx;
 use crate::format::Formats;
 use crate::loading::{self, Gate, Progress};
 use crate::pages;
@@ -555,9 +556,7 @@ impl Ctl {
                 }
             },
             Err(e) => {
-                let text = self.error_shown(&e);
-                self.toast("error", text.clone());
-                totp.set_error(s(text));
+                totp.set_error(s(self.error_shown(&e)));
                 TotpBegin::Failed
             }
         };
@@ -585,7 +584,7 @@ impl Ctl {
                         c.refresh_security(ui);
                     }
                 }
-                Err(e) => totp.set_error(s(c.error_shown(&e))),
+                Err(e) => totp.set_error(s(c.error_shown_in(Ctx::TotpSetup, &e))),
             }
         });
     }
@@ -658,10 +657,12 @@ impl Ctl {
                     c.apply_status(ui, &st);
                 }
                 Err(e) => {
-                    lock.set_busy(false);
-                    lock.set_error(s(c.error_shown(&e)));
-                    lock.set_code(s(""));
-                    // The throttle after a wrong try: the seconds are in the error's details, else the status says.
+                    c.lock_failed(ui, &e);
+                    // The throttle after a wrong try: the seconds are in the error's details, else the status says. A device
+                    // check that did not work counted nothing.
+                    if e.code.starts_with("auth.device_") {
+                        return;
+                    }
                     match e.details.as_ref().and_then(|d| d["throttleSeconds"].as_u64()) {
                         Some(seconds) => c.start_throttle(ui, seconds),
                         None => c.run("auth.status", json!({}), |c, ui, res| {
@@ -673,6 +674,21 @@ impl Ctl {
                 }
             }
         });
+    }
+
+    /// An unlock that did not work: what the lock screen shows and where the focus goes. A cancelled device check shows
+    /// nothing. The typed 2FA code is kept when the device check failed (it was never looked at) and cleared after a wrong one.
+    fn lock_failed(&self, ui: &App, e: &AppError) {
+        let lock = ui.global::<Lock>();
+        lock.set_busy(false);
+        let ctx = Ctx::Unlock { two_factor: lock.get_need_code(), device: lock.get_mode() == "device" };
+        lock.set_error(s(if e.code == "auth.device_cancelled" { String::new() } else { self.error_shown_in(ctx, e) }));
+        if e.code.starts_with("auth.device_") {
+            lock.set_focus_device(lock.get_focus_device() + 1);
+        } else {
+            lock.set_code(s(""));
+            lock.set_focus_first(lock.get_focus_first() + 1);
+        }
     }
 
     /// The OS prompt, only on the press of the button. On an answer of "verified" the unlock goes on.
@@ -698,15 +714,12 @@ impl Ctl {
                         with(|c| match (outcome, input) {
                             (Outcome::Verified, Some(input)) => c.submit(input),
                             (o, _) => {
-                                let lock = ui.global::<Lock>();
-                                lock.set_busy(false);
-                                if o != Outcome::Cancelled {
-                                    lock.set_error(s(c.cat.t(if cfg!(target_os = "macos") {
-                                        "auth.deviceUnavailableHint"
-                                    } else {
-                                        "errors.auth_device_unavailable"
-                                    })));
-                                }
+                                let code = match o {
+                                    Outcome::Cancelled => "auth.device_cancelled",
+                                    Outcome::Unavailable => "auth.device_unavailable",
+                                    _ => "auth.device_failed",
+                                };
+                                c.lock_failed(&ui, &AppError::new(code, ""));
                             }
                         })
                     });
@@ -730,7 +743,7 @@ impl Ctl {
             Err(e) => {
                 let lock = ui.global::<Lock>();
                 lock.set_busy(false);
-                lock.set_error(s(c.error_shown(&e)));
+                lock.set_error(s(c.error_shown_in(Ctx::Recovery, &e)));
             }
         });
     }
@@ -962,3 +975,6 @@ fn qr_runs(uri: &str) -> Option<(i32, Vec<QrRun>)> {
     }
     Some((width + 2 * QUIET, runs))
 }
+
+#[cfg(test)]
+mod lock_tests;

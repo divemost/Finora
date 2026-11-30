@@ -99,10 +99,13 @@ pub fn run(args: &[String]) -> i32 {
         ui.global::<crate::ShellState>().set_page(page.into());
         ui.set_screen("shell".into());
     };
-    let status = |mode: &str, device: Option<&str>| json!({ "state": "locked", "mode": mode, "device": device, "twoFactor": false, "rememberedUntil": null, "throttleSeconds": 0, "keyProtection": "os", "deviceChecking": false });
+    let status_with = |mode: &str, device: Option<&str>, two_factor: bool| json!({ "state": "locked", "mode": mode, "device": device, "twoFactor": two_factor, "rememberedUntil": null, "throttleSeconds": 0, "keyProtection": "os", "deviceChecking": false });
+    let status = |mode: &str, device: Option<&str>| status_with(mode, device, false);
     match screen.as_str() {
         "lock-password" => ctl.show_lock(&ui, &status("password", None)),
         "lock-device" => ctl.show_lock(&ui, &status("device", Some("windows-hello"))),
+        "lock-password-code" => ctl.show_lock(&ui, &status_with("password", None, true)),
+        "lock-device-code" => ctl.show_lock(&ui, &status_with("device", Some("windows-hello"), true)),
         "lock-error" => {
             ctl.show_lock(&ui, &status("password", None));
             let lock = ui.global::<Lock>();

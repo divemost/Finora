@@ -141,7 +141,10 @@
     "sync_failed": "Synchroniseren is mislukt. De app probeert het opnieuw.",
     "webdav_too_large": "De WebDAV-server stuurde een veel te groot bestand. Controleer de map en probeer het opnieuw.",
     "update_bad_file": "Het updatebestand staat niet waar de app het neerzette, dus het is niet geïnstalleerd. Download het opnieuw.",
-    "update_checksum": "De gedownloade update komt niet overeen met de controlesom, dus hij is niet geïnstalleerd. Download hem opnieuw."
+    "update_checksum": "De gedownloade update komt niet overeen met de controlesom, dus hij is niet geïnstalleerd. Download hem opnieuw.",
+    "auth_device_failed": "Ontgrendelen met {{name}} is niet gelukt. Probeer het opnieuw of gebruik je herstelsleutel.",
+    "auth_device_unavailable": "{{name}} is op dit moment niet beschikbaar op deze computer. Gebruik je herstelsleutel.",
+    "auth_device_cancelled": "De controle met {{name}} is geannuleerd."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -157,7 +160,8 @@
     "logFolderFailed": "De logmap kon niet worden geopend.",
     "reportProblem": "Een probleem melden",
     "reportProblemHint": "Zie precies wat er in een melding staat. Jij kiest of je die opslaat of op GitHub meldt.",
-    "reportProblemButton": "Melding maken…"
+    "reportProblemButton": "Melding maken…",
+    "twoFactorOffBody": "Vul de code in die je authenticator-app nu toont."
   },
   "report": {
     "title": "Probleemmelding",
@@ -172,5 +176,20 @@
     "reportThis": "Dit probleem melden",
     "saved": "Melding opgeslagen. Voeg die toe aan je melding op GitHub.",
     "openFailed": "De browser kon niet worden geopend."
+  },
+  "auth": {
+    "code": "Code uit je authenticator-app",
+    "codeHint": "De code van 6 cijfers die je authenticator-app toont. Hij verandert elke 30 seconden.",
+    "codeHintImport": "De code van 6 cijfers uit je authenticator-app, dezelfde die je gebruikt op de computer waar dit bestand vandaan komt.",
+    "codeLost": "Telefoon kwijt? Gebruik de herstelsleutel",
+    "rememberComputer": "Op deze computer 30 dagen niet om de code vragen",
+    "wrongPasswordOrCode": "Het wachtwoord of de code klopt niet. De code verandert elke 30 seconden: gebruik de code die nu getoond wordt.",
+    "wrongCode": "Die code klopt niet. Gebruik de code die je authenticator-app nu toont.",
+    "wrongCodeSetup": "Die code klopt niet. Controleer of de tijd op je telefoon automatisch is ingesteld en probeer het opnieuw.",
+    "wrongPassword": "Het wachtwoord klopt niet.",
+    "wrongRecoveryKey": "Die herstelsleutel klopt niet.",
+    "wrongRecoveryKeyFile": "Deze herstelsleutel past niet bij dit bestand.",
+    "cantUseDevice": "Lukt {{name}} niet? Gebruik de herstelsleutel",
+    "totpStep1": "Open een authenticator-app op je telefoon."
   }
 }

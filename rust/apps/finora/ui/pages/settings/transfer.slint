@@ -29,6 +29,8 @@ export global TransferState {
     in property <[RuleRow]> rules;
     in property <bool> can-submit: false;
     in property <bool> busy: false;
+    // Why the last import was refused (the password, code or recovery key did not fit), shown under the fields.
+    in property <string> error;
     in property <string> notice;
     callback export();
     callback import-open();
@@ -94,6 +96,7 @@ component LoginDialog inherits FormDialog {
     primary-text: Tx.tr("transfer.importConfirm");
     secondary-text: Tx.tr("settings.cancel");
     primary-enabled: TransferState.can-submit;
+    error: TransferState.error;
     busy: TransferState.busy;
     busy-label: Tx.tr("auth.working");
     dirty: TransferState.password != "" || TransferState.code != "" || TransferState.recovery-key != "" || TransferState.new-a != "" || TransferState.new-b != "";
@@ -157,11 +160,20 @@ component LoginDialog inherits FormDialog {
         CodeInput {
             text <=> TransferState.code;
             label: Tx.tr("auth.code");
+            description: Tx.tr("auth.codeHintImport");
             enabled: !TransferState.busy;
             edited(t) => {
                 TransferState.fields-edited();
             }
         }
+    }
+    if !TransferState.use-recovery && TransferState.two-factor: Label {
+        text: Tx.tr("auth.codeHintImport");
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
     }
     if TransferState.has-password: HorizontalLayout {
         alignment: start;

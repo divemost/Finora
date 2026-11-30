@@ -90,7 +90,10 @@
     "sync_failed": "Falló la sincronización. La aplicación lo intentará de nuevo.",
     "webdav_too_large": "El servidor WebDAV envió un archivo demasiado grande. Revisa la carpeta e inténtalo de nuevo.",
     "update_bad_file": "El archivo de la actualización no está donde la aplicación lo dejó, así que no se instaló. Descárgalo de nuevo.",
-    "update_checksum": "La actualización descargada no coincide con su suma de comprobación, así que no se instaló. Descárgala de nuevo."
+    "update_checksum": "La actualización descargada no coincide con su suma de comprobación, así que no se instaló. Descárgala de nuevo.",
+    "auth_device_failed": "No se pudo desbloquear con {{name}}. Inténtalo de nuevo o usa tu clave de recuperación.",
+    "auth_device_unavailable": "{{name}} no está disponible ahora mismo en este ordenador. Usa tu clave de recuperación.",
+    "auth_device_cancelled": "Se canceló la verificación con {{name}}."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -106,7 +109,8 @@
     "logFolderFailed": "No se pudo abrir la carpeta del registro.",
     "reportProblem": "Informar de un problema",
     "reportProblemHint": "Mira exactamente qué contiene un informe. Tú eliges si lo guardas o lo notificas en GitHub.",
-    "reportProblemButton": "Crear informe…"
+    "reportProblemButton": "Crear informe…",
+    "twoFactorOffBody": "Escribe el código que muestra ahora tu app de autenticación."
   },
   "report": {
     "title": "Informe de problema",
@@ -121,5 +125,20 @@
     "reportThis": "Informar de este problema",
     "saved": "Informe guardado. Adjúntalo a tu informe en GitHub.",
     "openFailed": "No se pudo abrir el navegador."
+  },
+  "auth": {
+    "code": "Código de tu app de autenticación",
+    "codeHint": "El código de 6 dígitos que muestra tu app de autenticación. Cambia cada 30 segundos.",
+    "codeHintImport": "El código de 6 dígitos de tu app de autenticación, el mismo que usas en el ordenador del que procede este archivo.",
+    "codeLost": "¿Has perdido el teléfono? Usa la clave de recuperación",
+    "rememberComputer": "No pedir el código en este ordenador durante 30 días",
+    "wrongPasswordOrCode": "La contraseña o el código no son correctos. El código cambia cada 30 segundos: usa el que se muestra ahora.",
+    "wrongCode": "Ese código no es correcto. Usa el que muestra ahora tu app de autenticación.",
+    "wrongCodeSetup": "Ese código no es correcto. Comprueba que la hora de tu teléfono se ajusta automáticamente e inténtalo de nuevo.",
+    "wrongPassword": "La contraseña no es correcta.",
+    "wrongRecoveryKey": "Esa clave de recuperación no es correcta.",
+    "wrongRecoveryKeyFile": "Esta clave de recuperación no corresponde a este archivo.",
+    "cantUseDevice": "¿No puedes usar {{name}}? Usa la clave de recuperación",
+    "totpStep1": "Abre una app de autenticación en tu teléfono."
   }
 }
