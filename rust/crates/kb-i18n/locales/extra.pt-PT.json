@@ -93,6 +93,12 @@
     "update_checksum": "A atualização descarregada não corresponde à sua soma de verificação, por isso não foi instalada. Descarregue-a de novo.",
     "auth_device_failed": "Não foi possível desbloquear com {{name}}. Tente novamente ou use a sua chave de recuperação.",
     "auth_device_unavailable": "{{name}} não está disponível neste computador neste momento. Use a sua chave de recuperação.",
+    "auth_device_not_present": "{{name}} não está configurado neste computador. Configure-o primeiro nas definições do sistema.",
+    "auth_device_not_configured": "{{name}} não está configurado para a sua conta de utilizador. Configure-o primeiro nas definições do sistema.",
+    "auth_device_disabled": "{{name}} está desativado por uma política neste computador.",
+    "auth_device_busy": "{{name}} está ocupado. Tente novamente dentro de instantes.",
+    "auth_device_retries_exhausted": "{{name}} parou após demasiadas tentativas falhadas. Tente novamente mais tarde.",
+    "auth_no_device": "{{name}} não está disponível neste computador.",
     "auth_device_cancelled": "A verificação com {{name}} foi cancelada."
   },
   "toast": {

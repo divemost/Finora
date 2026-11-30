@@ -144,6 +144,12 @@
     "update_checksum": "Das heruntergeladene Update stimmt nicht mit seiner Prüfsumme überein, daher wurde es nicht installiert. Lade es erneut herunter.",
     "auth_device_failed": "Entsperren mit {{name}} hat nicht geklappt. Versuche es erneut oder nutze deinen Wiederherstellungsschlüssel.",
     "auth_device_unavailable": "{{name}} ist auf diesem Computer gerade nicht verfügbar. Nutze deinen Wiederherstellungsschlüssel.",
+    "auth_device_not_present": "{{name}} ist auf diesem Computer nicht eingerichtet. Richte es zuerst in den Systemeinstellungen ein.",
+    "auth_device_not_configured": "{{name}} ist für dein Benutzerkonto nicht eingerichtet. Richte es zuerst in den Systemeinstellungen ein.",
+    "auth_device_disabled": "{{name}} ist durch eine Richtlinie auf diesem Computer deaktiviert.",
+    "auth_device_busy": "{{name}} ist beschäftigt. Versuche es gleich noch einmal.",
+    "auth_device_retries_exhausted": "{{name}} wurde nach zu vielen fehlgeschlagenen Versuchen angehalten. Versuche es später erneut.",
+    "auth_no_device": "{{name}} ist auf diesem Computer nicht verfügbar.",
     "auth_device_cancelled": "Die Prüfung mit {{name}} wurde abgebrochen."
   },
   "toast": {

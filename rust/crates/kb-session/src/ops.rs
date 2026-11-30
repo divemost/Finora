@@ -17,7 +17,8 @@
 //!
 //! Names: those with `in_contract: true` are in the contract (`auth.usePasswordless`, `auth.unlockRecovery`, ...).
 //! `auth.exists`, `auth.reauth`, `auth.recover` and `auth.switchToPasswordless` are extra aliases for the app's own
-//! Rust UI; leave them out of the table that is compared with contract.json. The TypeScript has no `auth.device*`
+//! Rust UI; leave them out of the table that is compared with contract.json. [`NATIVE_OPS`] are the ones among them that
+//! a service must register too: the Rust app's own, with no counterpart in the TypeScript (`auth.setBackupPassword`). The TypeScript has no `auth.device*`
 //! operations: the device check runs inside `auth.unlock`, `auth.setup`, `auth.usePasswordless` and `auth.erase`.
 use crate::account::AuthMode;
 use crate::error::{SessionError, SessionResult};
@@ -207,6 +208,24 @@ fn op_totp_disable<S: Store>(s: &mut Session<S>, input: Value) -> SessionResult<
     status(s)
 }
 
+fn op_set_backup_password<S: Store>(s: &mut Session<S>, input: Value) -> SessionResult<Value> {
+    let map = object(&input, &["current", "next"])?;
+    let current = string(map, "current", 256)?;
+    let next = password(map, "next")?;
+    s.set_backup_password(current, next)?;
+    status(s)
+}
+
+fn op_remove_backup_password<S: Store>(s: &mut Session<S>, input: Value) -> SessionResult<Value> {
+    let map = object(&input, &["current"])?;
+    s.remove_backup_password(string(map, "current", 256)?)?;
+    status(s)
+}
+
+/// Operations outside the contract that a service still registers (the contract's own ones are `in_contract`). The
+/// assistant never gets them: the service refuses every actor but the person.
+pub const NATIVE_OPS: &[&str] = &["auth.setBackupPassword", "auth.removeBackupPassword"];
+
 /// All handlers, in the order of the contract.
 pub fn register_ops<S: Store>() -> Vec<OpSpec<S>> {
     let op = |name, in_contract, mutates, handler: OpHandler<S>| OpSpec { name, in_contract, mutates, handler };
@@ -229,5 +248,7 @@ pub fn register_ops<S: Store>() -> Vec<OpSpec<S>> {
         op("auth.reauth", false, false, op_reauth::<S>),
         op("auth.recover", false, false, op_unlock_recovery::<S>),
         op("auth.switchToPasswordless", false, true, op_use_passwordless::<S>),
+        op("auth.setBackupPassword", false, true, op_set_backup_password::<S>),
+        op("auth.removeBackupPassword", false, true, op_remove_backup_password::<S>),
     ]
 }

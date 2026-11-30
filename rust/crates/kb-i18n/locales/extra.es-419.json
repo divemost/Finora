@@ -23,7 +23,13 @@
   "errors": {
     "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Revisar saldo en la página Cuentas.",
     "sync_bad_change": "Un archivo de sincronización contiene un cambio que esta versión no puede leer. Actualiza la aplicación en todas tus computadoras e inténtalo de nuevo.",
-    "auth_device_unavailable": "{{name}} no está disponible ahora mismo en esta computadora. Usa tu clave de recuperación."
+    "auth_device_unavailable": "{{name}} no está disponible ahora mismo en esta computadora. Usa tu clave de recuperación.",
+    "auth_device_not_present": "{{name}} no está configurado en esta computadora. Configúralo primero en la configuración del sistema.",
+    "auth_device_not_configured": "{{name}} no está configurado para tu cuenta de usuario. Configúralo primero en la configuración del sistema.",
+    "auth_device_disabled": "{{name}} está desactivado por una directiva de esta computadora.",
+    "auth_device_busy": "{{name}} está ocupado. Inténtalo de nuevo en un momento.",
+    "auth_device_retries_exhausted": "{{name}} se detuvo tras demasiados intentos fallidos. Inténtalo más tarde.",
+    "auth_no_device": "{{name}} no está disponible en esta computadora."
   },
   "settings": {
     "logHint": "Lo que pasó hace poco en esta computadora, sin datos personales. No se envía nada."

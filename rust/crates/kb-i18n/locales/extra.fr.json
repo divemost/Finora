@@ -144,6 +144,12 @@
     "update_checksum": "La mise à jour téléchargée ne correspond pas à sa somme de contrôle, elle n’a donc pas été installée. Téléchargez-la à nouveau.",
     "auth_device_failed": "Le déverrouillage avec {{name}} a échoué. Réessayez ou utilisez votre clé de récupération.",
     "auth_device_unavailable": "{{name}} n’est pas disponible sur cet ordinateur pour le moment. Utilisez votre clé de récupération.",
+    "auth_device_not_present": "{{name}} n’est pas configuré sur cet ordinateur. Configurez-le d’abord dans les réglages du système.",
+    "auth_device_not_configured": "{{name}} n’est pas configuré pour votre compte d’utilisateur. Configurez-le d’abord dans les réglages du système.",
+    "auth_device_disabled": "{{name}} est désactivé par une stratégie sur cet ordinateur.",
+    "auth_device_busy": "{{name}} est occupé. Réessayez dans un instant.",
+    "auth_device_retries_exhausted": "{{name}} s’est arrêté après trop de tentatives échouées. Réessayez plus tard.",
+    "auth_no_device": "{{name}} n’est pas disponible sur cet ordinateur.",
     "auth_device_cancelled": "La vérification avec {{name}} a été annulée."
   },
   "toast": {

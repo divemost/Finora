@@ -14,8 +14,9 @@
 //! - The QR code of `totpBegin` comes from a hook ([`Session::set_qr_renderer`]); the default gives an empty string.
 use crate::account::{
     check_throttle, check_throttle_for, create_account, forget_remembered, new_totp_secret, record_failure, remembered_until,
-    rotate_recovery_key, set_password, set_passwordless, set_two_factor, store_vault, throttle_for, throttle_seconds, unlock_with_device,
-    unlock_with_password, unlock_with_recovery, AccountData, Attempts, AuthMode, Crypto, Outcome, UnlockOptions,
+    remove_backup_password, rotate_recovery_key, set_backup_password, set_password, set_passwordless, set_two_factor, store_vault,
+    throttle_for, throttle_seconds, unlock_with_device, unlock_with_password, unlock_with_recovery, AccountData, Attempts, AuthMode,
+    Crypto, Outcome, UnlockOptions,
 };
 use crate::device::{DeviceAuth, DeviceKind};
 use crate::error::{SessionError, SessionResult};
@@ -65,6 +66,8 @@ pub struct Hint {
     pub two_factor: bool,
     pub remembered_until: Option<String>,
     pub attempts: Attempts,
+    /// A passwordless account that also has a backup password.
+    pub backup_password: bool,
 }
 
 impl Hint {
@@ -74,6 +77,7 @@ impl Hint {
             two_factor: account.two_factor,
             remembered_until: remembered_until(account, now_ms),
             attempts: account.attempts.clone(),
+            backup_password: account.mode == AuthMode::Device && account.slots.password.is_some(),
         }
     }
 }
@@ -130,6 +134,9 @@ pub struct AuthStatus {
     #[serde(rename = "keyProtection")]
     pub key_protection: &'static str,
     pub error: Option<StatusError>,
+    /// Rust app only (the TypeScript has no backup password): a passwordless account that also has a password.
+    #[serde(rename = "backupPassword")]
+    pub backup_password: bool,
 }
 
 type EventSink = Box<dyn FnMut(Event) + Send>;
@@ -465,6 +472,7 @@ impl<S: Store> Session<S> {
                 .collect(),
             key_protection: self.store.key_protection().as_str(),
             error: self.load_error.as_ref().map(|e| StatusError { code: e.code.clone(), message: e.message.clone() }),
+            backup_password: view.as_ref().is_some_and(|v| v.backup_password),
         }
     }
 
@@ -560,7 +568,12 @@ impl<S: Store> Session<S> {
 
     fn unlock_inner(&mut self, input: &UnlockInput) -> SessionResult<()> {
         let password = input.password.as_ref().map(|p| p.as_str());
-        self.refresh_stale_hint(password.is_some_and(|p| !p.is_empty()));
+        let password_given = password.is_some_and(|p| !p.is_empty());
+        // Before the seal is opened and before any device prompt: one counter for every way in, as far as the hint knows.
+        if let AccountState::Sealed { hint, .. } = &self.account {
+            check_throttle_for(&hint.attempts, self.now())?;
+        }
+        self.refresh_stale_hint(password_given);
         let view = match self.account_view() {
             Some(v) => v,
             None => return Err(self.load_error.clone().unwrap_or_else(|| failed("auth.no_account", "Set up Finora first."))),
@@ -568,17 +581,28 @@ impl<S: Store> Session<S> {
         let code = input.code.as_ref().map(|c| c.as_str()).filter(|c| !c.is_empty());
         let opts = UnlockOptions { remember: input.remember };
         let outcome = if view.mode == AuthMode::Device {
-            // Check the 2FA code format first so a typo doesn't cost a Hello prompt.
+            check_throttle_for(&view.attempts, self.now())?;
+            // The backup password takes the master key from its own slot, never from the device slot.
+            if password_given && !view.backup_password {
+                return Err(failed("auth.wrong_mode", "This account uses Windows Hello or Touch ID."));
+            }
+            // Check the 2FA code format first so a typo doesn't cost a Hello prompt (the password path needs the code too).
             let need_code = view.two_factor && view.remembered_until.is_none();
             // Spaces inside are fine ("123 456"), as in the check of the code itself.
             let typed: String = input.code.as_ref().map_or("", |c| c.as_str()).chars().filter(|c| !c.is_whitespace()).collect();
             if need_code && !(typed.len() == 6 && typed.bytes().all(|b| b.is_ascii_digit())) {
                 return Err(failed("auth.code_required", "Enter the 6-digit code from your authenticator app."));
             }
-            self.require_device("Unlock Finora")?;
-            self.materialize()?;
-            let acc = self.loaded()?;
-            unlock_with_device(&self.crypto(), acc, code, opts)?
+            if password_given {
+                self.materialize()?;
+                let acc = self.loaded()?;
+                unlock_with_password(&self.crypto(), acc, password.unwrap_or(""), code, opts)?
+            } else {
+                self.require_device("Unlock Finora")?;
+                self.materialize()?;
+                let acc = self.loaded()?;
+                unlock_with_device(&self.crypto(), acc, code, opts)?
+            }
         } else {
             let acc = self.loaded()?;
             unlock_with_password(&self.crypto(), acc, password.unwrap_or(""), code, opts)?
@@ -592,7 +616,7 @@ impl<S: Store> Session<S> {
             Outcome::Ok { unlocked, account } => {
                 self.persist_counter(account);
                 self.recovered = false;
-                self.weak_password = view.mode == AuthMode::Password && !check_password(password.unwrap_or("")).ok;
+                self.weak_password = (view.mode == AuthMode::Password || password_given) && !check_password(password.unwrap_or("")).ok;
                 self.open_after_login(unlocked.master, unlocked.vault)?;
                 Ok(())
             }
@@ -748,7 +772,8 @@ impl<S: Store> Session<S> {
         }
         let now = self.now();
         let acc = self.loaded()?;
-        if acc.mode == AuthMode::Device {
+        // A passwordless account with a backup password accepts it instead of the device check (a wrong one counts).
+        if acc.mode == AuthMode::Device && !(acc.slots.password.is_some() && password.is_some_and(|p| !p.is_empty())) {
             return self.require_device("Confirm it is you");
         }
         check_throttle(acc, now)?;
@@ -785,6 +810,36 @@ impl<S: Store> Session<S> {
         self.persist(updated)?;
         self.recovered = false;
         self.weak_password = false;
+        Ok(())
+    }
+
+    /// Sets or changes the backup password of a passwordless account. Needs the device check, the recovery key (this
+    /// session was opened with it) or the current backup password.
+    pub fn set_backup_password(&mut self, current: Option<&str>, next: &str) -> SessionResult<()> {
+        let master = self.master_copy()?;
+        self.require_device_account()?;
+        self.reauth(current)?;
+        if !check_password(next).ok {
+            return Err(failed("auth.weak_password", "Choose a stronger password."));
+        }
+        let account = self.require_account()?.clone();
+        let updated = set_backup_password(&self.crypto(), &account, &master, next)?;
+        self.persist(updated)
+    }
+
+    pub fn remove_backup_password(&mut self, current: Option<&str>) -> SessionResult<()> {
+        self.master_copy()?;
+        self.require_device_account()?;
+        self.reauth(current)?;
+        let account = self.require_account()?.clone();
+        let updated = remove_backup_password(&account)?;
+        self.persist(updated)
+    }
+
+    fn require_device_account(&mut self) -> SessionResult<()> {
+        if self.require_account()?.mode != AuthMode::Device {
+            return Err(failed("auth.wrong_mode", "This account uses a password."));
+        }
         Ok(())
     }
 
@@ -1027,6 +1082,7 @@ mod tests {
 
     const T0: i64 = 1_790_000_000_000;
     const KEY: [u8; 32] = [7; 32];
+    const BACKUP: &str = "copper-Meadow-41-ribbon";
 
     struct Fx {
         dir: tempfile::TempDir,
@@ -1074,7 +1130,39 @@ mod tests {
                 two_factor: true,
                 remembered_until: None,
                 attempts: Attempts { failed, last_failed_at: (failed > 0).then(|| iso(T0)) },
+                backup_password: false,
             }
+        }
+
+        fn backup_hint(&self, failed: u64) -> Hint {
+            Hint { backup_password: true, ..self.hint(failed) }
+        }
+
+        /// A passwordless account with 2FA and the backup password [`BACKUP`], locked. Returns the recovery key and the secret.
+        fn backup_account(&self) -> (Zeroizing<String>, String) {
+            let mut s = self.session(KEY, None);
+            let key = s.setup(AuthMode::Device, None).unwrap();
+            let (secret, _, _) = s.totp_begin().unwrap();
+            let code = kb_crypto::totp::totp_at(&secret.replace(' ', ""), T0 / 1000, 6).unwrap();
+            s.totp_enable(&code).unwrap();
+            s.set_backup_password(None, BACKUP).unwrap();
+            s.lock(LockReason::User, true);
+            self.clock.advance(60_000);
+            (key, secret.replace(' ', ""))
+        }
+
+        fn code_now(&self, secret: &str) -> String {
+            kb_crypto::totp::totp_at(secret, self.clock.now_ms_value() / 1000, 6).unwrap()
+        }
+
+        fn account_json(&self) -> serde_json::Value {
+            let file: serde_json::Value = serde_json::from_slice(&std::fs::read(self.dir.path().join("account.json")).unwrap()).unwrap();
+            let data = kb_crypto::encoding::base64_decode(file["data"].as_str().unwrap()).unwrap();
+            serde_json::from_slice(&crate::seal::OsSeal::unseal(&FileSeal::new(KEY), &data).unwrap()).unwrap()
+        }
+
+        fn slot_names(&self) -> Vec<String> {
+            self.account_json()["slots"].as_object().unwrap().keys().cloned().collect()
         }
 
         fn failed_in_file(&self) -> u64 {
@@ -1211,5 +1299,191 @@ mod tests {
         assert_eq!(s.unlock(&input(Some("000000"))).unwrap_err().code, "auth.failed");
         assert_eq!(f.failed_in_file(), 4);
         assert!(!s.holds_master_key());
+    }
+
+    fn password_input(password: &str, code: Option<&str>) -> UnlockInput {
+        UnlockInput { password: Some(Zeroizing::new(password.to_owned())), ..input(code) }
+    }
+
+    #[test]
+    fn the_backup_password_path_needs_the_code_and_asks_no_prompt() {
+        let f = Fx::new();
+        let (_, secret) = f.backup_account();
+        let mut s = f.session(KEY, Some(f.backup_hint(0)));
+        let asked = f.device.asked().len();
+        for code in [None, Some("12"), Some("abcdef")] {
+            assert_eq!(s.unlock(&password_input(BACKUP, code)).unwrap_err().code, "auth.code_required");
+        }
+        assert_eq!((f.device.asked().len(), f.failed_in_file()), (asked, 0));
+        assert!(!s.holds_master_key());
+        // A wrong code counts, the account is sealed again with all its slots.
+        assert_eq!(s.unlock(&password_input(BACKUP, Some("000000"))).unwrap_err().code, "auth.failed");
+        assert_eq!(f.failed_in_file(), 1);
+        assert!(!s.holds_master_key());
+        assert_eq!(f.slot_names(), ["recovery", "password", "device"]);
+        // A wrong password with the right code counts too.
+        assert_eq!(s.unlock(&password_input("wrong-Password-12", Some(&f.code_now(&secret)))).unwrap_err().code, "auth.failed");
+        assert_eq!(f.failed_in_file(), 2);
+        assert!(!s.holds_master_key());
+        // The right ones unlock, without the device prompt.
+        s.unlock(&password_input(BACKUP, Some(&f.code_now(&secret)))).unwrap();
+        assert!(s.is_unlocked());
+        assert_eq!((f.device.asked().len(), f.failed_in_file()), (asked, 0));
+        assert!(!s.status().weak_password);
+    }
+
+    #[test]
+    fn a_remembered_computer_skips_the_code_on_the_password_path_and_setting_the_password_forgets_it() {
+        let f = Fx::new();
+        let (_, secret) = f.backup_account();
+        let mut s = f.session(KEY, Some(f.backup_hint(0)));
+        let first = UnlockInput { remember: true, ..password_input(BACKUP, Some(&f.code_now(&secret))) };
+        s.unlock(&first).unwrap();
+        s.lock(LockReason::User, true);
+        let asked = f.device.asked().len();
+        s.unlock(&password_input(BACKUP, None)).unwrap();
+        assert_eq!(f.device.asked().len(), asked);
+        assert!(f.account_json().get("remember2fa").is_some());
+        s.set_backup_password(None, "meadow-Copper-52-ribbon").unwrap();
+        assert!(f.account_json().get("remember2fa").is_none());
+        s.lock(LockReason::User, true);
+        assert_eq!(s.unlock(&password_input("meadow-Copper-52-ribbon", None)).unwrap_err().code, "auth.code_required");
+    }
+
+    #[test]
+    fn the_recovery_key_skips_the_password_and_the_code() {
+        let f = Fx::new();
+        let (key, _) = f.backup_account();
+        let mut s = f.session(KEY, Some(f.backup_hint(0)));
+        s.unlock_recovery(&key).unwrap();
+        assert!(s.is_unlocked() && s.status().recovered);
+        assert_eq!(f.device.asked().len(), 2, "only the setup prompts");
+    }
+
+    #[test]
+    fn five_wrong_backup_passwords_throttle_both_paths_without_a_prompt() {
+        let f = Fx::new();
+        let (_, secret) = f.backup_account();
+        let mut s = f.session(KEY, Some(f.backup_hint(0)));
+        let asked = f.device.asked().len();
+        for _ in 0..5 {
+            assert_eq!(s.unlock(&password_input("wrong-Password-12", Some("000000"))).unwrap_err().code, "auth.failed");
+        }
+        assert_eq!(f.failed_in_file(), 5);
+        assert_eq!(s.unlock(&password_input(BACKUP, Some(&f.code_now(&secret)))).unwrap_err().code, "auth.throttled");
+        assert_eq!(s.unlock(&input(Some(&f.code_now(&secret)))).unwrap_err().code, "auth.throttled");
+        assert_eq!(f.device.asked().len(), asked);
+        assert!(!s.holds_master_key());
+        // The failures of the device path count on the same counter.
+        f.clock.advance(31_000);
+        assert_eq!(s.unlock(&input(Some("000000"))).unwrap_err().code, "auth.failed");
+        assert_eq!(f.failed_in_file(), 6);
+    }
+
+    #[test]
+    fn a_throttled_hint_answers_before_the_seal_is_opened_on_the_password_path() {
+        let f = Fx::new();
+        f.backup_account();
+        f.clock.set(T0);
+        let asked = f.device.asked().len();
+        // The seal key is wrong: opening the file would answer other_device, the throttle must answer first.
+        let mut s = f.session([9; 32], Some(f.backup_hint(5)));
+        assert_eq!(s.unlock(&password_input(BACKUP, Some("123456"))).unwrap_err().code, "auth.throttled");
+        assert!(!s.holds_master_key());
+        assert_eq!(s.unlock(&input(Some("123456"))).unwrap_err().code, "auth.throttled");
+        assert!(!s.holds_master_key());
+        assert_eq!(f.device.asked().len(), asked);
+    }
+
+    #[test]
+    fn a_password_on_a_device_account_without_a_backup_password_is_wrong_mode_and_counts_nothing() {
+        let f = Fx::new();
+        f.device_account();
+        for hint in [Some(f.hint(0)), None] {
+            let mut s = f.session(KEY, hint);
+            let asked = f.device.asked().len();
+            assert_eq!(s.unlock(&password_input(BACKUP, Some("123456"))).unwrap_err().code, "auth.wrong_mode");
+            assert_eq!((f.device.asked().len(), f.failed_in_file()), (asked, 0));
+            assert!(!s.holds_master_key());
+        }
+    }
+
+    #[test]
+    fn reauth_takes_the_backup_password_when_the_device_check_fails() {
+        let f = Fx::new();
+        let (_, secret) = f.backup_account();
+        let mut s = f.session(KEY, Some(f.backup_hint(0)));
+        s.unlock(&input(Some(&f.code_now(&secret)))).unwrap();
+        f.device.set(Some(DeviceKind::TouchId), false);
+        assert_eq!(s.reauth(None).unwrap_err().code, "auth.device_failed");
+        assert_eq!(s.new_recovery_key(None).unwrap_err().code, "auth.device_failed");
+        assert_eq!(f.failed_in_file(), 0);
+        assert_eq!(s.reauth(Some("wrong-Password-12")).unwrap_err().code, "auth.failed");
+        assert_eq!(f.failed_in_file(), 1);
+        let key = s.new_recovery_key(Some(BACKUP)).unwrap();
+        assert_eq!(key.split('-').count(), 8);
+        assert_eq!(f.failed_in_file(), 0);
+    }
+
+    #[test]
+    fn setting_the_backup_password_needs_the_device_check_or_the_recovery_key() {
+        let f = Fx::new();
+        let mut s = f.session(KEY, None);
+        let key = s.setup(AuthMode::Device, None).unwrap();
+        f.device.set(Some(DeviceKind::TouchId), false);
+        assert_eq!(s.set_backup_password(None, BACKUP).unwrap_err().code, "auth.device_failed");
+        assert_eq!(f.slot_names(), ["recovery", "device"]);
+        f.device.set(Some(DeviceKind::TouchId), true);
+        s.set_backup_password(None, BACKUP).unwrap();
+        assert_eq!(f.slot_names(), ["recovery", "password", "device"]);
+        // A session opened with the recovery key needs no device check.
+        s.lock(LockReason::User, true);
+        f.device.set(Some(DeviceKind::TouchId), false);
+        s.unlock_recovery(&key).unwrap();
+        s.set_backup_password(None, "meadow-Copper-52-ribbon").unwrap();
+        s.lock(LockReason::User, true);
+        s.unlock(&password_input("meadow-Copper-52-ribbon", None)).unwrap();
+    }
+
+    #[test]
+    fn a_weak_backup_password_is_refused() {
+        let f = Fx::new();
+        let mut s = f.session(KEY, None);
+        s.setup(AuthMode::Device, None).unwrap();
+        for weak in ["short", "Abcdefgh-1x", "alllowercaseletters"] {
+            assert_eq!(s.set_backup_password(None, weak).unwrap_err().code, "auth.weak_password");
+        }
+        assert_eq!(f.slot_names(), ["recovery", "device"]);
+    }
+
+    #[test]
+    fn a_password_account_has_no_backup_password() {
+        let f = Fx::new();
+        let mut s = f.session(KEY, None);
+        s.setup(AuthMode::Password, Some("violet-Harbor-83-lantern")).unwrap();
+        assert_eq!(s.set_backup_password(Some("violet-Harbor-83-lantern"), BACKUP).unwrap_err().code, "auth.wrong_mode");
+        assert_eq!(s.remove_backup_password(Some("violet-Harbor-83-lantern")).unwrap_err().code, "auth.wrong_mode");
+        assert!(!s.status().backup_password);
+    }
+
+    #[test]
+    fn the_status_and_the_sealed_hint_show_the_backup_password_until_it_is_removed() {
+        let f = Fx::new();
+        let (_, secret) = f.backup_account();
+        assert!(f.session(KEY, None).status().backup_password);
+        let mut s = f.session(KEY, Some(f.backup_hint(0)));
+        assert!(s.status().backup_password);
+        s.unlock(&input(Some(&f.code_now(&secret)))).unwrap();
+        assert!(s.status().backup_password);
+        s.remove_backup_password(None).unwrap();
+        assert!(!s.status().backup_password);
+        assert_eq!(f.slot_names(), ["recovery", "device"]);
+        s.lock(LockReason::User, true);
+        assert!(!s.status().backup_password);
+        // A stale hint that still says "backup password" is corrected by the real file: wrong mode, nothing counted.
+        let mut stale = f.session(KEY, Some(f.backup_hint(0)));
+        assert_eq!(stale.unlock(&password_input(BACKUP, Some("123456"))).unwrap_err().code, "auth.wrong_mode");
+        assert!(!stale.status().backup_password);
+        assert_eq!(f.failed_in_file(), 0);
     }
 }
