@@ -1,8 +1,8 @@
 //! The OS seal at service level, with fakes that implement the `OsSeal` and `DeviceAuth` traits: password and device
 //! (passwordless) accounts sealed natively, and the refusals without a seal. Nothing here touches the real keyring.
 use kb_core::Actor;
-use kb_crypto::slot::Argon2Cost;
-use kb_crypto::transfer::{open_transfer, Credential};
+use kb_crypto::slot::{make_slot_with, Argon2Cost, SlotKind};
+use kb_crypto::transfer::{encode_transfer, open_transfer, AuthMode, Credential, TransferInput, TransferKind};
 use kb_service::{block_on, AppError, AppService, CoreOptions, CoreService, FakeDesktop};
 use kb_session::device::{DeviceKind, FakeDevice};
 use kb_session::seal::{FileSeal, OsSeal, SealError, Unsupported};
@@ -141,6 +141,48 @@ fn an_export_from_a_hello_account_carries_only_the_recovery_slot() {
     assert_eq!(call(&b, "transfer.import", json!({ "token": token, "password": BACKUP })).unwrap_err().code, "transfer.needs_recovery");
     let done = call(&b, "transfer.import", json!({ "token": token, "recoveryKey": recovery, "newPassword": PASSWORD })).unwrap();
     assert_eq!(done["status"]["state"], "unlocked");
+}
+
+#[test]
+fn a_passwordless_file_with_a_planted_password_slot_never_makes_a_backup_password() {
+    const PLANTED: &str = "Planted-Secret-Pw-29";
+    let (out, dir_a, dir_b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (file, crafted) = (out.path().join("a.finora"), out.path().join("crafted.finora"));
+    let (a, recovery) = hello_service(dir_a.path(), vec![Some(file.clone())]);
+    call(&a, "transfer.export", json!({})).unwrap();
+    let opened = open_transfer(&std::fs::read(&file).unwrap(), &Credential::RecoveryKey(&recovery), 0.0).unwrap();
+    let planted = make_slot_with(&opened.master, PLANTED, SlotKind::Password, Argon2Cost { m: 64, t: 1, p: 1 }).unwrap();
+    let bytes = encode_transfer(&TransferInput {
+        kind: TransferKind::Export,
+        created_at: "2026-11-14T10:00:00.000Z".into(),
+        app_version: "0.0.0".into(),
+        schema_version: opened.header.schema_version,
+        mode: AuthMode::Device,
+        two_factor: false,
+        password_slot: Some(planted),
+        recovery_slot: opened.header.slots.recovery.clone(),
+        master: &opened.master,
+        vault: &opened.vault,
+        db_file: &opened.db_file,
+    })
+    .unwrap();
+    std::fs::write(&crafted, bytes).unwrap();
+
+    let device = Arc::new(FakeDevice::new(Some(DeviceKind::WindowsHello), true));
+    let mut o = options(dir_b.path(), native());
+    o.device = Box::new(SharedDevice(device.clone()));
+    o.desktop = Arc::new(FakeDesktop::new(vec![Some(crafted)]));
+    let b = CoreService::open(o).unwrap();
+    call(&b, "auth.setup", json!({ "mode": "device" })).unwrap();
+    let token = call(&b, "transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+    let done = call(&b, "transfer.import", json!({ "token": token, "recoveryKey": recovery })).unwrap();
+    assert_eq!((done["status"]["mode"].as_str(), done["status"]["backupPassword"].as_bool()), (Some("device"), Some(false)));
+    // The planted password does not reauth (the device says no) and does not unlock.
+    device.set(Some(DeviceKind::WindowsHello), false);
+    assert_eq!(call(&b, "auth.newRecoveryKey", json!({ "current": PLANTED })).unwrap_err().code, "auth.device_failed");
+    call(&b, "auth.lock", json!({})).unwrap();
+    assert_eq!(call(&b, "auth.unlock", json!({ "password": PLANTED })).unwrap_err().code, "auth.wrong_mode");
+    assert_eq!(call(&b, "auth.status", json!({})).unwrap()["backupPassword"], false);
 }
 
 #[test]

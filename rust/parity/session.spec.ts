@@ -12,7 +12,9 @@
 // more than 30 days ahead is refused, and the throttle never waits longer than its own delay when the last failure is dated
 // in the future. Scripts here only use dates the app itself writes, except the one test that states the difference.
 // Rust-only feature the reference lacks: the backup password of a passwordless account (`auth.setBackupPassword` and
-// friends, `backupPassword` in the status). No script uses it; `mask()` leaves the status field out.
+// friends, `backupPassword` in the status). No script uses it; `mask()` checks the status field is false and leaves it out.
+// A password sent to a passwordless account without a backup password: Rust answers auth.wrong_mode (no prompt, nothing
+// counted); the TypeScript shows the device prompt. No script does this.
 // A script may carry `lastAuth` (the prefs hint): only the Rust side uses it, to keep a device account sealed until the
 // device check. The TypeScript opens the account at start; the results must be the same either way.
 import { execFileSync } from 'node:child_process'
@@ -215,6 +217,7 @@ function mask(results: StepResult[]): unknown {
     // The reference still reports the Phase 1 key file (`legacyData`); Finora has no such file and no such field.
     delete data.legacyData
     // Rust app only: a passwordless account can also hold a backup password; the reference has no such thing.
+    expect(data.backupPassword ?? false).toBe(false)
     delete data.backupPassword
     if ('recoveryKey' in data) {
       expect(data.recoveryKey).toMatch(RECOVERY_RE)

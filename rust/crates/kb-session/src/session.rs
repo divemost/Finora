@@ -594,9 +594,30 @@ impl<S: Store> Session<S> {
                 return Err(failed("auth.code_required", "Enter the 6-digit code from your authenticator app."));
             }
             if password_given {
-                self.materialize()?;
-                let acc = self.loaded()?;
-                unlock_with_password(&self.crypto(), acc, password.unwrap_or(""), code, opts)?
+                // The copy has no device slot while the password is checked: the master key of the device slot is not in
+                // `self.account` during the slow key derivation, and the password path can never take it from there.
+                let mut local = match &self.account {
+                    AccountState::Sealed { raw, hint } => {
+                        let mut account = self.store.open_raw(raw)?;
+                        account.attempts = further(&account.attempts, &hint.attempts);
+                        account
+                    }
+                    _ => self.loaded()?.clone(),
+                };
+                let device_slot = local.slots.device.take();
+                let outcome = unlock_with_password(&self.crypto(), &local, password.unwrap_or(""), code, opts)?;
+                drop(local);
+                // The account that is saved keeps its device slot.
+                match outcome {
+                    Outcome::Failed { mut account } => {
+                        account.slots.device = device_slot;
+                        Outcome::Failed { account }
+                    }
+                    Outcome::Ok { unlocked, mut account } => {
+                        account.slots.device = device_slot;
+                        Outcome::Ok { unlocked, account }
+                    }
+                }
             } else {
                 self.require_device("Unlock Finora")?;
                 self.materialize()?;

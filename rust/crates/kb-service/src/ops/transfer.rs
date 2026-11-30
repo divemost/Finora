@@ -562,7 +562,12 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 
     // Build the account for this computer. The device seal is added when it is saved.
     let header = &contents.header;
-    let mut slots = Slots { recovery: header.slots.recovery.clone(), password: header.slots.password.clone(), device: None };
+    // A passwordless file never plants a password slot: a crafted one would become a backup password nobody chose.
+    let mut slots = Slots {
+        recovery: header.slots.recovery.clone(),
+        password: header.slots.password.clone().filter(|_| header.mode == FileMode::Password),
+        device: None,
+    };
     let mut mode = match header.mode {
         FileMode::Password => AuthMode::Password,
         FileMode::Device => AuthMode::Device,
