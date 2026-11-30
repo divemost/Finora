@@ -167,7 +167,18 @@
     "reportProblem": "Ein Problem melden",
     "reportProblemHint": "Sieh genau, was ein Bericht enthält. Du entscheidest, ob du ihn speicherst oder auf GitHub meldest.",
     "reportProblemButton": "Bericht erstellen…",
-    "twoFactorOffBody": "Gib den Code ein, den deine Authenticator-App jetzt anzeigt."
+    "twoFactorOffBody": "Gib den Code ein, den deine Authenticator-App jetzt anzeigt.",
+    "backupPassword": "Ersatzpasswort",
+    "backupPasswordHint": "Für den Fall, dass {{name}} nicht funktioniert. Wenn sie eingeschaltet ist, brauchst du auch den Code aus deiner Authenticator-App.",
+    "backupPasswordNew": "Neues Ersatzpasswort",
+    "backupPasswordSet": "Ersatzpasswort festlegen",
+    "backupPasswordChange": "Ersatzpasswort ändern",
+    "backupPasswordRemove": "Ersatzpasswort entfernen",
+    "backupPasswordSaved": "Ersatzpasswort gespeichert.",
+    "backupPasswordRemoved": "Ersatzpasswort entfernt.",
+    "backupPasswordRemoveTitle": "Ersatzpasswort entfernen?",
+    "backupPasswordRemoveBody": "Ohne es können nur {{name}} und dein Wiederherstellungsschlüssel deine Daten öffnen. Wenn {{name}} nicht mehr funktioniert, bleibt nur der Wiederherstellungsschlüssel.",
+    "backupPasswordCurrent": "Dein Ersatzpasswort, falls {{name}} nicht funktioniert"
   },
   "report": {
     "title": "Problembericht",
@@ -196,6 +207,12 @@
     "wrongRecoveryKey": "Dieser Wiederherstellungsschlüssel stimmt nicht.",
     "wrongRecoveryKeyFile": "Dieser Wiederherstellungsschlüssel passt nicht zu dieser Datei.",
     "cantUseDevice": "{{name}} funktioniert nicht? Wiederherstellungsschlüssel verwenden",
-    "totpStep1": "Öffne auf deinem Handy eine Authenticator-App."
+    "totpStep1": "Öffne auf deinem Handy eine Authenticator-App.",
+    "usePasswordInstead": "Doch das Passwort verwenden",
+    "useDeviceInstead": "Stattdessen {{name}} verwenden",
+    "unlockPasswordBody": "Dein Ersatzpasswort funktioniert, wenn {{name}} nicht geht.",
+    "backupPassword": "Ersatzpasswort",
+    "deviceFailedPassword": "Entsperren mit {{name}} hat nicht geklappt. Versuche es erneut oder nutze dein Passwort.",
+    "deviceMissingPassword": "{{name}} ist gerade nicht verfügbar. Nutze stattdessen dein Ersatzpasswort."
   }
 }
