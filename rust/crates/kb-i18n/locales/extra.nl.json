@@ -144,6 +144,12 @@
     "update_checksum": "De gedownloade update komt niet overeen met de controlesom, dus hij is niet geïnstalleerd. Download hem opnieuw.",
     "auth_device_failed": "Ontgrendelen met {{name}} is niet gelukt. Probeer het opnieuw of gebruik je herstelsleutel.",
     "auth_device_unavailable": "{{name}} is op dit moment niet beschikbaar op deze computer. Gebruik je herstelsleutel.",
+    "auth_device_not_present": "{{name}} is niet ingesteld op deze computer. Stel het eerst in via de systeeminstellingen.",
+    "auth_device_not_configured": "{{name}} is niet ingesteld voor je gebruikersaccount. Stel het eerst in via de systeeminstellingen.",
+    "auth_device_disabled": "{{name}} is uitgeschakeld door een beleidsregel op deze computer.",
+    "auth_device_busy": "{{name}} is bezig. Probeer het zo meteen opnieuw.",
+    "auth_device_retries_exhausted": "{{name}} is gestopt na te veel mislukte pogingen. Probeer het later opnieuw.",
+    "auth_no_device": "{{name}} is niet beschikbaar op deze computer.",
     "auth_device_cancelled": "De controle met {{name}} is geannuleerd."
   },
   "toast": {

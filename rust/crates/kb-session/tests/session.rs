@@ -267,6 +267,7 @@ fn a_device_account_is_not_unsealed_before_the_device_check_when_a_hint_is_given
         two_factor: false,
         remembered_until: None,
         attempts: kb_session::account::Attempts { failed: 0, last_failed_at: None },
+        backup_password: false,
     };
     cold.init(Some(hint));
     let status = cold.status();
@@ -463,6 +464,7 @@ fn device_hint(failed: u64) -> Hint {
         two_factor: false,
         remembered_until: None,
         attempts: kb_session::account::Attempts { failed, last_failed_at: (failed > 0).then(|| "2026-09-21T14:13:20.000Z".to_owned()) },
+        backup_password: false,
     }
 }
 
@@ -486,7 +488,7 @@ fn a_stale_device_hint_does_not_lock_out_the_password() {
 }
 
 #[test]
-fn a_password_sent_to_a_real_device_account_still_needs_the_device_check() {
+fn a_password_sent_to_a_device_account_without_a_backup_password_is_refused_and_counts_nothing() {
     let f = Fixture::new();
     let mut s = f.session();
     s.setup(AuthMode::Device, None).unwrap();
@@ -494,10 +496,12 @@ fn a_password_sent_to_a_real_device_account_still_needs_the_device_check() {
     let mut cold = f.session_with(Box::new(FileSeal::new(KEY)));
     cold.init(Some(device_hint(0)));
     f.device.set(Some(DeviceKind::TouchId), false);
-    assert_eq!(cold.unlock(&pw_input(PW)).unwrap_err().code, "auth.device_failed");
+    assert_eq!(cold.unlock(&pw_input(PW)).unwrap_err().code, "auth.wrong_mode");
     assert!(!cold.is_unlocked());
+    assert_eq!(f.account()["attempts"]["failed"], 0);
+    assert_eq!(f.device.asked(), ["Set up Finora"], "no prompt for a password the account cannot take");
     f.device.set(Some(DeviceKind::TouchId), true);
-    cold.unlock(&pw_input(PW)).unwrap();
+    cold.unlock(&UnlockInput::default()).unwrap();
 }
 
 #[test]

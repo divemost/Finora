@@ -60,6 +60,7 @@ impl FixtureService {
         status["state"] = json!(config.state);
         status["mode"] = json!(if config.state == "setup" { Value::Null } else { json!(config.mode) });
         status["device"] = json!(config.device);
+        status["backupPassword"] = json!(false);
         Ok(Self {
             answers,
             summary_month,

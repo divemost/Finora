@@ -46,6 +46,7 @@ fn hint(v: &Value) -> Option<Hint> {
             failed: v["attempts"]["failed"].as_u64().unwrap_or(0),
             last_failed_at: v["attempts"]["lastFailedAt"].as_str().map(str::to_owned),
         },
+        backup_password: v["backupPassword"].as_bool().unwrap_or(false),
     })
 }
 

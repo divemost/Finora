@@ -173,6 +173,12 @@
     "update_checksum": "The downloaded update does not match its checksum, so it was not installed. Download it again.",
     "auth_device_failed": "Couldn’t unlock with {{name}}. Try again, or use your recovery key.",
     "auth_device_unavailable": "{{name}} isn’t available on this computer right now. Use your recovery key.",
+    "auth_device_not_present": "{{name}} isn’t set up on this computer. Set it up in your system settings first.",
+    "auth_device_not_configured": "{{name}} isn’t set up for your user account. Set it up in your system settings first.",
+    "auth_device_disabled": "{{name}} is turned off by a policy on this computer.",
+    "auth_device_busy": "{{name}} is busy. Try again in a moment.",
+    "auth_device_retries_exhausted": "{{name}} stopped after too many failed attempts. Try again later.",
+    "auth_no_device": "{{name}} isn’t available on this computer.",
     "auth_device_cancelled": "The {{name}} check was cancelled."
   },
   "report": {

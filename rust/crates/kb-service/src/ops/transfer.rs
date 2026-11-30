@@ -214,7 +214,8 @@ pub(crate) fn encode_current_leaving_out(worker: &mut crate::Worker, kind: Trans
         schema_version,
         mode,
         two_factor: account.two_factor,
-        password_slot: account.slots.password.clone(),
+        // A passwordless account's backup password never leaves the computer: its exports open with the recovery key.
+        password_slot: account.slots.password.clone().filter(|_| account.mode == AuthMode::Password),
         recovery_slot: account.slots.recovery.clone(),
         master,
         vault,
