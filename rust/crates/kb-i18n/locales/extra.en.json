@@ -134,7 +134,16 @@
   },
   "settings": {
     "shownForAWhile": "Shown for 10 seconds",
-    "ibanPlaceholder": "e.g. BE68 5390 0754 7034"
+    "ibanPlaceholder": "e.g. BE68 5390 0754 7034",
+    "log": "Log",
+    "logHint": "What happened recently on this computer, with personal details taken out. Nothing is sent anywhere.",
+    "openLogFolder": "Open log folder",
+    "saveLog": "Save log…",
+    "logSaved": "Log saved.",
+    "logFolderFailed": "Couldn’t open the log folder.",
+    "reportProblem": "Report a problem",
+    "reportProblemHint": "See exactly what a report contains. You choose whether to save it or report it on GitHub.",
+    "reportProblemButton": "Create report…"
   },
   "import": {
     "needAccount": "Add the account these transactions belong to first."
@@ -161,5 +170,19 @@
     "webdav_too_large": "The WebDAV server sent a file that is much too large. Check the folder and try again.",
     "update_bad_file": "The update file is not where the app put it, so it was not installed. Download it again.",
     "update_checksum": "The downloaded update does not match its checksum, so it was not installed. Download it again."
+  },
+  "report": {
+    "title": "Problem report",
+    "intro": "This is everything the report contains. Nothing is sent by itself.",
+    "public": "Reports on GitHub are public. The report contains no amounts, account numbers or names.",
+    "what": "What happened? (optional)",
+    "whatWarning": "Don’t type names, account numbers or passwords.",
+    "contents": "Contents of the report",
+    "save": "Save report…",
+    "github": "Report on GitHub",
+    "action": "Report",
+    "reportThis": "Report this problem",
+    "saved": "Report saved. Attach it to your report on GitHub.",
+    "openFailed": "Couldn’t open the browser."
   }
 }

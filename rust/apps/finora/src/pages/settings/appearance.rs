@@ -181,6 +181,7 @@ impl Ctl {
     /// page and the Overview again.
     fn apply_language(&self, ui: &App, code: &str) {
         self.cat.set_language(code);
+        self.set_report_texts(ui);
         let tx = ui.global::<Tx>();
         tx.set_rev(tx.get_rev() + 1);
         ui.set_window_title(s(self.cat.t("app.name")));

@@ -474,10 +474,15 @@ impl CoreService {
             .name(format!("kb-job {op}"))
             .spawn(move || {
                 let _guard = guard;
-                let locked = ctx.with_core({
-                    let name = name.clone();
-                    move |worker| locked_refusal(&name, worker.session.is_unlocked())
-                });
+                // Finora's own operations of the log and the report work on the error screens too.
+                let locked = if crate::ops::is_own(&name) {
+                    Ok(None)
+                } else {
+                    ctx.with_core({
+                        let name = name.clone();
+                        move |worker| locked_refusal(&name, worker.session.is_unlocked())
+                    })
+                };
                 let result = match locked {
                     Ok(Some(refusal)) => Err(refusal),
                     Ok(None) => handler(&ctx, input),

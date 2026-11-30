@@ -1,0 +1,147 @@
+// The problem report (ReportDialog.tsx): what the report holds is shown in full, read-only, before anything is saved or opened on
+// GitHub, and it follows what the person writes under "What happened?". The dialog sits at the root of the window, so it opens
+// from the Lock screen, a toast, an error line and Settings alike. In a small window the text scrolls and the buttons stay in
+// view; the keyboard focus brings a field into view.
+import { Theme, Label, Button, Field, TextArea, Modal, Scrollbar } from "@kb-ui";
+import { Tx } from "tx.slint";
+
+export global ReportState {
+    in-out property <bool> open: false;
+    // "What happened?" (the person's own words; they stay in the report file and never go into the GitHub address).
+    in-out property <string> what;
+    // The whole text of the report as it stands.
+    in property <string> preview;
+    // Why the report could not be made or saved.
+    in property <string> failure;
+    callback edited();
+    callback save();
+    callback github();
+    callback close();
+}
+
+export component ReportDialog inherits Modal {
+    open: true;
+    title: Tx.tr("report.title");
+    dialog-description: Tx.tr("report.intro") + " " + Tx.tr("report.public");
+    dirty: ReportState.what != "";
+    dialog-width: min(640px, root.width - 48px);
+    // The window less the room round the dialog, its header (50px), its padding (32px), the gap and the buttons (36px).
+    property <length> room: max(root.height - 48px - 2px - 50px - 32px - 16px - 36px, 120px);
+    property <length> inner-height: inner.preferred-height;
+
+    close-requested => {
+        ReportState.close();
+    }
+    opened => {
+        what-field.focus();
+    }
+
+    // Moves the scrolled text so that a control that took the focus is in view.
+    function reveal(top: length, height: length) {
+        if (top < -body.content-y) {
+            body.content-y = -top;
+        } else if (top + height > -body.content-y + body.height) {
+            body.content-y = -(top + height - body.height);
+        }
+    }
+
+    VerticalLayout {
+        spacing: 16px;
+        Rectangle {
+            height: min(root.inner-height, root.room);
+            body := Flickable {
+                width: parent.width;
+                height: parent.height;
+                content-height: root.inner-height;
+                interactive: false;
+                inner := VerticalLayout {
+                    width: parent.width - 14px;
+                    spacing: 12px;
+                    Label {
+                        text: Tx.tr("report.intro");
+                        font-size: Theme.fs-ui;
+                        lh: Theme.lh-ui;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                    Label {
+                        text: Tx.tr("report.public");
+                        font-size: Theme.fs-ui;
+                        lh: Theme.lh-ui;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                    what-box := Field {
+                        label: Tx.tr("report.what");
+                        hint: Tx.tr("report.whatWarning");
+                        what-field := TextArea {
+                            rows: 3;
+                            text <=> ReportState.what;
+                            label: Tx.tr("report.what");
+                            description: Tx.tr("report.whatWarning");
+                            edited(t) => {
+                                ReportState.edited();
+                            }
+                            changed has-focus => {
+                                if (self.has-focus) {
+                                    root.reveal(what-box.y, what-box.height);
+                                }
+                            }
+                        }
+                    }
+                    if ReportState.failure != "": Label {
+                        text: ReportState.failure;
+                        font-size: Theme.fs-ui;
+                        lh: Theme.lh-ui;
+                        color: Theme.negative;
+                        wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                        accessible-live-region: assertive;
+                    }
+                    preview-box := TextArea {
+                        rows: 10;
+                        mono: true;
+                        read-only: true;
+                        text: ReportState.preview;
+                        label: Tx.tr("report.contents");
+                        changed has-focus => {
+                            if (self.has-focus) {
+                                root.reveal(self.y, self.height);
+                            }
+                        }
+                    }
+                }
+            }
+            Scrollbar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content-height: root.inner-height;
+                visible-height: body.height;
+                content-y <=> body.content-y;
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button {
+                text: Tx.tr("report.save");
+                clicked => {
+                    ReportState.save();
+                }
+            }
+            Button {
+                text: Tx.tr("report.github");
+                variant: "primary";
+                clicked => {
+                    ReportState.github();
+                }
+            }
+            Button {
+                text: Tx.tr("modal.close");
+                clicked => {
+                    root.request-close();
+                }
+            }
+        }
+    }
+}

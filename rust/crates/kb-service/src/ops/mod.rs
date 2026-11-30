@@ -14,6 +14,7 @@ mod export;
 mod mcp_bridge;
 mod mcp_setup;
 mod pdf;
+mod report;
 mod report_pdf;
 mod sync;
 mod transfer;
@@ -22,6 +23,7 @@ mod update;
 pub use backup::OsZone;
 pub(crate) use backup::{run_auto_backup_if_due, run_auto_backup_sync};
 pub(crate) use pdf::PdfReader;
+pub(crate) use report::OWN_OPS;
 pub(crate) use sync::run_round as run_sync_round;
 pub(crate) use transfer::clear_picked;
 pub(crate) use update::UpdateState;
@@ -38,6 +40,7 @@ pub fn table() -> ServiceTable {
     mcp_bridge::register(&mut table);
     mcp_setup::register(&mut table);
     pdf::register(&mut table);
+    report::register(&mut table);
     report_pdf::register(&mut table);
     sync::register(&mut table);
     transfer::register(&mut table);
@@ -46,6 +49,13 @@ pub fn table() -> ServiceTable {
 }
 
 /// The operations the service answers itself, without kb-core: `app.*` (answered ahead of the session in `core_service.rs`)
-/// and the registered ones. The contract test counts them together with the kb-core and `auth.*` operations.
-pub static SERVICE_OPS: LazyLock<Vec<&'static str>> =
-    LazyLock::new(|| ["app.info", "app.ready", "app.milestone", "app.restart"].into_iter().chain(table().names()).collect());
+/// and the registered ones of the contract. The contract test counts them together with the kb-core and `auth.*` operations;
+/// Finora's own operations (`OWN_OPS`) are not in the contract and so not here.
+pub static SERVICE_OPS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    ["app.info", "app.ready", "app.milestone", "app.restart"].into_iter().chain(table().names().filter(|n| !is_own(n))).collect()
+});
+
+/// Whether `op` is one of Finora's own operations, which are outside the contract (and work while the app is locked).
+pub(crate) fn is_own(op: &str) -> bool {
+    OWN_OPS.contains(&op)
+}

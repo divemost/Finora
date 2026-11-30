@@ -1,6 +1,6 @@
 // Lock (pages/auth/Lock.tsx), Setup (pages/auth/Setup.tsx, skeleton) and the loading view that replaces the Lock card
 // after an unlock (plan, section 5). All words come from `Tx` or from properties the owner fills in.
-import { Theme, Icons, Icon, Label, Button, Field, PasswordInput, Input, CodeInput, Checkbox, ProgressBar } from "@kb-ui";
+import { Theme, Icons, Icon, Label, Button, ReportLink, ErrorReport, Field, PasswordInput, Input, CodeInput, Checkbox, ProgressBar } from "@kb-ui";
 import { Tx } from "tx.slint";
 import { AuthLayout, AuthCard, LinkText, Choice, StrengthMeter, RuleRow } from "parts.slint";
 import { RecoveryPanel, TotpPanel, QrRun } from "panels.slint";
@@ -47,6 +47,9 @@ export component LockScreen inherits AuthLayout {
         body: root.cant-open;
         VerticalLayout {
             spacing: 8px;
+            if ErrorReport.code-in(root.cant-open) != "": ReportLink {
+                text: root.cant-open;
+            }
             Wide {
                 Button {
                     width: parent.width;
@@ -124,6 +127,9 @@ export component LockScreen inherits AuthLayout {
                 accessible-role: AccessibleRole.text;
                 accessible-live-region: assertive;
             }
+            if ErrorReport.code-in(root.error) != "": ReportLink {
+                text: root.error;
+            }
             if root.throttle != "" && root.error == "": Label {
                 text: root.throttle;
                 font-size: Theme.fs-ui;
@@ -196,6 +202,9 @@ export component LockScreen inherits AuthLayout {
                 wrap: word-wrap;
                 accessible-role: AccessibleRole.text;
                 accessible-live-region: assertive;
+            }
+            if ErrorReport.code-in(root.error) != "": ReportLink {
+                text: root.error;
             }
             HorizontalLayout {
                 alignment: end;
@@ -383,6 +392,9 @@ export component SetupScreen inherits AuthLayout {
                     wrap: word-wrap;
                     accessible-role: AccessibleRole.text;
                     accessible-live-region: assertive;
+                }
+                if ErrorReport.code-in(root.error) != "": ReportLink {
+                    text: root.error;
                 }
                 Wide {
                     Button {

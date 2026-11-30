@@ -24,6 +24,7 @@ mod local_time;
 mod ops;
 mod paths;
 mod prefs_store;
+pub mod report;
 mod sync_scheduler;
 
 pub use backup_scheduler::BackupTiming;

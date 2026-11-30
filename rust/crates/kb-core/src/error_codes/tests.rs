@@ -88,3 +88,15 @@ fn every_raised_code_is_registered() {
     let missing: Vec<&String> = found.iter().filter(|c| public(c) == UNREGISTERED).collect();
     assert!(missing.is_empty(), "raised codes without a number in error_codes.json: {missing:?}");
 }
+
+#[test]
+fn a_public_code_is_found_in_an_error_text() {
+    assert!(is_public("AUTH-013") && is_public("GEN-000") && !is_public("AUTH-999"));
+    assert_eq!(code_in("Something went wrong.\nCode: AUTH-013"), Some("AUTH-013"));
+    assert_eq!(code_in("(GEN-001)"), Some("GEN-001"));
+    // Not registered, not a code, or part of a longer word.
+    assert_eq!(code_in("UTF-800 and nothing else"), None);
+    assert_eq!(code_in("XAUTH-013 AUTH-0133 AUTH-01"), None);
+    assert_eq!(code_in("AUTH-999 then AUTH-013"), Some("AUTH-013"));
+    assert_eq!(code_in(""), None);
+}

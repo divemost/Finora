@@ -1,0 +1,45 @@
+// The "Report" button after an error text that carries a public code (`AUTH-013`). The design system does not know the
+// report itself: the app answers `code-in` (the code in a text, or "") and `open` (shows its report dialog), and fills in the
+// two texts. Without an app the callbacks answer nothing and no button is drawn.
+import { Button } from "button.slint";
+
+export global ErrorReport {
+    in-out property <string> label: "Report";
+    in-out property <string> description: "Report this problem";
+    // The first public code written in the text, or "".
+    pure callback code-in(string) -> string;
+    callback open(string);
+    // Goes up each time the report dialog closes: the button that opened it takes the focus back.
+    in-out property <int> closed: 0;
+}
+
+// Under an error text: a small button when the text has a code. Place it right after the text.
+export component ReportLink inherits Rectangle {
+    in property <string> text;
+    property <string> code: ErrorReport.code-in(root.text);
+    // This button opened the dialog and waits for the focus to come back.
+    property <bool> waiting: false;
+    property <int> closed: ErrorReport.closed;
+    visible: root.code != "";
+    height: root.code != "" ? btn.height : 0px;
+    changed closed => {
+        if (root.waiting) {
+            root.waiting = false;
+            btn.focus();
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        btn := Button {
+            text: ErrorReport.label;
+            description: ErrorReport.description;
+            variant: "ghost";
+            small: true;
+            enabled: root.code != "";
+            clicked => {
+                root.waiting = true;
+                ErrorReport.open(root.code);
+            }
+        }
+    }
+}
