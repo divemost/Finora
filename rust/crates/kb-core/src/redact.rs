@@ -105,6 +105,7 @@ struct Rules {
     path: Vec<Branch>,
     file: Regex,
     email: Regex,
+    password: Vec<Branch>,
     sk: Regex,
     bearer: Regex,
     recovery: Regex,
@@ -115,6 +116,7 @@ struct Rules {
     number: Regex,
     amount: Vec<Branch>,
     digits: Regex,
+    groups: Vec<Branch>,
 }
 
 fn rules() -> &'static Rules {
@@ -133,8 +135,10 @@ fn rules() -> &'static Rules {
         );
         // Four letters or digits with at least one digit (the look-ahead of the IBAN groups).
         let group = "(?:[0-9][A-Za-z0-9]{3}|[A-Za-z][0-9][A-Za-z0-9]{2}|[A-Za-z]{2}[0-9][A-Za-z0-9]|[A-Za-z]{3}[0-9])";
+        // One to three letters or digits with at least one digit (the short last group of an IBAN).
+        let short = "(?:[0-9][A-Za-z0-9]{2}|[A-Za-z][0-9][A-Za-z0-9]|[A-Za-z]{2}[0-9]|[0-9][A-Za-z0-9]|[A-Za-z][0-9]|[0-9])";
         let iban = format!(
-            "(?-u:\\b)[A-Za-z]{{2}}[0-9]{{2}}[ .-]?[A-Za-z0-9]{{4}}(?:[ .-]?{group}){{1,6}}[A-Za-z0-9]{{0,3}}(?:$|(?P<t>[^A-Za-z0-9]))"
+            "(?-u:\\b)[A-Za-z]{{2}}[ .-]?[0-9]{{2}}[ .-]?[A-Za-z0-9]{{4}}(?:[ .-]?{group}){{1,6}}(?:[ .-]?{short})?(?:$|(?P<t>[^A-Za-z0-9]))"
         );
         Rules {
             quoted: vec![
@@ -158,6 +162,10 @@ fn rules() -> &'static Rules {
             hex: build(r"(?-u:\b)(?i-u:[0-9a-f]{20,})(?-u:\b)"),
             base64: build(r"[A-Za-z0-9+/]{20,}={0,2}"),
             iban: vec![Branch::new(&iban)],
+            password: vec![Branch::after(
+                "(?i)(password|wachtwoord|passwort|mot de passe|contraseña|senha|pin)(\\s*[:=]\\s*|\\s+is\\s+)\\S+",
+                char::is_alphabetic,
+            )],
             number: build(r"[0-9](?:[ -]?[0-9]){12,}"),
             amount: vec![
                 Branch::new(&format!(r"(?:{sign}|(?-u:\b){currency})\s?[0-9]+(?:[.,][0-9]+)*")),
@@ -166,6 +174,7 @@ fn rules() -> &'static Rules {
                 Branch::after(r"[0-9]+[.,][0-9]{2}(?:$|(?P<t>[^0-9.,]|[.,](?:$|[^0-9])))", |c| c.is_ascii_digit() || c == '.'),
             ],
             digits: build(r"[0-9]{4,}"),
+            groups: vec![Branch::after(r"[0-9]{1,4}(?:[ .][0-9]{1,4})+(?:$|(?P<t>[^0-9]))", |c| c.is_ascii_digit() || c == '.' || c == ',')],
         }
     })
 }
@@ -260,7 +269,10 @@ impl Redactor {
         out = r.home.replace_all(&out, |c: &Captures| format!("~{}", c.name("c").map_or("", |m| m.as_str()))).into_owned();
         out = replace_scan(&out, &r.path, |c| format!("[file]{}", c.get(1).map_or("", |m| m.as_str())));
         out = r.file.replace_all(&out, "[file]$1").into_owned();
-        for (re, to) in [(&r.email, "[email]"), (&r.sk, "[secret]"), (&r.bearer, "[secret]"), (&r.recovery, "[secret]")] {
+        out = only(&r.email, &out, "[email]");
+        // The word after "password:", "wachtwoord is", "pin =" and the like.
+        out = replace_scan(&out, &r.password, |c| format!("{}{}[secret]", &c[1], &c[2]));
+        for (re, to) in [(&r.sk, "[secret]"), (&r.bearer, "[secret]"), (&r.recovery, "[secret]")] {
             out = only(re, &out, to);
         }
         for re in [&r.base32, &r.hex] {
@@ -282,6 +294,16 @@ impl Redactor {
         out = only(&r.number, &out, "[number]");
         out = replace_scan(&out, &r.amount, |_| "[n]".into());
         out = only(&r.digits, &out, "[n]");
+        // A number written in groups ("123 456", "12.34.56.789") is a number when it has 6 or more digits.
+        out = replace_scan(&out, &r.groups, |c| {
+            let end = match_end(c) - c.get(0).map_or(0, |m| m.start());
+            let m = &c[0][..end];
+            if m.bytes().filter(u8::is_ascii_digit).count() >= 6 {
+                "[number]".to_owned()
+            } else {
+                m.to_owned()
+            }
+        });
         cut(&out, max).to_owned()
     }
 }

@@ -366,6 +366,88 @@
       "forbidden": [
         "JBSWY3"
       ]
+    },
+    {
+      "name": "iban with a short last group after a space",
+      "input": "Pay NL91 ABNA 0417 1643 00 now",
+      "expected": "Pay [iban] now",
+      "forbidden": [
+        "1643",
+        "ABNA"
+      ]
+    },
+    {
+      "name": "iban with the country split off",
+      "input": "Pay NL 91 ABNA 0417 1643 00 now",
+      "expected": "Pay [iban] now",
+      "forbidden": [
+        "0417",
+        "ABNA"
+      ]
+    },
+    {
+      "name": "two-step code in groups",
+      "input": "Code 123 456 refused",
+      "expected": "Code [number] refused",
+      "forbidden": [
+        "123 456"
+      ]
+    },
+    {
+      "name": "citizen number in groups",
+      "input": "Number 123 456 789 unknown",
+      "expected": "Number [number] unknown",
+      "forbidden": [
+        "456",
+        "789"
+      ]
+    },
+    {
+      "name": "number in dotted groups",
+      "input": "Id 12.34.56.789 unknown",
+      "expected": "Id [number] unknown",
+      "forbidden": [
+        "34.56"
+      ]
+    },
+    {
+      "name": "short groups stay",
+      "input": "Version 1.2.3 and 12 34",
+      "expected": "Version 1.2.3 and 12 34",
+      "forbidden": []
+    },
+    {
+      "name": "password with a colon",
+      "input": "password: hunter2 refused",
+      "expected": "password: [secret] refused",
+      "forbidden": [
+        "hunter2"
+      ]
+    },
+    {
+      "name": "wachtwoord is",
+      "input": "Mijn wachtwoord is geheim123 ok",
+      "expected": "Mijn wachtwoord is [secret] ok",
+      "forbidden": [
+        "geheim123"
+      ]
+    },
+    {
+      "name": "pin with equals",
+      "input": "pin=7391 wrong",
+      "expected": "pin=[secret] wrong",
+      "forbidden": [
+        "7391"
+      ]
+    },
+    {
+      "name": "contraseña and mot de passe",
+      "input": "contraseña: abc y mot de passe: def",
+      "expected": "contraseña: [secret] y mot de passe: [secret]",
+      "forbidden": [
+        "abc",
+        "def"
+      ]
     }
   ]
 }

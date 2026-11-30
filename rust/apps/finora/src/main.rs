@@ -184,6 +184,10 @@ fn run(args: &[String]) {
     let default_ready = default_dir.as_deref().is_some_and(kb_service::os_seal_available);
     let kind = pick_service(args, env_dir, default_ready).unwrap_or_else(|e| fail(&e));
     if default_dir.is_some() && !default_ready && arg(args, "--service").is_none() && !FIXTURE_FLAGS.iter().any(|f| flag(args, f)) {
+        // The one start error that knows its data folder before the folder is picked: it still goes into startup.log.
+        if let (None, Some(dir)) = (&log_file, &default_dir) {
+            log::attach(log::default_path(dir));
+        }
         fail(NO_KEY_STORE);
     }
     // The fixtures keep their own folder: they must never write into the data of the real service.
