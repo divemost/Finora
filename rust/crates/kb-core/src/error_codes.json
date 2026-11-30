@@ -51,6 +51,7 @@
   "auth.weak_password": "AUTH-026",
   "auth.wrong_mode": "AUTH-027",
   "auth.wrong_password": "AUTH-028",
+  "auth.device_cancelled": "AUTH-029",
   "backup.folder_missing": "BAK-001",
   "backup.no_folder": "BAK-002",
   "backup.not_found": "BAK-003",

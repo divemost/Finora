@@ -22,9 +22,15 @@
   },
   "errors": {
     "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Revisar saldo en la página Cuentas.",
-    "sync_bad_change": "Un archivo de sincronización contiene un cambio que esta versión no puede leer. Actualiza la aplicación en todas tus computadoras e inténtalo de nuevo."
+    "sync_bad_change": "Un archivo de sincronización contiene un cambio que esta versión no puede leer. Actualiza la aplicación en todas tus computadoras e inténtalo de nuevo.",
+    "auth_device_unavailable": "{{name}} no está disponible ahora mismo en esta computadora. Usa tu clave de recuperación."
   },
   "settings": {
     "logHint": "Lo que pasó hace poco en esta computadora, sin datos personales. No se envía nada."
+  },
+  "auth": {
+    "codeHintImport": "El código de 6 dígitos de tu app de autenticación, el mismo que usas en la computadora de la que proviene este archivo.",
+    "codeLost": "¿Perdiste el teléfono? Usa la clave de recuperación",
+    "rememberComputer": "No pedir el código en esta computadora durante 30 días"
   }
 }

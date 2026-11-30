@@ -2,6 +2,20 @@
 use kb_i18n::{Catalog, LANGUAGES};
 
 const KEYS: &[&str] = &[
+    "auth.code",
+    "auth.codeHint",
+    "auth.codeHintImport",
+    "auth.codeLost",
+    "auth.rememberComputer",
+    "auth.wrongPasswordOrCode",
+    "auth.wrongCode",
+    "auth.wrongCodeSetup",
+    "auth.wrongPassword",
+    "auth.wrongRecoveryKey",
+    "auth.wrongRecoveryKeyFile",
+    "auth.cantUseDevice",
+    "auth.totpStep1",
+    "settings.twoFactorOffBody",
     "nav.currentPage",
     "accounts.checkBalanceNamed",
     "accounts.updateValueNamed",

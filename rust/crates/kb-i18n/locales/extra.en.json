@@ -143,7 +143,8 @@
     "logFolderFailed": "Couldn’t open the log folder.",
     "reportProblem": "Report a problem",
     "reportProblemHint": "See exactly what a report contains. You choose whether to save it or report it on GitHub.",
-    "reportProblemButton": "Create report…"
+    "reportProblemButton": "Create report…",
+    "twoFactorOffBody": "Enter the code your authenticator app shows now."
   },
   "import": {
     "needAccount": "Add the account these transactions belong to first."
@@ -169,7 +170,10 @@
     "sync_failed": "Syncing failed. The app will try again.",
     "webdav_too_large": "The WebDAV server sent a file that is much too large. Check the folder and try again.",
     "update_bad_file": "The update file is not where the app put it, so it was not installed. Download it again.",
-    "update_checksum": "The downloaded update does not match its checksum, so it was not installed. Download it again."
+    "update_checksum": "The downloaded update does not match its checksum, so it was not installed. Download it again.",
+    "auth_device_failed": "Couldn’t unlock with {{name}}. Try again, or use your recovery key.",
+    "auth_device_unavailable": "{{name}} isn’t available on this computer right now. Use your recovery key.",
+    "auth_device_cancelled": "The {{name}} check was cancelled."
   },
   "report": {
     "title": "Problem report",
@@ -184,5 +188,20 @@
     "reportThis": "Report this problem",
     "saved": "Report saved. Attach it to your report on GitHub.",
     "openFailed": "Couldn’t open the browser."
+  },
+  "auth": {
+    "code": "Code from your authenticator app",
+    "codeHint": "The 6-digit code your authenticator app shows. It changes every 30 seconds.",
+    "codeHintImport": "The 6-digit code from your authenticator app, the same one you use on the computer this file comes from.",
+    "codeLost": "Lost your phone? Use the recovery key",
+    "rememberComputer": "Don’t ask for the code on this computer for 30 days",
+    "wrongPasswordOrCode": "The password or code is not right. The code changes every 30 seconds: use the one shown now.",
+    "wrongCode": "That code is not right. Use the one your authenticator app shows now.",
+    "wrongCodeSetup": "That code is not right. Check that the time on your phone is set automatically, then try again.",
+    "wrongPassword": "The password is not right.",
+    "wrongRecoveryKey": "That recovery key is not right.",
+    "wrongRecoveryKeyFile": "This recovery key doesn’t match this file.",
+    "cantUseDevice": "Can’t use {{name}}? Use the recovery key",
+    "totpStep1": "Open an authenticator app on your phone."
   }
 }

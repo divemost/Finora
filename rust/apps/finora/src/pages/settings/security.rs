@@ -1,6 +1,7 @@
 //! Settings -> Security (minimal): change password, passwordless, a new recovery key, two-factor on and off, all through the
-//! `auth.*` operations. Success and failure come as toasts; what the person typed is wiped from the screen after each call.
+//! `auth.*` operations. Success comes as a toast, a failure under the section it belongs to; what the person typed is wiped from the screen after each call.
 use crate::app::{s, with, Ctl};
+use crate::errors::Ctx;
 use crate::{App, Sec, Totp};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -141,14 +142,21 @@ impl Ctl {
                 c.toast("info", c.cat.t("settings.forgotten"));
                 c.refresh_security(ui);
             }
-            Err(e) => c.toast("error", c.error_shown(&e)),
+            Err(e) => c.sec_failed(ui, "two-factor", &c.error_shown(&e)),
         });
+    }
+
+    fn sec_failed(&self, ui: &App, at: &str, text: &str) {
+        let sec = ui.global::<Sec>();
+        sec.set_error_at(s(at));
+        sec.set_error(s(text));
     }
 
     /// What was typed on the page is dropped: after a call, and when the app locks.
     pub(crate) fn clear_security(&self, ui: &App) {
         let sec = ui.global::<Sec>();
         wipe_fields(&sec);
+        sec.set_error(s(""));
         sec.set_view(s("main"));
         sec.set_busy(false);
         let (strength, word, rules) = self.strength_view("");
@@ -166,10 +174,12 @@ impl Ctl {
         op: &'static str,
         input: Value,
         done: &'static str,
+        (ctx, at): (Ctx, &'static str),
         then: impl FnOnce(&Rc<Ctl>, &App, Value) + Send + 'static,
     ) {
         let Some(ui) = self.ui.upgrade() else { return };
         ui.global::<Sec>().set_busy(true);
+        ui.global::<Sec>().set_error(s(""));
         self.run(op, input, move |c, ui, res| {
             let sec = ui.global::<Sec>();
             sec.set_busy(false);
@@ -182,7 +192,7 @@ impl Ctl {
                     then(c, ui, r);
                     c.refresh_security(ui);
                 }
-                Err(e) => c.toast("error", c.error_shown(&e)),
+                Err(e) => c.sec_failed(ui, at, &c.error_shown_in(ctx, &e)),
             }
         });
     }
@@ -199,24 +209,24 @@ impl Ctl {
     fn change_password(self: &Rc<Self>, current: &str, next: &str) {
         let mut input = self.current_input(current);
         input["next"] = json!(next);
-        self.change("auth.changePassword", input, "auth.passwordChanged", |_, _, _| {});
+        self.change("auth.changePassword", input, "auth.passwordChanged", (Ctx::Reauth, "password"), |_, _, _| {});
     }
 
     fn use_passwordless(self: &Rc<Self>, current: &str) {
         let input = self.current_input(current);
-        self.change("auth.usePasswordless", input, "settings.passwordlessOn", |_, _, _| {});
+        self.change("auth.usePasswordless", input, "settings.passwordlessOn", (Ctx::Reauth, "device"), |_, _, _| {});
     }
 
     fn new_recovery_key(self: &Rc<Self>, current: &str) {
         let input = self.current_input(current);
-        self.change("auth.newRecoveryKey", input, "", |c, ui, r| {
+        self.change("auth.newRecoveryKey", input, "", (Ctx::Reauth, "recovery"), |c, ui, r| {
             c.show_recovery(ui, r["recoveryKey"].as_str().unwrap_or(""));
             ui.global::<Sec>().set_view(s("recovery"));
         });
     }
 
     fn totp_disable(self: &Rc<Self>, code: &str) {
-        self.change("auth.totpDisable", json!({ "code": code }), "settings.twoFactorDisabled", |_, _, _| {});
+        self.change("auth.totpDisable", json!({ "code": code }), "settings.twoFactorDisabled", (Ctx::TotpOff, "two-factor"), |_, _, _| {});
     }
 }
 

@@ -23,7 +23,9 @@ pub trait DeviceAuth: Send + Sync {
     fn peek(&self) -> Option<Option<DeviceKind>>;
     /// Waits for the availability check (`deviceAuthKind`).
     fn kind(&self) -> Option<DeviceKind>;
-    /// Shows the OS prompt. `Ok(true)` verified, `Ok(false)` cancelled; other outcomes are `auth.device_*` errors.
+    /// Shows the OS prompt. `Ok(true)` verified; `Ok(false)` did not verify (the session answers `auth.device_failed`).
+    /// A real prompt that was cancelled answers `Err(auth.device_cancelled)`, one that failed or timed out
+    /// `Err(auth.device_failed)`, one that cannot run `Err(auth.device_unavailable)`. The screen shows nothing for a cancel.
     fn verify(&self, reason: &str) -> Result<bool, SessionError>;
 }
 
@@ -40,7 +42,7 @@ impl DeviceAuth for NoDevice {
     }
 
     fn verify(&self, _reason: &str) -> Result<bool, SessionError> {
-        Err(SessionError::new("auth.device_unavailable", "Windows Hello could not be started."))
+        Err(SessionError::new("auth.device_unavailable", "There is no device check on this computer."))
     }
 }
 
@@ -52,18 +54,26 @@ pub struct FakeDevice {
 struct FakeState {
     kind: Option<DeviceKind>,
     verified: bool,
+    /// When set, `verify` fails with this error code instead of answering `verified`.
+    fail_code: Option<String>,
     asked: Vec<String>,
 }
 
 impl FakeDevice {
     pub fn new(kind: Option<DeviceKind>, verified: bool) -> Self {
-        Self { state: Mutex::new(FakeState { kind, verified, asked: Vec::new() }) }
+        Self { state: Mutex::new(FakeState { kind, verified, fail_code: None, asked: Vec::new() }) }
     }
 
     pub fn set(&self, kind: Option<DeviceKind>, verified: bool) {
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
         s.kind = kind;
         s.verified = verified;
+        s.fail_code = None;
+    }
+
+    /// From now on `verify` fails with an error of this code (`auth.device_cancelled`, `auth.device_failed`, …).
+    pub fn fail_with(&self, code: &str) {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).fail_code = Some(code.to_owned());
     }
 
     pub fn asked(&self) -> Vec<String> {
@@ -83,6 +93,9 @@ impl DeviceAuth for FakeDevice {
     fn verify(&self, reason: &str) -> Result<bool, SessionError> {
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
         s.asked.push(reason.to_owned());
+        if let Some(code) = &s.fail_code {
+            return Err(SessionError::new(code, "The device check failed."));
+        }
         Ok(s.verified)
     }
 }

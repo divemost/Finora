@@ -168,7 +168,8 @@ mod imp {
         None
     }
 
-    /// LAError codes (LocalAuthentication/LAError.h) grouped for the log.
+    /// LAError codes (LocalAuthentication/LAError.h) grouped for the log. With the Mac password as a fallback the
+    /// "no Touch ID / none enrolled" answers (-6, -7) no longer happen; only a missing passcode or a lockout is unavailable.
     fn classify(code: isize) -> Outcome {
         match code {
             -2 | -4 | -9 => Outcome::Cancelled, // user cancel, system cancel, app cancel
@@ -196,7 +197,8 @@ mod imp {
                 }
             });
             let why = NSString::from_str(reason);
-            context.evaluatePolicy_localizedReason_reply(LAPolicy::DeviceOwnerAuthenticationWithBiometrics, &why, &reply);
+            // Touch ID, and the Mac password when the fingerprint does not work (or there is no reader).
+            context.evaluatePolicy_localizedReason_reply(LAPolicy::DeviceOwnerAuthentication, &why, &reply);
         }
         // The system shows its own sheet right after this returns; there is no window of ours to look for.
         report(Event::Shown("evaluatePolicy returned (sheet is being shown)".into()));
@@ -277,15 +279,9 @@ impl kb_session::device::DeviceAuth for SessionDevice {
         request(window, reason, report);
         match rx.recv_timeout(std::time::Duration::from_secs(300)) {
             Ok(Outcome::Verified) => Ok(true),
-            Ok(Outcome::Cancelled) => Ok(false),
-            Ok(Outcome::Unavailable) => {
-                let name = match system_kind() {
-                    Some(kb_session::device::DeviceKind::TouchId) => "Touch ID",
-                    _ => "Windows Hello",
-                };
-                Err(SessionError::new("auth.device_unavailable", format!("{name} could not be started.")))
-            }
-            Ok(Outcome::Failed) | Err(_) => Err(SessionError::new("auth.device_failed", "Verification was cancelled or failed.")),
+            Ok(Outcome::Cancelled) => Err(SessionError::new("auth.device_cancelled", "The device check was cancelled.")),
+            Ok(Outcome::Unavailable) => Err(SessionError::new("auth.device_unavailable", "The device check could not be started.")),
+            Ok(Outcome::Failed) | Err(_) => Err(SessionError::new("auth.device_failed", "The device check failed or timed out.")),
         }
     }
 }
