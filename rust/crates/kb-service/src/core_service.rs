@@ -850,10 +850,30 @@ impl Worker {
     fn count_attempt<T>(&mut self, op: &str, result: &Result<T, kb_session::SessionError>) {
         let clean = Attempts { failed: 0, last_failed_at: None };
         match (op, result) {
-            ("auth.unlock" | "auth.unlockRecovery", Err(e)) if e.code == "auth.failed" => {
+            (
+                "auth.unlock"
+                | "auth.unlockRecovery"
+                | "auth.setBackupPassword"
+                | "auth.removeBackupPassword"
+                | "auth.newRecoveryKey"
+                | "auth.changePassword"
+                | "auth.usePasswordless",
+                Err(e),
+            ) if e.code == "auth.failed" => {
                 self.attempts = Attempts { failed: self.attempts.failed + 1, last_failed_at: Some(iso(self.clock.now_ms())) };
             }
-            ("auth.unlock" | "auth.unlockRecovery" | "auth.setup" | "auth.erase", Ok(_)) => self.attempts = clean,
+            (
+                "auth.unlock"
+                | "auth.unlockRecovery"
+                | "auth.setup"
+                | "auth.erase"
+                | "auth.setBackupPassword"
+                | "auth.removeBackupPassword"
+                | "auth.newRecoveryKey"
+                | "auth.changePassword"
+                | "auth.usePasswordless",
+                Ok(_),
+            ) => self.attempts = clean,
             _ => {}
         }
     }
