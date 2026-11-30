@@ -1,6 +1,6 @@
 // The window: Lock, Setup, loading view, welcome or the shell with its pages, over the design system. The screens are bound
 // to the globals of state.slint (generated binding lists, kept in step by hand).
-import { Theme, Session, ToastHost, ToastItem, ToastActionItem, UiText, Rules, DateCheck } from "@kb-ui";
+import { Theme, Session, ToastHost, ToastItem, ToastActionItem, UiText, Rules, DateCheck, ErrorReport, ModalWatch } from "@kb-ui";
 import { Tx } from "tx.slint";
 import { LockScreen, SetupScreen, LoadingScreen } from "auth.slint";
 import { Shell } from "shell.slint";
@@ -28,8 +28,9 @@ import { InsightsState } from "pages/settings/insights.slint";
 import { AssistantSettingsState, AiRow, McpApp } from "pages/settings/assistant.slint";
 import { MemoryState } from "pages/settings/memory.slint";
 import { AboutState } from "pages/settings/about.slint";
+import { ReportDialog, ReportState } from "report.slint";
 import { Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp } from "state.slint";
-export { Theme, Session, UiText, Rules, DateCheck, Tx, ToastItem, ToastActionItem, Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp }
+export { Theme, Session, UiText, Rules, DateCheck, ErrorReport, ModalWatch, ReportState, Tx, ToastItem, ToastActionItem, Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp }
 // The global of every page, section and panel (each is defined in the file of its page).
 export { Sec, SettingsState, WelcomeState, AssistantPanelState, StartState, TransactionsState, BudgetsState, RecurringState, GoalsState, YearState, AccountsState, ImportState }
 export { AccountFormState, AppearanceState, FormatsState, CurrenciesState, BackupsState, TransferState, SyncState, InsightsState, AssistantSettingsState, MemoryState, AboutState }
@@ -288,6 +289,10 @@ export component App inherits Window {
         height: parent.height;
     }
     if root.screen == "shell": SettingsDialogs {
+        width: parent.width;
+        height: parent.height;
+    }
+    if ReportState.open: ReportDialog {
         width: parent.width;
         height: parent.height;
     }

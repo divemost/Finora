@@ -35,7 +35,10 @@ pub(crate) fn open_url(url: &str) -> bool {
 }
 
 pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
-    ui.global::<AboutState>().on_open_notices(|| with(|c| c.open_notices()));
+    let about = ui.global::<AboutState>();
+    about.on_open_notices(|| with(|c| c.open_notices()));
+    about.on_open_log_folder(|| with(|c| c.open_log_folder()));
+    about.on_save_log(|| with(|c| c.save_log()));
 }
 
 /// The page is opened: the version and the data folder come from `app.info`.

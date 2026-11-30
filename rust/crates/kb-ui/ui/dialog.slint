@@ -4,6 +4,17 @@ import { Icon, Label, FocusRing } from "base.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton } from "button.slint";
 import { UiText } from "texts.slint";
+import { ReportLink, ErrorReport } from "error.slint";
+
+// Whether a dialog is open: every open Modal notes the time now and then, and a note younger than a moment means one is. Slint
+// cannot tell when an element goes away, so this is how the app finds out (a toast offers no button while a dialog holds the
+// keyboard focus).
+export global ModalWatch {
+    in-out property <duration> last-seen: -10s;
+    pure public function open() -> bool {
+        return animation-tick() - root.last-seen < 600ms;
+    }
+}
 
 // `Modal` of ui.tsx. The dimmed background swallows clicks and does NOT close the dialog unless `close-on-backdrop`.
 // Escape and the close button close it, or ask first when `dirty` ("Discard what you typed?": Keep editing / Discard;
@@ -18,6 +29,8 @@ import { UiText } from "texts.slint";
 export component Modal inherits Rectangle {
     in property <bool> open;
     in property <string> title;
+    // Read out after the title when the dialog opens.
+    in property <string> dialog-description;
     in property <bool> dismissible: true;
     in property <bool> close-on-backdrop: false;
     in property <bool> dirty: false;
@@ -60,6 +73,7 @@ export component Modal inherits Rectangle {
     }
     function focus-in() {
         if (root.open && !root.demo) {
+            ModalWatch.last-seen = animation-tick();
             if (root.dismissible) {
                 close-btn.focus();
             } else {
@@ -76,6 +90,14 @@ export component Modal inherits Rectangle {
             root.focus-in();
         } else {
             root.asking = false;
+        }
+    }
+
+    Timer {
+        interval: 250ms;
+        running: root.open && !root.demo;
+        triggered => {
+            ModalWatch.last-seen = animation-tick();
         }
     }
 
@@ -125,6 +147,7 @@ export component Modal inherits Rectangle {
                 border-color: Theme.border;
                 accessible-role: groupbox;
                 accessible-label: root.title;
+                accessible-description: root.dialog-description;
 
                 TouchArea { }
                 col := VerticalLayout {
@@ -338,6 +361,9 @@ export component FormDialog inherits Modal {
             accessible-role: text;
             accessible-live-region: assertive;
         }
+        if ErrorReport.code-in(root.error) != "": ReportLink {
+            text: root.error;
+        }
         HorizontalLayout {
             spacing: 8px;
             for action[index] in root.side-actions: Button {
@@ -433,6 +459,8 @@ component ToastCard inherits Elevated {
     property <bool> button-focus: false;
     property <bool> paused: area.has-hover || root.button-hover || root.button-focus;
     property <bool> finished: false;
+    // An error with a button stays until it is closed: there may not be time to reach the button.
+    property <bool> stays: root.tone == "error" && root.action != "";
 
     level: 3;
     height: row.preferred-height + 2px;
@@ -445,7 +473,7 @@ component ToastCard inherits Elevated {
     area := TouchArea { }
     Timer {
         interval: root.lifetime;
-        running: !root.paused && !root.finished;
+        running: !root.paused && !root.finished && !root.stays;
         triggered => {
             root.finished = true;
             root.expired();
@@ -475,7 +503,7 @@ component ToastCard inherits Elevated {
                 wrap: word-wrap;
                 accessible-role: text;
                 accessible-label: root.announce != "" ? root.announce : root.message;
-                accessible-live-region: polite;
+                accessible-live-region: root.tone == "error" ? assertive : polite;
             }
         }
         if root.action != "": VerticalLayout {
@@ -491,6 +519,17 @@ component ToastCard inherits Elevated {
                 }
                 clicked => {
                     root.acted();
+                }
+            }
+        }
+        if root.stays: VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 24px;
+                icon: Icons.x;
+                label: UiText.modal-close;
+                clicked => {
+                    root.expired();
                 }
             }
         }

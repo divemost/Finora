@@ -22,6 +22,7 @@ kb-pdf.workspace = true
 kb-session.workspace = true
 kb-sync.workspace = true
 kb-update.workspace = true
+regex.workspace = true
 rustls.workspace = true
 rustls-platform-verifier = "0.7"
 rusqlite.workspace = true

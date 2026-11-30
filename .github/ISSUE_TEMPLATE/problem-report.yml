@@ -1,0 +1,42 @@
+name: Problem report
+description: Report a problem with Finora. Use "Report a problem" in Settings → About to fill this in.
+title: "Problem"
+labels: ["problem-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports on GitHub are public. The report file contains no amounts, account numbers or names. Read it before you attach it.
+  - type: input
+    id: code
+    attributes:
+      label: Error code
+      description: The code shown with the error, for example AUTH-003.
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Version
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: attach
+    attributes:
+      label: Report file
+      description: Drag the report file you saved into this box.
+      placeholder: Attach the report file you saved.
+    validations:
+      required: false

@@ -74,6 +74,7 @@ pub struct Ctl {
     gate_timer: Timer,
     throttle_timer: Timer,
     device_started: Cell<Option<Instant>>,
+    pub(crate) report: crate::report::ReportCtl,
 }
 
 /// Set when `app.restart` was asked: the event loop ends and the program starts again after the service is stopped.
@@ -134,9 +135,11 @@ impl Ctl {
             gate_timer: Timer::default(),
             throttle_timer: Timer::default(),
             device_started: Cell::new(None),
+            report: Default::default(),
         });
         CTL.with(|c| *c.borrow_mut() = Some(ctl.clone()));
         ctl.wire(ui);
+        ctl.set_report_texts(ui);
         ctl.set_theme(ui, prefs.first_frame_dark());
         ui.global::<ShellState>().set_caption_inset(ctl.cfg.caption_inset);
         ui.global::<ShellState>().set_version_text(ctl.cat.tv("app.versionShort", &[("version", env!("CARGO_PKG_VERSION"))]).into());
@@ -200,6 +203,7 @@ impl Ctl {
         recovery.on_edited(|saved, typed| with(|c| c.recovery_edited(saved, &typed)));
         recovery.on_done(|| with(|c| c.recovery_done()));
         ui.global::<Totp>().on_enable(|code| with(|c| c.totp_enable(&code)));
+        crate::report::wire(self, ui);
         pages::wire_all(self, ui);
         let shell = ui.global::<ShellState>();
         shell.on_go(|page| with(|c| c.go(&page)));
@@ -263,7 +267,15 @@ impl Ctl {
 
     // ---- text helpers ----
 
+    /// A toast. An error with a public code in it offers a "Report" button, unless a dialog is open (it would hold the keyboard
+    /// focus, out of reach of the button).
     pub(crate) fn toast(&self, tone: &str, message: String) {
+        if tone == "error" && !self.dialog_is_open() {
+            if let Some(code) = kb_core::error_codes::code_in(&message).map(str::to_owned) {
+                let action = self.cat.t("report.action");
+                return self.action_toast("error", message, action, move |c| c.open_report(Some(code)));
+            }
+        }
         let id = {
             let mut st = self.state.borrow_mut();
             st.toast_id += 1;
@@ -272,8 +284,9 @@ impl Ctl {
         self.toasts.push(crate::ToastItem { id, tone: tone.into(), message: message.into() });
     }
 
-    /// A toast with a button; `act` runs when the button is pressed (the toast goes away either way).
-    pub(crate) fn action_toast(&self, message: String, action: String, act: impl FnOnce(&Rc<Ctl>) + 'static) {
+    /// A toast with a button; `act` runs when the button is pressed (the toast goes away either way). An error with a button
+    /// stays until it is closed.
+    pub(crate) fn action_toast(&self, tone: &str, message: String, action: String, act: impl FnOnce(&Rc<Ctl>) + 'static) {
         let id = {
             let mut st = self.state.borrow_mut();
             st.toast_id += 1;
@@ -283,7 +296,7 @@ impl Ctl {
         let announce = self.cat.tv("toast.withAction", &[("message", &message), ("action", &action)]);
         self.action_toasts.push(crate::ToastActionItem {
             id,
-            tone: "success".into(),
+            tone: tone.into(),
             message: message.into(),
             action: action.into(),
             announce: announce.into(),

@@ -43,5 +43,36 @@ pub fn all() -> impl Iterator<Item = (&'static str, &'static str)> {
     registry().codes.iter().map(|(k, v)| (*k, *v))
 }
 
+/// Whether `code` is a public code of the registry (or `GEN-000`).
+pub fn is_public(code: &str) -> bool {
+    code == UNREGISTERED || registry().codes.values().any(|n| *n == code)
+}
+
+/// The first public code (`AUTH-013`) written in a text, or `None`: how a screen finds the code line of an error it shows.
+pub fn code_in(text: &str) -> Option<&str> {
+    let bytes = text.as_bytes();
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut start = 0;
+    while start < bytes.len() {
+        // A code is 2 to 4 capital letters, a hyphen and 3 digits, not part of a longer word.
+        let letters = bytes[start..].iter().take_while(|b| b.is_ascii_uppercase()).count();
+        let end = start + letters + 4;
+        if (2..=4).contains(&letters)
+            && (start == 0 || !word(bytes[start - 1]))
+            && bytes.get(start + letters) == Some(&b'-')
+            && end <= bytes.len()
+            && bytes[start + letters + 1..end].iter().all(u8::is_ascii_digit)
+            && bytes.get(end).is_none_or(|b| !word(*b))
+        {
+            let found = &text[start..end];
+            if is_public(found) {
+                return Some(found);
+            }
+        }
+        start += letters.max(1);
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests;

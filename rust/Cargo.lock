@@ -3037,6 +3037,7 @@ dependencies = [
  "kb-sync",
  "kb-update",
  "qrcode",
+ "regex",
  "rusqlite",
  "rustls",
  "rustls-platform-verifier",
