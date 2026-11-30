@@ -64,7 +64,7 @@ impl Harness {
 }
 
 fn denied() -> AppError {
-    AppError::new("auth.failed", "The password is incorrect.")
+    AppError::new("auth.device_failed", "The device check failed.")
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn an_error_toast_with_a_code_offers_report_and_stays_until_closed() {
         hook::pump();
         assert_eq!(h.ui.get_action_toasts().row_count(), 0);
         assert!(h.ui.global::<ReportState>().get_open());
-        assert!(h.ui.global::<ReportState>().get_preview().contains("Code: AUTH-013"), "{}", h.ui.global::<ReportState>().get_failure());
+        assert!(h.ui.global::<ReportState>().get_preview().contains("Code: AUTH-005"), "{}", h.ui.global::<ReportState>().get_failure());
         // While the dialog is open an error is a plain toast: the button would be out of reach.
         h.ctl.toast("error", text);
         assert_eq!((h.ui.get_toasts().row_count(), h.ui.get_action_toasts().row_count()), (1, 0));

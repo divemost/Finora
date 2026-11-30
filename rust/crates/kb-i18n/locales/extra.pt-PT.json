@@ -70,6 +70,7 @@
     "needAccount": "Adicione primeiro a conta a que estes movimentos pertencem."
   },
   "errors": {
+    "codeLine": "Código de erro: {{code}}",
     "valuations_bank_account": "Para uma conta bancária, registe antes o saldo que o seu banco mostra: use Verificar saldo na página Contas.",
     "balance_investment": "Uma conta de investimento tem um valor, não um saldo bancário: use Atualizar valor na página Contas.",
     "assistant_failed": "{{ai}} não conseguiu concluir o pedido. Tente novamente.",

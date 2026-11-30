@@ -121,6 +121,7 @@
     "needAccount": "Füge zuerst das Konto hinzu, zu dem diese Buchungen gehören."
   },
   "errors": {
+    "codeLine": "Fehlercode: {{code}}",
     "valuations_bank_account": "Für ein Bankkonto trägst du stattdessen den Kontostand ein, den deine Bank anzeigt: Nutze Kontostand prüfen auf der Seite Konten.",
     "balance_investment": "Ein Anlagekonto hat einen Wert, keinen Kontostand bei der Bank: Nutze Wert aktualisieren auf der Seite Konten.",
     "assistant_failed": "{{ai}} konnte die Anfrage nicht abschließen. Versuche es erneut.",

@@ -32,6 +32,26 @@ export global Session {
     in-out property <int> hide-secrets: 0;
 }
 
+// True while a PressTarget (a button, a link, the eye of a password field) has the keyboard focus: a dialog that submits on
+// Enter leaves Enter to it. A text field clears it when it takes the focus, so a focused control that went away cannot
+// leave it set.
+export global PressFocus {
+    in-out property <bool> on: false;
+}
+
+// Where the control that took the keyboard focus last is (window coordinates): a scrolling screen brings it into view.
+export global FocusAt {
+    out property <length> top;
+    out property <length> bottom;
+    // Counts up on every focus change that reports a place.
+    out property <int> seq: 0;
+    public function note(y: length, h: length) {
+        root.top = y;
+        root.bottom = y + h;
+        root.seq += 1;
+    }
+}
+
 export global Keys {
     // Space and Enter activate a focused button, as in a browser.
     pure public function activates(e: KeyEvent) -> bool {
@@ -60,9 +80,23 @@ export component Pressable inherits FocusScope {
     callback down-changed(bool);
     // First look at a key: return true to take it (arrow keys of a group). Space and Enter come after.
     callback key(KeyEvent) -> bool;
+    // Enter is this control's own (a button, a link): a dialog that submits on Enter leaves it alone.
+    in property <bool> takes-enter: false;
     property <bool> space-down;
 
     focus-on-click: false;
+    // The focus callbacks, not `changed has-focus`: a change handler runs later than the key that follows the focus change.
+    focus-gained => {
+        if (root.takes-enter) {
+            PressFocus.on = true;
+        }
+        FocusAt.note(root.absolute-position.y, root.height);
+    }
+    focus-lost => {
+        if (root.takes-enter) {
+            PressFocus.on = false;
+        }
+    }
     key-pressed(e) => {
         if (!root.enabled) {
             return reject;
@@ -125,6 +159,7 @@ export component PressTarget inherits Pressable {
     accessible-label: root.label;
     accessible-description: root.description;
     accessible-enabled: root.enabled;
+    takes-enter: true;
     accessible-action-default => {
         if (root.enabled) {
             root.activated();

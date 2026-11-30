@@ -121,6 +121,7 @@
     "needAccount": "Ajoutez d’abord le compte auquel ces opérations appartiennent."
   },
   "errors": {
+    "codeLine": "Code d’erreur : {{code}}",
     "valuations_bank_account": "Pour un compte bancaire, enregistrez plutôt le solde affiché par votre banque : utilisez Vérifier le solde sur la page Comptes.",
     "balance_investment": "Un compte de placement a une valeur, pas un solde bancaire : utilisez Mettre à jour la valeur sur la page Comptes.",
     "assistant_failed": "{{ai}} n’a pas pu terminer la demande. Réessayez.",

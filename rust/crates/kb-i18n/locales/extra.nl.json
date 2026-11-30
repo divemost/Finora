@@ -121,6 +121,7 @@
     "needAccount": "Voeg eerst de rekening toe waar deze verrichtingen bij horen."
   },
   "errors": {
+    "codeLine": "Foutcode: {{code}}",
     "valuations_bank_account": "Voor een bankrekening geef je in plaats daarvan het saldo in dat je bank toont: gebruik Saldo controleren op de pagina Rekeningen.",
     "balance_investment": "Een beleggingsrekening heeft een waarde, geen banksaldo: gebruik Waarde bijwerken op de pagina Rekeningen.",
     "assistant_failed": "{{ai}} kon het verzoek niet afronden. Probeer het opnieuw.",

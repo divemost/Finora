@@ -9,12 +9,19 @@ fn en() -> Catalog {
 
 #[test]
 fn a_registered_error_gets_its_text_and_code() {
+    let v = error_view(&en(), None, &AppError::new("auth.device_failed", "The device check failed."));
+    assert_eq!(v.code, "AUTH-005");
+    assert!(!v.text.contains("The device check failed."), "{}", v.text);
+    let shown = v.shown(&en());
+    assert_eq!(shown, format!("{}\nError code: AUTH-005", v.text));
+}
+
+#[test]
+fn a_wrong_password_or_code_has_no_code_line_and_so_no_report_button() {
     let v = error_view(&en(), None, &AppError::new("auth.failed", "Wrong password."));
     assert_eq!(v.code, "AUTH-013");
     assert!(v.text.contains("password, code or recovery key"), "{}", v.text);
-    assert!(!v.text.contains("Wrong password."));
-    let shown = v.shown(&en());
-    assert_eq!(shown, format!("{}\nCode: AUTH-013", v.text));
+    assert_eq!(v.shown(&en()), v.text);
 }
 
 #[test]
@@ -60,8 +67,8 @@ fn texts_with_a_limit_get_the_constants_of_the_memory() {
 fn every_language_shows_a_code_line() {
     for lang in kb_i18n::LANGUAGES {
         let cat = Catalog::new(lang);
-        let shown = error_view(&cat, None, &AppError::new("auth.failed", "")).shown(&cat);
-        assert!(shown.contains("AUTH-013") && !shown.contains("errors."), "{lang}: {shown}");
+        let shown = error_view(&cat, None, &AppError::new("auth.device_failed", "")).shown(&cat);
+        assert!(shown.contains("AUTH-005") && !shown.contains("errors."), "{lang}: {shown}");
     }
 }
 
@@ -109,7 +116,7 @@ fn a_wrong_credential_gets_the_words_of_the_screen_it_happened_on() {
     assert_eq!(text(unlock(false, false), "auth.failed"), cat.t("auth.wrongPassword"));
     assert_eq!(text(unlock(true, true), "auth.failed"), cat.t("auth.wrongCode"));
     assert_eq!(text(Ctx::Recovery, "auth.failed"), cat.t("auth.wrongRecoveryKey"));
-    assert_eq!(text(Ctx::Reauth, "auth.failed"), cat.t("auth.wrongPassword"));
+    assert_eq!(text(Ctx::Reauth { backup: false }, "auth.failed"), cat.t("auth.wrongPassword"));
     assert_eq!(text(Ctx::TotpOff, "auth.failed"), cat.t("auth.wrongCode"));
     assert_eq!(text(Ctx::TotpSetup, "auth.failed"), cat.t("auth.wrongCodeSetup"));
     let file = |recovery| Ctx::Import { two_factor: true, recovery };
@@ -139,4 +146,14 @@ fn a_failed_device_check_offers_the_password_only_when_there_is_one() {
     assert_eq!(with.code, "AUTH-005");
     let without = view_in(Ctx::Unlock { two_factor: false, device: true, backup: false }, "auth.device_failed");
     assert!(without.text.contains("recovery key"), "{}", without.text);
+}
+
+#[test]
+fn a_device_check_that_did_not_confirm_points_to_the_backup_field_of_the_page() {
+    let with = view_in(Ctx::Reauth { backup: true }, "auth.device_failed");
+    assert_eq!(with.text, en().tv("auth.deviceFailedReauth", &[("name", "Touch ID")]));
+    assert!(with.text.contains("above") && with.text.contains("Touch ID"), "{}", with.text);
+    assert_eq!(with.code, "AUTH-005");
+    let without = view_in(Ctx::Reauth { backup: false }, "auth.device_failed");
+    assert_ne!(without.text, with.text);
 }

@@ -229,6 +229,12 @@ impl Ctl {
         });
     }
 
+    /// The context of a change that asks for the current password: a backup password, if there is one, can stand in for the device.
+    fn reauth(&self) -> Ctx {
+        let backup = self.ui.upgrade().is_some_and(|ui| ui.global::<Sec>().get_has_backup());
+        Ctx::Reauth { backup }
+    }
+
     /// The current password goes along when the page asked for it, or (device mode) when a backup password was typed.
     fn current_input(&self, current: &str) -> Value {
         let need = self.ui.upgrade().is_some_and(|ui| ui.global::<Sec>().get_need_current());
@@ -242,28 +248,28 @@ impl Ctl {
     fn change_password(self: &Rc<Self>, current: &str, next: &str) {
         let mut input = self.current_input(current);
         input["next"] = json!(next);
-        self.change("auth.changePassword", input, "auth.passwordChanged", (Ctx::Reauth, "password"), |_, _, _| {});
+        self.change("auth.changePassword", input, "auth.passwordChanged", (self.reauth(), "password"), |_, _, _| {});
     }
 
     fn set_backup_password(self: &Rc<Self>, current: &str, next: &str) {
         let mut input = self.current_input(current);
         input["next"] = json!(next);
-        self.change("auth.setBackupPassword", input, "settings.backupPasswordSaved", (Ctx::Reauth, "backup"), |_, _, _| {});
+        self.change("auth.setBackupPassword", input, "settings.backupPasswordSaved", (self.reauth(), "backup"), |_, _, _| {});
     }
 
     fn remove_backup_password(self: &Rc<Self>, current: &str) {
         let input = self.current_input(current);
-        self.change("auth.removeBackupPassword", input, "settings.backupPasswordRemoved", (Ctx::Reauth, "backup"), |_, _, _| {});
+        self.change("auth.removeBackupPassword", input, "settings.backupPasswordRemoved", (self.reauth(), "backup"), |_, _, _| {});
     }
 
     fn use_passwordless(self: &Rc<Self>, current: &str) {
         let input = self.current_input(current);
-        self.change("auth.usePasswordless", input, "settings.passwordlessOn", (Ctx::Reauth, "device"), |_, _, _| {});
+        self.change("auth.usePasswordless", input, "settings.passwordlessOn", (self.reauth(), "device"), |_, _, _| {});
     }
 
     fn new_recovery_key(self: &Rc<Self>, current: &str) {
         let input = self.current_input(current);
-        self.change("auth.newRecoveryKey", input, "", (Ctx::Reauth, "recovery"), |c, ui, r| {
+        self.change("auth.newRecoveryKey", input, "", (self.reauth(), "recovery"), |c, ui, r| {
             c.show_recovery(ui, r["recoveryKey"].as_str().unwrap_or(""));
             ui.global::<Sec>().set_view(s("recovery"));
         });

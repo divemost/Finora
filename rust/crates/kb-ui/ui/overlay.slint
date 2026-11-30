@@ -185,7 +185,7 @@ export component Select inherits Rectangle {
     height: Theme.h-control;
     border-radius: root.focused ? Theme.r-md : Theme.r-lg;
     border-width: 1px;
-    border-color: root.focused ? Theme.accent : root.invalid ? Theme.negative : Theme.border;
+    border-color: root.focused ? Theme.accent : root.invalid ? Theme.negative : Theme.input-border;
     background: Theme.surface;
     opacity: root.enabled ? 1 : 0.6;
 
@@ -203,7 +203,7 @@ export component Select inherits Rectangle {
         width: parent.width - 13px - 32px;
         height: parent.height - 1px;
         text: root.current-index >= 0 ? root.current-text : root.placeholder;
-        color: root.current-index >= 0 ? Theme.text : Theme.muted.with-alpha(0.7);
+        color: root.current-index >= 0 ? Theme.text : Theme.muted;
         overflow: elide;
         accessible-role: none;
     }
