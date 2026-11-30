@@ -34,10 +34,23 @@ fn a_text_is_cut_to_the_given_length_after_redacting_it() {
 
 #[test]
 fn a_huge_text_does_not_slow_it_down() {
-    let start = std::time::Instant::now();
-    Redactor::new::<&str>(&[]).redact(&"/a b c d e f/".repeat(20000), 2048);
-    Redactor::new::<&str>(&[]).redact(&"1.1.1,1 ".repeat(20000), 2048);
-    assert!(start.elapsed().as_secs() < 5);
+    let r = Redactor::new::<&str>(&[]);
+    let texts = [
+        "/a b c d e f/".repeat(20000),
+        "1.1.1,1 ".repeat(20000),
+        "a'".repeat(32768),
+        "a\"".repeat(32768),
+        "a`".repeat(32768),
+        "xpassword:".repeat(6000),
+        "1,2345 ".repeat(9000),
+        "\u{FEFF}".repeat(60000),
+    ];
+    for text in &texts {
+        let start = std::time::Instant::now();
+        r.redact(text, 2048);
+        // The TypeScript takes a few milliseconds; the bound is for a debug build on a slow machine.
+        assert!(start.elapsed().as_millis() < 500, "{:?} took {:?}", &text[..8], start.elapsed());
+    }
 }
 
 #[test]

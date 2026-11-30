@@ -448,6 +448,62 @@
         "abc",
         "def"
       ]
+    },
+    {
+      "name": "password after a letter-like number sign",
+      "input": "Ⅻpassword: hunter2",
+      "expected": "Ⅻpassword: [secret]",
+      "forbidden": [
+        "hunter2"
+      ]
+    },
+    {
+      "name": "password after a combining mark",
+      "input": "ःpassword is hunter",
+      "expected": "ःpassword is [secret]",
+      "forbidden": [
+        "hunter"
+      ]
+    },
+    {
+      "name": "bearer with a byte order mark as space",
+      "input": "Bearer\ufeffabc.def",
+      "expected": "[secret]",
+      "forbidden": [
+        "abc.def"
+      ]
+    },
+    {
+      "name": "password with byte order marks as spaces",
+      "input": "password\ufeffis\ufeffhunter",
+      "expected": "password\ufeffis\ufeff[secret]",
+      "forbidden": [
+        "hunter"
+      ]
+    },
+    {
+      "name": "amount with a byte order mark before the currency word",
+      "input": "paid 12\ufeffEUR",
+      "expected": "paid [n]",
+      "forbidden": [
+        "12"
+      ]
+    },
+    {
+      "name": "amount with a byte order mark after the sign",
+      "input": "€\ufeff12 back",
+      "expected": "[n] back",
+      "forbidden": [
+        "12"
+      ]
+    },
+    {
+      "name": "amount with a byte order mark before the sign",
+      "input": "sent 250\ufeff€",
+      "expected": "sent [n]",
+      "forbidden": [
+        "250"
+      ]
     }
   ]
 }

@@ -376,19 +376,19 @@ fn os_release_raw() -> Option<String> {
 
 #[cfg(target_os = "macos")]
 fn os_release_raw() -> Option<String> {
-    let out = std::process::Command::new("sw_vers").arg("-productVersion").output().ok()?;
+    let out = std::process::Command::new("/usr/bin/sw_vers").arg("-productVersion").output().ok()?;
     String::from_utf8(out.stdout).ok()
 }
 
-/// `cmd /C ver` prints `Microsoft Windows [Version 10.0.26100.1234]`; the build number is all that is needed.
+/// `RtlGetVersion` tells the real version (`10.0.26100`); no program is started.
 #[cfg(windows)]
 fn os_release_raw() -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    // CREATE_NO_WINDOW: no console flashes up.
-    let out = std::process::Command::new("cmd").args(["/C", "ver"]).creation_flags(0x0800_0000).output().ok()?;
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    let version = text.split("Version ").nth(1)?.split(']').next()?;
-    Some(version.to_owned())
+    use windows::Wdk::System::SystemServices::RtlGetVersion;
+    use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
+    let mut info = OSVERSIONINFOW { dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
+    // SAFETY: `info` is a plain struct on our stack with its size set, which is all the call needs.
+    unsafe { RtlGetVersion(&mut info) }.ok().ok()?;
+    Some(format!("{}.{}.{}", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber))
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
