@@ -116,7 +116,7 @@ impl Ctl {
                     after(c, ui);
                 }
                 Err(e) => {
-                    c.toast("error", if e.code == "memory.sensitive" { c.cat.t("memory.refused") } else { c.err_text(&e) });
+                    c.toast("error", if e.code == "memory.sensitive" { c.cat.t("memory.refused") } else { c.error_shown(&e) });
                     // The switch goes back to what is saved.
                     c.reload_memory_state();
                 }

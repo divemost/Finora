@@ -21,6 +21,10 @@
     "needAccount": "Agrega primero la cuenta a la que pertenecen estos movimientos."
   },
   "errors": {
-    "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Revisar saldo en la página Cuentas."
+    "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Revisar saldo en la página Cuentas.",
+    "sync_bad_change": "Un archivo de sincronización contiene un cambio que esta versión no puede leer. Actualiza la aplicación en todas tus computadoras e inténtalo de nuevo."
+  },
+  "settings": {
+    "logHint": "Lo que pasó hace poco en esta computadora, sin datos personales. No se envía nada."
   }
 }

@@ -19,7 +19,7 @@ mod tests;
 
 use crate::app::{s, Ctl};
 use crate::format::{month_short, Formats};
-use crate::view::{error_text, Res};
+use crate::view::Res;
 use crate::{App, MonthDatum, ShellState, YearRow, YearState, YearTotals};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
@@ -137,7 +137,7 @@ impl Page {
                 show_summary(&state, &ctl, &self.st.borrow().main, year, &v);
             }
             Err(e) => {
-                state.set_error(s(error_text(&ctl.cat, "summary.year", &e)));
+                state.set_error(s(ctl.error_shown(&e)));
                 state.set_can_export(false);
             }
         }
@@ -162,7 +162,7 @@ impl Page {
             match res {
                 Ok(v) if v["file"].is_string() => ctl.toast("info", ctl.cat.tn("export.saved", v["rows"].as_i64(), &[])),
                 Ok(_) => ctl.toast("info", ctl.cat.t("native.tx.exportCancelled")),
-                Err(e) => ctl.toast("error", ctl.err_text(&e)),
+                Err(e) => ctl.toast("error", ctl.error_shown(&e)),
             }
         });
     }

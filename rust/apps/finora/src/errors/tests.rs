@@ -1,0 +1,97 @@
+use super::*;
+use serde_json::json;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn en() -> Catalog {
+    Catalog::new("en")
+}
+
+#[test]
+fn a_registered_error_gets_its_text_and_code() {
+    let v = error_view(&en(), None, &AppError::new("auth.failed", "Wrong password."));
+    assert_eq!(v.code, "AUTH-013");
+    assert!(v.text.contains("password, code or recovery key"), "{}", v.text);
+    assert!(!v.text.contains("Wrong password."));
+    let shown = v.shown(&en());
+    assert_eq!(shown, format!("{}\nCode: AUTH-013", v.text));
+}
+
+#[test]
+fn unknown_and_failed_operations_get_the_generic_text_and_never_the_message() {
+    let generic = en().t("errors.unknown");
+    let secret = "no such table: transactions (NL91ABNA0417164300)";
+    let unknown = error_view(&en(), None, &AppError::new("made.up", secret));
+    assert_eq!((unknown.text.as_str(), unknown.code.as_str()), (generic.as_str(), "GEN-000"));
+    let failed = error_view(&en(), None, &AppError::new("op.failed", secret));
+    assert_eq!((failed.text.as_str(), failed.code.as_str()), (generic.as_str(), "GEN-001"));
+    assert!(!failed.shown(&en()).contains("transactions"));
+}
+
+#[test]
+fn an_operation_that_is_not_ported_names_the_operation() {
+    let core = error_view(&en(), None, &AppError::new("op.not_ported", "The operation export.pdf is not ported to the native app yet."));
+    let service = error_view(&en(), None, &AppError::new("op.not_ported", "update.check is not ported to the native app yet."));
+    assert_eq!(core.text, en().tv("native.opNotPorted", &[("op", "export.pdf")]));
+    assert_eq!(service.text, en().tv("native.opNotPorted", &[("op", "update.check")]));
+    assert_eq!(core.code, "GEN-006");
+}
+
+#[test]
+fn the_assistant_failure_has_a_text_per_kind_and_the_names_of_the_assistant() {
+    let mut e = AppError::new("assistant.failed", "401 from the provider");
+    e.details = Some(json!({ "kind": "auth", "status": 401, "message": "bad key" }));
+    let v = error_view(&en(), Some(("Mistral", "")), &e);
+    assert!(v.text.starts_with("Mistral did not accept the API key (bad key)"), "{}", v.text);
+    assert_eq!(v.code, "AI-007");
+    let plain = error_view(&en(), Some(("Mistral", "")), &AppError::new("assistant.failed", "x"));
+    assert_eq!(plain.text, en().tv("errors.assistant_failed", &[("ai", "Mistral")]));
+}
+
+#[test]
+fn texts_with_a_limit_get_the_constants_of_the_memory() {
+    let v = error_view(&en(), None, &AppError::new("memory.full", "full"));
+    assert!(v.text.contains("(50 items)"), "{}", v.text);
+    let v = error_view(&en(), None, &AppError::new("memory.too_long", "long"));
+    assert!(v.text.contains("300 characters"), "{}", v.text);
+}
+
+#[test]
+fn every_language_shows_a_code_line() {
+    for lang in kb_i18n::LANGUAGES {
+        let cat = Catalog::new(lang);
+        let shown = error_view(&cat, None, &AppError::new("auth.failed", "")).shown(&cat);
+        assert!(shown.contains("AUTH-013") && !shown.contains("errors."), "{lang}: {shown}");
+    }
+}
+
+fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_dir() {
+            sources(&path, out);
+        } else if name.ends_with(".rs") && !name.starts_with("test") && name != "flow.rs" {
+            out.push(path);
+        }
+    }
+}
+
+/// A screen never shows the English message of the core: the text comes from `error_view`, the one place that reads it.
+#[test]
+fn no_screen_shows_the_message_of_an_error_directly() {
+    let direct = ["e", "err", "error"];
+    let mut files = Vec::new();
+    sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+    assert!(files.len() > 20);
+    for file in files.iter().filter(|f| !f.ends_with("errors.rs") && !f.to_string_lossy().contains("/tests")) {
+        for (n, line) in fs::read_to_string(file).unwrap().lines().enumerate() {
+            let hit = direct.iter().any(|name| {
+                line.contains(&format!(" {name}.message"))
+                    || line.contains(&format!("({name}.message"))
+                    || line.contains(&format!("&{name}.message"))
+            });
+            assert!(!hit || line.trim_start().starts_with("//"), "{}:{} shows an error message directly: {line}", file.display(), n + 1);
+        }
+    }
+}

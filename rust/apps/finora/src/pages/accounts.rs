@@ -24,7 +24,7 @@ mod value;
 use super::year::run;
 use crate::app::{s, with, Ctl};
 use crate::format::{month_label, month_short, Formats};
-use crate::view::{error_text, Res};
+use crate::view::Res;
 use crate::{AccountGroup, AccountLine, AccountsState, App, SegmentOption, ShellState, TrendPoint};
 use form::{mask_account, shown_account, FormRequest};
 use kb_ui::amount::AmountFormat;
@@ -316,7 +316,7 @@ impl Page {
                     Ok(l) => p.st.borrow_mut().raw = l.as_array().cloned().unwrap_or_default(),
                     Err(e) => {
                         if let Some(ctl) = p.ctl() {
-                            ctl.toast("error", ctl.err_text(&e));
+                            ctl.toast("error", ctl.error_shown(&e));
                         }
                     }
                 }
@@ -355,7 +355,7 @@ impl Page {
                 state.set_hide_numbers(hide);
                 show_summary(&state, &ctl, &main, range, available, &v, &views);
             }
-            Err(e) => state.set_error(s(error_text(&ctl.cat, "networth.summary", &e))),
+            Err(e) => state.set_error(s(ctl.error_shown(&e))),
         }
         state.set_loaded(true);
     }
@@ -372,7 +372,7 @@ impl Page {
             }
             Err(e) => {
                 if let Some(ctl) = p.ctl() {
-                    ctl.toast("error", ctl.err_text(&e));
+                    ctl.toast("error", ctl.error_shown(&e));
                 }
             }
         });
@@ -408,7 +408,7 @@ impl Page {
             }
             Err(e) => {
                 if let Some(ctl) = p.ctl() {
-                    ctl.toast("error", ctl.err_text(&e));
+                    ctl.toast("error", ctl.error_shown(&e));
                 }
             }
         });

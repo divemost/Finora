@@ -307,7 +307,7 @@ impl Ctl {
                     then(self, &ui, &account);
                 }
             }
-            Err(e) => st.set_error(s(self.err_text(&e))),
+            Err(e) => st.set_error(s(self.error_shown(&e))),
         }
     }
 
@@ -343,7 +343,7 @@ impl Ctl {
                 self.toast("info", self.cat.tv("accounts.archivedToast", &[("name", &name)]));
                 self.close_account_form();
             }
-            Err(e) => st.set_error(s(self.err_text(&e))),
+            Err(e) => st.set_error(s(self.error_shown(&e))),
         }
     }
 }

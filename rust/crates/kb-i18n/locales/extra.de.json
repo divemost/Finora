@@ -122,13 +122,55 @@
   },
   "errors": {
     "valuations_bank_account": "Für ein Bankkonto trägst du stattdessen den Kontostand ein, den deine Bank anzeigt: Nutze Kontostand prüfen auf der Seite Konten.",
-    "balance_investment": "Ein Anlagekonto hat einen Wert, keinen Kontostand bei der Bank: Nutze Wert aktualisieren auf der Seite Konten."
+    "balance_investment": "Ein Anlagekonto hat einen Wert, keinen Kontostand bei der Bank: Nutze Wert aktualisieren auf der Seite Konten.",
+    "assistant_failed": "{{ai}} konnte die Anfrage nicht abschließen. Versuche es erneut.",
+    "db_newer_schema": "Deine Daten stammen aus einer neueren Version der App. Aktualisiere die App, um sie zu öffnen.",
+    "db_unique": "Das gibt es schon. Ändere es oder wähle etwas anderes.",
+    "db_engine": "Die Daten konnten nicht gelesen oder gespeichert werden. Versuche es erneut.",
+    "crypto_kdf": "Der Schlüssel für deine Daten konnte nicht vorbereitet werden. Versuche es erneut.",
+    "transfer_not_finora": "Diese Datei ist kein Export dieser App. Wähle eine Exportdatei.",
+    "transfer_changed": "Die Datei hat sich geändert, nachdem du sie gewählt hast. Wähle sie erneut.",
+    "transfer_too_large": "Diese Datei ist zu groß für einen Export. Wähle eine Exportdatei.",
+    "transfer_swap_pending": "Ein früherer Import ist noch nicht abgeschlossen. Starte die App neu und versuche es erneut.",
+    "job_cancelled": "Das wurde gestoppt, bevor es fertig war. Starte es erneut, wenn du so weit bist.",
+    "op_not_ported": "Das ist in dieser Version noch nicht verfügbar.",
+    "op_denied": "Diese Aktion ist hier nicht erlaubt.",
+    "sync_bad_change": "Eine Synchronisierungsdatei enthält eine Änderung, die diese Version nicht lesen kann. Aktualisiere die App auf allen deinen Computern und versuche es erneut.",
+    "sync_bad_file": "Eine Synchronisierungsdatei konnte nicht gelesen werden. Versuche es erneut. Wenn es weiter passiert, beende die Synchronisierung und starte sie neu.",
+    "sync_bad_state": "Die Synchronisierungsinformationen dieser Daten sind beschädigt. Beende die Synchronisierung und starte sie neu.",
+    "sync_failed": "Die Synchronisierung ist fehlgeschlagen. Die App versucht es erneut.",
+    "webdav_too_large": "Der WebDAV-Server hat eine viel zu große Datei gesendet. Prüfe den Ordner und versuche es erneut.",
+    "update_bad_file": "Die Update-Datei liegt nicht dort, wo die App sie abgelegt hat, daher wurde sie nicht installiert. Lade sie erneut herunter.",
+    "update_checksum": "Das heruntergeladene Update stimmt nicht mit seiner Prüfsumme überein, daher wurde es nicht installiert. Lade es erneut herunter."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
   },
   "settings": {
     "shownForAWhile": "10 Sekunden lang sichtbar",
-    "ibanPlaceholder": "z. B. BE68 5390 0754 7034"
+    "ibanPlaceholder": "z. B. BE68 5390 0754 7034",
+    "log": "Protokoll",
+    "logHint": "Was zuletzt auf diesem Computer passiert ist, ohne persönliche Angaben. Es wird nichts gesendet.",
+    "openLogFolder": "Protokollordner öffnen",
+    "saveLog": "Protokoll speichern…",
+    "logSaved": "Protokoll gespeichert.",
+    "logFolderFailed": "Der Protokollordner konnte nicht geöffnet werden.",
+    "reportProblem": "Ein Problem melden",
+    "reportProblemHint": "Sieh genau, was ein Bericht enthält. Du entscheidest, ob du ihn speicherst oder auf GitHub meldest.",
+    "reportProblemButton": "Bericht erstellen…"
+  },
+  "report": {
+    "title": "Problembericht",
+    "intro": "Das ist alles, was der Bericht enthält. Es wird nichts von selbst gesendet.",
+    "public": "Berichte auf GitHub sind öffentlich. Der Bericht enthält keine Beträge, Kontonummern oder Namen.",
+    "what": "Was ist passiert? (optional)",
+    "whatWarning": "Gib keine Namen, Kontonummern oder Passwörter ein.",
+    "contents": "Inhalt des Berichts",
+    "save": "Bericht speichern…",
+    "github": "Auf GitHub melden",
+    "action": "Melden",
+    "reportThis": "Dieses Problem melden",
+    "saved": "Bericht gespeichert. Hänge ihn an deine Meldung auf GitHub an.",
+    "openFailed": "Der Browser konnte nicht geöffnet werden."
   }
 }

@@ -163,7 +163,7 @@ impl Page {
     /// `moved`: the payments were moved already, only the rule failed.
     fn category_failed(&self, e: &kb_service::AppError, moved: bool) {
         let Some(ctl) = self.ctl() else { return };
-        let text = ctl.err_text(e);
+        let text = ctl.error_shown(e);
         ctl.toast("error", if moved { format!("{} {text}", ctl.cat.t("recurring.categoryPartial")) } else { text });
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<RecurringState>().set_category_busy(false);

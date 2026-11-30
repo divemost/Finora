@@ -595,11 +595,13 @@ export component TextArea inherits Rectangle {
     in property <bool> invalid: false;
     in property <bool> read-only: false;
     in property <int> rows: 4;
+    // Fixed-width letters, smaller (a report, a log).
+    in property <bool> mono: false;
     // Gallery and parity shots: "focus" draws the focused look.
     in property <string> simulate;
     out property <bool> has-focus: ti.has-focus;
     property <bool> focused: ti.has-focus || root.simulate == "focus";
-    property <length> line: ceil(Theme.fs-body / 1px * 1.2) * 1px;
+    property <length> line: ceil((root.mono ? Theme.fs-xs : Theme.fs-body) / 1px * 1.2) * 1px;
     callback edited(string);
     forward-focus: ti;
 
@@ -645,8 +647,8 @@ export component TextArea inherits Rectangle {
             read-only: root.read-only;
             single-line: false;
             wrap: word-wrap;
-            font-family: Theme.sans;
-            font-size: Theme.fs-body;
+            font-family: root.mono ? "monospace" : Theme.sans;
+            font-size: root.mono ? Theme.fs-xs : Theme.fs-body;
             color: Theme.text;
             selection-background-color: Theme.accent.with-alpha(0.3);
             selection-foreground-color: Theme.text;

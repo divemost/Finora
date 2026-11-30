@@ -130,7 +130,7 @@ impl Ctl {
                 Ok(r) if r["folder"].is_string() => c.configure_backups(true),
                 Ok(_) => c.backups_settled(),
                 Err(e) => {
-                    c.toast("error", c.err_text(&e));
+                    c.toast("error", c.error_shown(&e));
                     c.backups_settled();
                 }
             });
@@ -142,7 +142,7 @@ impl Ctl {
     fn configure_backups(self: &Rc<Self>, enabled: bool) {
         call(self, "backup.configureAuto", json!({ "enabled": enabled }), |c, _, res| {
             if let Err(e) = res {
-                c.toast("error", c.err_text(&e));
+                c.toast("error", c.error_shown(&e));
             }
             c.backups_settled();
         });
@@ -161,7 +161,7 @@ impl Ctl {
         ui.global::<BackupsState>().set_busy(true);
         call(self, "backup.chooseFolder", json!({}), |c, _, res| {
             if let Err(e) = res {
-                c.toast("error", c.err_text(&e));
+                c.toast("error", c.error_shown(&e));
             }
             c.backups_settled();
         });
@@ -170,7 +170,7 @@ impl Ctl {
     fn backup_reveal_folder(self: &Rc<Self>) {
         call(self, "backup.revealFolder", json!({}), |c, _, res| {
             if let Err(e) = res {
-                c.toast("error", c.err_text(&e));
+                c.toast("error", c.error_shown(&e));
             }
         });
     }
@@ -181,7 +181,7 @@ impl Ctl {
         call(self, "backup.runNow", json!({}), |c, _, res| {
             match res {
                 Ok(r) => c.toast("success", c.cat.tv("settings.backupSaved", &[("file", r["file"].as_str().unwrap_or(""))])),
-                Err(e) => c.toast("error", c.err_text(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
             c.backups_settled();
         });
@@ -197,7 +197,7 @@ impl Ctl {
                 c.show_picked(ui, &picked);
             }
             Err(e) => {
-                c.toast("error", c.err_text(&e));
+                c.toast("error", c.error_shown(&e));
                 c.reload_backups();
             }
         });

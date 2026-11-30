@@ -133,7 +133,9 @@ jobs:
           rustup default "$RUST_VERSION"
           rustc -Vv
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore and save are separate so that the cache is also saved when a later step fails: a cold build on the slow
+      # Intel macOS runner takes more than an hour and would otherwise start from nothing again on every retry.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -195,6 +197,16 @@ jobs:
           EOF
           ls -l stage
 
+      # The debug build of the tests (and of kb-pdf-cli, which tests/pdf.rs of kb-service starts) is a step of its own: on a cold
+      # cache it takes about 30 minutes on the Intel macOS runner and must not eat the time of the tests.
+      - name: "Build tests (debug profile)"
+        timeout-minutes: 60
+        shell: bash
+        working-directory: rust
+        run: |
+          cargo test --no-run --locked -p finora --features dev-start -p kb-service -p kb-session -p kb-i18n -p kb-rules -p kb-ui
+          cargo build --locked -p kb-pdf --features parity --bin kb-pdf-cli
+
       - name: Test
         timeout-minutes: 30
         shell: bash
@@ -226,3 +238,13 @@ jobs:
           path: stage
           retention-days: 30
           if-no-files-found: error
+
+      - name: Save cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-app-${{ env.TAG }}-${{ env.RUST_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}

@@ -138,8 +138,18 @@ impl Harness {
         self.settle("the panel", |h| h.panel().get_mode() != "loading");
     }
 
+    /// The toasts on screen, plain ones and the ones with a button (an error with a code has a Report button).
     pub fn toasts(&self) -> usize {
-        self.ui.get_toasts().row_count()
+        self.ui.get_toasts().row_count() + self.ui.get_action_toasts().row_count()
+    }
+
+    /// The tone and the text of the newest toast.
+    pub fn last_toast(&self) -> (String, String) {
+        let (plain, with_button) = (self.ui.get_toasts(), self.ui.get_action_toasts());
+        let plain = plain.iter().map(|t| (t.id, t.tone.to_string(), t.message.to_string()));
+        let with_button = with_button.iter().map(|t| (t.id, t.tone.to_string(), t.message.to_string()));
+        let (_, tone, message) = plain.chain(with_button).max_by_key(|(id, ..)| *id).expect("a toast");
+        (tone, message)
     }
 }
 
@@ -179,7 +189,12 @@ fn a_key_is_set_in_settings_and_wiped_from_the_field() {
         assert!(!state.get_key_open());
         assert!(key_row(&h).checked && key_row(&h).value.contains("cYb2"), "{}", key_row(&h).value);
         assert_eq!(h.panel().get_mode(), "chat");
-        let toasts: Vec<String> = h.ui.get_toasts().iter().map(|t| t.message.to_string()).collect();
+        let toasts: Vec<String> =
+            h.ui.get_toasts()
+                .iter()
+                .map(|t| t.message.to_string())
+                .chain(h.ui.get_action_toasts().iter().map(|t| t.message.to_string()))
+                .collect();
         assert!(toasts.iter().all(|t| !t.contains(KEY)), "{toasts:?}");
 
         // A key the provider refuses is said in the dialog, and the field is empty again.
@@ -349,9 +364,9 @@ fn what_the_assistant_cannot_do_is_said_and_the_message_comes_back() {
         let before = h.toasts();
         h.settle("the refusal", |h| h.toasts() > before);
         assert_eq!(h.panel().get_text(), "hello", "the message is not lost");
-        let toast = h.ui.get_toasts().row_data(before).unwrap();
-        assert_eq!(toast.tone, "error");
-        assert!(toast.message.contains("API key"), "{}", toast.message);
+        let (tone, message) = h.last_toast();
+        assert_eq!(tone, "error");
+        assert!(message.contains("API key"), "{message}");
         // Switched off: the operation says why.
         h.call("settings.update", json!({ "assistantEnabled": false }));
         let err = block_on(h.service.invoke("assistant.send", json!({ "text": "x" }))).unwrap_err();
@@ -359,7 +374,7 @@ fn what_the_assistant_cannot_do_is_said_and_the_message_comes_back() {
         let before = h.toasts();
         h.panel().invoke_send("hello".into());
         h.settle("the refusal", |h| h.toasts() > before);
-        assert!(h.ui.get_toasts().row_data(before).unwrap().message.contains("turned off"));
+        assert!(h.last_toast().1.contains("turned off"));
     });
 }
 

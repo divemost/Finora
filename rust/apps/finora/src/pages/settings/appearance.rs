@@ -32,7 +32,7 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
             c.run("settings.update", json!({ "hideAccountNumbers": on }), move |c, ui, res| {
                 if let Err(e) = res {
                     ui.global::<AppearanceState>().set_hide_numbers(!on);
-                    c.toast("error", c.err_text(&e));
+                    c.toast("error", c.error_shown(&e));
                 }
             })
         })
@@ -51,7 +51,7 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
         with(|c| {
             c.run("app.restart", json!({}), |c, _, res| {
                 if let Err(e) = res {
-                    c.toast("error", c.err_text(&e));
+                    c.toast("error", c.error_shown(&e));
                 }
             })
         })
@@ -155,7 +155,7 @@ impl Ctl {
                 self.show_prefs(ui, &prefs);
             }
             Err(e) => {
-                self.toast("error", self.err_text(&e));
+                self.toast("error", self.error_shown(&e));
                 show(self, ui);
             }
         }
@@ -181,6 +181,7 @@ impl Ctl {
     /// page and the Overview again.
     fn apply_language(&self, ui: &App, code: &str) {
         self.cat.set_language(code);
+        self.set_report_texts(ui);
         let tx = ui.global::<Tx>();
         tx.set_rev(tx.get_rev() + 1);
         ui.set_window_title(s(self.cat.t("app.name")));

@@ -122,13 +122,55 @@
   },
   "errors": {
     "valuations_bank_account": "Voor een bankrekening geef je in plaats daarvan het saldo in dat je bank toont: gebruik Saldo controleren op de pagina Rekeningen.",
-    "balance_investment": "Een beleggingsrekening heeft een waarde, geen banksaldo: gebruik Waarde bijwerken op de pagina Rekeningen."
+    "balance_investment": "Een beleggingsrekening heeft een waarde, geen banksaldo: gebruik Waarde bijwerken op de pagina Rekeningen.",
+    "assistant_failed": "{{ai}} kon het verzoek niet afronden. Probeer het opnieuw.",
+    "db_newer_schema": "Je gegevens zijn gemaakt met een nieuwere versie van de app. Werk de app bij om ze te openen.",
+    "db_unique": "Dat bestaat al. Wijzig het of kies iets anders.",
+    "db_engine": "De gegevens konden niet worden gelezen of opgeslagen. Probeer het opnieuw.",
+    "crypto_kdf": "De sleutel voor je gegevens kon niet worden voorbereid. Probeer het opnieuw.",
+    "transfer_not_finora": "Dit bestand is geen export van deze app. Kies een exportbestand.",
+    "transfer_changed": "Het bestand is veranderd nadat je het koos. Kies het opnieuw.",
+    "transfer_too_large": "Dit bestand is te groot voor een export. Kies een exportbestand.",
+    "transfer_swap_pending": "Een eerdere import is nog niet afgerond. Start de app opnieuw op en probeer het nog eens.",
+    "job_cancelled": "Dit is gestopt voordat het klaar was. Start het opnieuw wanneer je wilt.",
+    "op_not_ported": "Dit is nog niet beschikbaar in deze versie.",
+    "op_denied": "Deze actie is hier niet toegestaan.",
+    "sync_bad_change": "Een synchronisatiebestand bevat een wijziging die deze versie niet kan lezen. Werk de app bij op al je computers en probeer het opnieuw.",
+    "sync_bad_file": "Een synchronisatiebestand kon niet worden gelezen. Probeer het opnieuw. Als het blijft gebeuren, stop dan met synchroniseren en begin opnieuw.",
+    "sync_bad_state": "De synchronisatiegegevens van deze gegevens zijn beschadigd. Stop met synchroniseren en begin opnieuw.",
+    "sync_failed": "Synchroniseren is mislukt. De app probeert het opnieuw.",
+    "webdav_too_large": "De WebDAV-server stuurde een veel te groot bestand. Controleer de map en probeer het opnieuw.",
+    "update_bad_file": "Het updatebestand staat niet waar de app het neerzette, dus het is niet geïnstalleerd. Download het opnieuw.",
+    "update_checksum": "De gedownloade update komt niet overeen met de controlesom, dus hij is niet geïnstalleerd. Download hem opnieuw."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
   },
   "settings": {
     "shownForAWhile": "10 seconden zichtbaar",
-    "ibanPlaceholder": "bijv. BE68 5390 0754 7034"
+    "ibanPlaceholder": "bijv. BE68 5390 0754 7034",
+    "log": "Logboek",
+    "logHint": "Wat er recent op deze computer is gebeurd, zonder persoonlijke gegevens. Er wordt niets verstuurd.",
+    "openLogFolder": "Logmap openen",
+    "saveLog": "Logboek opslaan…",
+    "logSaved": "Logboek opgeslagen.",
+    "logFolderFailed": "De logmap kon niet worden geopend.",
+    "reportProblem": "Een probleem melden",
+    "reportProblemHint": "Zie precies wat er in een melding staat. Jij kiest of je die opslaat of op GitHub meldt.",
+    "reportProblemButton": "Melding maken…"
+  },
+  "report": {
+    "title": "Probleemmelding",
+    "intro": "Dit is alles wat er in de melding staat. Er wordt niets vanzelf verstuurd.",
+    "public": "Meldingen op GitHub zijn openbaar. In de melding staan geen bedragen, rekeningnummers of namen.",
+    "what": "Wat is er gebeurd? (niet verplicht)",
+    "whatWarning": "Typ geen namen, rekeningnummers of wachtwoorden.",
+    "contents": "Inhoud van de melding",
+    "save": "Melding opslaan…",
+    "github": "Melden op GitHub",
+    "action": "Melden",
+    "reportThis": "Dit probleem melden",
+    "saved": "Melding opgeslagen. Voeg die toe aan je melding op GitHub.",
+    "openFailed": "De browser kon niet worden geopend."
   }
 }

@@ -141,7 +141,7 @@ fn a_toast_with_a_button_runs_its_action_once_and_goes_away() {
         let h = harness();
         let ran = std::rc::Rc::new(std::cell::Cell::new(0));
         let seen = ran.clone();
-        h.ctl.action_toast("Done".into(), "Undo".into(), move |_| seen.set(seen.get() + 1));
+        h.ctl.action_toast("success", "Done".into(), "Undo".into(), move |_| seen.set(seen.get() + 1));
         let toasts = h.ui.get_action_toasts();
         assert_eq!(slint::Model::row_count(&toasts), 1);
         let id = slint::Model::row_data(&toasts, 0).unwrap().id;
@@ -150,7 +150,7 @@ fn a_toast_with_a_button_runs_its_action_once_and_goes_away() {
         assert_eq!(ran.get(), 1);
         assert_eq!(slint::Model::row_count(&toasts), 0);
 
-        h.ctl.action_toast("Again".into(), "Undo".into(), |_| panic!("not pressed"));
+        h.ctl.action_toast("success", "Again".into(), "Undo".into(), |_| panic!("not pressed"));
         h.ui.invoke_dismiss_toast(slint::Model::row_data(&toasts, 0).unwrap().id);
         assert_eq!(slint::Model::row_count(&toasts), 0);
     });
@@ -160,7 +160,7 @@ fn a_toast_with_a_button_runs_its_action_once_and_goes_away() {
 fn locking_removes_a_toast_with_a_button_and_its_action() {
     crate::testkit::run(|| {
         let h = harness();
-        h.ctl.action_toast("Done".into(), "Show".into(), |_| panic!("not pressed"));
+        h.ctl.action_toast("success", "Done".into(), "Show".into(), |_| panic!("not pressed"));
         let id = slint::Model::row_data(&h.ui.get_action_toasts(), 0).unwrap().id;
         h.ctl.forget_session_screens(&h.ui);
         assert_eq!(slint::Model::row_count(&h.ui.get_action_toasts()), 0);

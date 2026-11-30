@@ -9,3 +9,7 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
+
+[dev-dependencies]
+# The registry of the error codes: which of them need a text.
+kb-core.workspace = true

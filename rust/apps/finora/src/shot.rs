@@ -66,7 +66,13 @@ pub fn run(args: &[String]) -> i32 {
     }
     // The screens are drawn from the fixtures unless a real service is asked for.
     let kind = pick_service(&service_args, false, false).unwrap_or(Kind::Fixture);
-    let service = match service_from(&service_args, kind, &std::env::temp_dir().join("finora-shot"), Default::default()) {
+    let service = match service_from(
+        &service_args,
+        kind,
+        &std::env::temp_dir().join("finora-shot"),
+        Default::default(),
+        std::sync::Arc::new(kb_service::NoOpLog),
+    ) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{e}");

@@ -122,13 +122,55 @@
   },
   "errors": {
     "valuations_bank_account": "Pour un compte bancaire, enregistrez plutôt le solde affiché par votre banque : utilisez Vérifier le solde sur la page Comptes.",
-    "balance_investment": "Un compte de placement a une valeur, pas un solde bancaire : utilisez Mettre à jour la valeur sur la page Comptes."
+    "balance_investment": "Un compte de placement a une valeur, pas un solde bancaire : utilisez Mettre à jour la valeur sur la page Comptes.",
+    "assistant_failed": "{{ai}} n’a pas pu terminer la demande. Réessayez.",
+    "db_newer_schema": "Vos données ont été créées par une version plus récente de l’application. Mettez l’application à jour pour les ouvrir.",
+    "db_unique": "Cela existe déjà. Modifiez-le ou choisissez autre chose.",
+    "db_engine": "Les données n’ont pas pu être lues ou enregistrées. Réessayez.",
+    "crypto_kdf": "La clé de vos données n’a pas pu être préparée. Réessayez.",
+    "transfer_not_finora": "Ce fichier n’est pas un export de cette application. Choisissez un fichier d’export.",
+    "transfer_changed": "Le fichier a changé après votre choix. Choisissez-le à nouveau.",
+    "transfer_too_large": "Ce fichier est trop volumineux pour être un export. Choisissez un fichier d’export.",
+    "transfer_swap_pending": "Un import précédent n’est pas encore finalisé. Redémarrez l’application et réessayez.",
+    "job_cancelled": "Cela a été arrêté avant la fin. Relancez-le quand vous voudrez.",
+    "op_not_ported": "Ce n’est pas encore disponible dans cette version.",
+    "op_denied": "Cette action n’est pas autorisée ici.",
+    "sync_bad_change": "Un fichier de synchronisation contient une modification que cette version ne peut pas lire. Mettez l’application à jour sur tous vos ordinateurs et réessayez.",
+    "sync_bad_file": "Un fichier de synchronisation n’a pas pu être lu. Réessayez. Si le problème persiste, arrêtez la synchronisation et recommencez.",
+    "sync_bad_state": "Les informations de synchronisation de ces données sont endommagées. Arrêtez la synchronisation et recommencez.",
+    "sync_failed": "La synchronisation a échoué. L’application va réessayer.",
+    "webdav_too_large": "Le serveur WebDAV a envoyé un fichier beaucoup trop volumineux. Vérifiez le dossier et réessayez.",
+    "update_bad_file": "Le fichier de mise à jour n’est pas là où l’application l’a placé, il n’a donc pas été installé. Téléchargez-le à nouveau.",
+    "update_checksum": "La mise à jour téléchargée ne correspond pas à sa somme de contrôle, elle n’a donc pas été installée. Téléchargez-la à nouveau."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
   },
   "settings": {
     "shownForAWhile": "Affiché pendant 10 secondes",
-    "ibanPlaceholder": "p. ex. BE68 5390 0754 7034"
+    "ibanPlaceholder": "p. ex. BE68 5390 0754 7034",
+    "log": "Journal",
+    "logHint": "Ce qui s’est passé récemment sur cet ordinateur, sans données personnelles. Rien n’est envoyé.",
+    "openLogFolder": "Ouvrir le dossier du journal",
+    "saveLog": "Enregistrer le journal…",
+    "logSaved": "Journal enregistré.",
+    "logFolderFailed": "Impossible d’ouvrir le dossier du journal.",
+    "reportProblem": "Signaler un problème",
+    "reportProblemHint": "Voyez exactement ce que contient un rapport. Vous choisissez de l’enregistrer ou de le signaler sur GitHub.",
+    "reportProblemButton": "Créer un rapport…"
+  },
+  "report": {
+    "title": "Rapport de problème",
+    "intro": "Voici tout ce que contient le rapport. Rien n’est envoyé automatiquement.",
+    "public": "Les signalements sur GitHub sont publics. Le rapport ne contient ni montants, ni numéros de compte, ni noms.",
+    "what": "Que s’est-il passé ? (facultatif)",
+    "whatWarning": "Ne saisissez ni noms, ni numéros de compte, ni mots de passe.",
+    "contents": "Contenu du rapport",
+    "save": "Enregistrer le rapport…",
+    "github": "Signaler sur GitHub",
+    "action": "Signaler",
+    "reportThis": "Signaler ce problème",
+    "saved": "Rapport enregistré. Joignez-le à votre signalement sur GitHub.",
+    "openFailed": "Impossible d’ouvrir le navigateur."
   }
 }

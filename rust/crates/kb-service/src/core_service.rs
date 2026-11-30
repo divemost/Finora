@@ -20,7 +20,7 @@ use crate::jobs::{CoreJob, JobCtx, Jobs, ServiceHandler, ServiceTable};
 use crate::ops::{PdfReader, UpdateState};
 use crate::prefs_store::PrefsStore;
 use crate::sync_scheduler::{Env as SyncEnv, SyncScheduler};
-use crate::{AppError, AppEvent, AppService, Listener, Listeners, LoadStep, OpFuture, DEMO_PASSWORD};
+use crate::{AppError, AppEvent, AppService, Listener, Listeners, LoadStep, NoOpLog, OpFuture, OpLog, DEMO_PASSWORD};
 use kb_assistant::chat::Chat;
 use kb_core::backup_tiers::LocalZone;
 use kb_core::{locked_refusal, Actor, Core, CoreConfig, Rng, SeededRng};
@@ -132,6 +132,11 @@ pub struct CoreOptions {
     /// The computer as the MCP setup sees it (config files of Claude Desktop, the `claude` command, the helper program). The
     /// real one from `native`; `new` gives one that stays inside `data_dir` and runs nothing.
     pub mcp: Arc<McpSetup>,
+    /// Told about every operation that answers with an error (the app writes its log there); nothing by default.
+    pub op_log: Arc<dyn OpLog>,
+    /// The version of the program: only the app knows it (this crate's own is not it). It is the version of `app.info`, the
+    /// updater, the files the app exports and the problem report.
+    pub version: &'static str,
 }
 
 impl CoreOptions {
@@ -147,6 +152,8 @@ impl CoreOptions {
     pub fn new(data_dir: PathBuf) -> Self {
         Self {
             mcp: Arc::new(McpSetup::isolated(data_dir.clone())),
+            op_log: Arc::new(NoOpLog),
+            version: env!("CARGO_PKG_VERSION"),
             data_dir,
             seal: Box::new(Unsupported),
             device: Box::new(NoDevice),
@@ -178,9 +185,11 @@ pub struct CoreService {
     syncs: SyncScheduler,
     pdf: Arc<PdfReader>,
     update: Arc<UpdateState>,
+    version: &'static str,
     desktop: Arc<dyn Desktop>,
     http: Arc<dyn Http>,
     mcp: Arc<McpSetup>,
+    op_log: Arc<dyn OpLog>,
     worker: Mutex<Option<JoinHandle<()>>>,
     // Dropping this stops the idle timer thread (`shutdown` drops it too).
     ticker: Mutex<Option<Sender<()>>>,
@@ -192,7 +201,7 @@ pub struct CoreService {
 const NOW_MS: i64 = 1_794_650_400_000;
 
 /// `nl_BE.UTF-8` -> `nl-BE`: the system's preferred languages, for the first start.
-fn system_languages() -> Vec<String> {
+pub(crate) fn system_languages() -> Vec<String> {
     let lang =
         ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|l| !l.is_empty() && l != "C" && l != "POSIX"));
     lang.map(|l| vec![l.split(['.', '@']).next().unwrap_or("en").replace('_', "-")]).unwrap_or_default()
@@ -238,6 +247,8 @@ impl CoreService {
             backup_timing,
             pdf_reader,
             mcp,
+            op_log,
+            version,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
         let listeners = Arc::new(Listeners::default());
@@ -308,8 +319,23 @@ impl CoreService {
                         .filter(|o| o.in_contract)
                         .map(|o| (o.name, (o.mutates, o.handler)))
                         .collect();
-                    Worker { session, core, auth, listeners, jobs, chat, backups, syncs, prefs, activity, os_events, clock, attempts }
-                        .run(rx);
+                    Worker {
+                        session,
+                        core,
+                        auth,
+                        listeners,
+                        jobs,
+                        chat,
+                        backups,
+                        syncs,
+                        prefs,
+                        activity,
+                        os_events,
+                        clock,
+                        attempts,
+                        version,
+                    }
+                    .run(rx);
                 })
                 .map_err(|_| AppError::failed())?
         };
@@ -337,7 +363,8 @@ impl CoreService {
             tx: Mutex::new(tx),
             listeners,
             prefs,
-            update: Arc::new(UpdateState::new(data_dir.clone(), env!("CARGO_PKG_VERSION"))),
+            update: Arc::new(UpdateState::new(data_dir.clone(), version)),
+            version,
             data_dir,
             last_activity: activity,
             services: service_ops,
@@ -349,6 +376,7 @@ impl CoreService {
             desktop,
             http,
             mcp,
+            op_log,
             worker: Mutex::new(Some(worker)),
             ticker: Mutex::new(Some(stop_tx)),
             _temp: temp,
@@ -468,10 +496,15 @@ impl CoreService {
             .name(format!("kb-job {op}"))
             .spawn(move || {
                 let _guard = guard;
-                let locked = ctx.with_core({
-                    let name = name.clone();
-                    move |worker| locked_refusal(&name, worker.session.is_unlocked())
-                });
+                // Finora's own operations of the log and the report work on the error screens too.
+                let locked = if crate::ops::is_own(&name) {
+                    Ok(None)
+                } else {
+                    ctx.with_core({
+                        let name = name.clone();
+                        move |worker| locked_refusal(&name, worker.session.is_unlocked())
+                    })
+                };
                 let result = match locked {
                     Ok(Some(refusal)) => Err(refusal),
                     Ok(None) => handler(&ctx, input),
@@ -533,21 +566,30 @@ impl CoreService {
     pub fn invoke_as(&self, actor: Actor, op: &str, input: Value) -> OpFuture<'_> {
         let op = op.to_string();
         Box::pin(async move {
-            if actor != Actor::User && (self.services.get(&op).is_some() || self.is_person_only(&op)) {
-                return Err(AppError::new("op.denied", "This operation is not available to the assistant."));
+            let result = self.answer(actor, &op, input);
+            if let Err(e) = &result {
+                self.op_log.failed(&op, e);
             }
-            // Ahead of the session: the app and preference operations.
-            if op.starts_with("app.") || op.starts_with("prefs.") {
-                return self.app_or_prefs(&op, input);
-            }
-            if op != "auth.status" {
-                self.activity();
-            }
-            if let Some(handler) = self.services.get(&op) {
-                return self.run_service(&op, handler, input);
-            }
-            self.send(actor, op, input)
+            result
         })
+    }
+
+    /// The answer to one operation; `invoke_as` logs it when it is an error.
+    fn answer(&self, actor: Actor, op: &str, input: Value) -> Result<Value, AppError> {
+        if actor != Actor::User && (self.services.get(op).is_some() || self.is_person_only(op)) {
+            return Err(AppError::new("op.denied", "This operation is not available to the assistant."));
+        }
+        // Ahead of the session: the app and preference operations.
+        if op.starts_with("app.") || op.starts_with("prefs.") {
+            return self.app_or_prefs(op, input);
+        }
+        if op != "auth.status" {
+            self.activity();
+        }
+        if let Some(handler) = self.services.get(op) {
+            return self.run_service(op, handler, input);
+        }
+        self.send(actor, op.to_owned(), input)
     }
 
     /// The operations of the app and the login, which are never offered to anyone but the person.
@@ -586,7 +628,7 @@ impl CoreService {
                 let entry = self.mcp.server_entry();
                 Ok(json!({
                 "name": "Finora",
-                "version": env!("CARGO_PKG_VERSION"),
+                "version": self.version,
                 "commit": "native",
                 "platform": std::env::consts::OS,
                 "dataDir": self.data_dir.display().to_string(),
@@ -637,9 +679,15 @@ pub struct Worker {
     /// The wrong tries of the login, kept in `lastAuth` so that the next start can throttle before a sealed account file
     /// is opened (the session does not tell its counter).
     attempts: Attempts,
+    version: &'static str,
 }
 
 impl Worker {
+    /// The version of the program (`CoreOptions::version`).
+    pub fn version(&self) -> &'static str {
+        self.version
+    }
+
     pub fn core(&self) -> &Core<SqliteStore> {
         &self.core
     }

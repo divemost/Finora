@@ -1,0 +1,509 @@
+{
+  "note": "Invented data only. Both apps run these cases through their redaction; `forbidden` lists what must not survive. Keep this file identical in Kasboek and Finora. `homes` (optional) are this computer's home folders, given to the redaction before the case runs.",
+  "cases": [
+    {
+      "name": "iban",
+      "input": "Account NL91ABNA0417164300 was refused",
+      "expected": "Account [iban] was refused",
+      "forbidden": [
+        "NL91ABNA0417164300"
+      ]
+    },
+    {
+      "name": "iban in groups",
+      "input": "Pay to BE68 5390 0754 7034 today",
+      "expected": "Pay to [iban] today",
+      "forbidden": [
+        "5390"
+      ]
+    },
+    {
+      "name": "card number",
+      "input": "Card 4111 1111 1111 1111 declined",
+      "expected": "Card [number] declined",
+      "forbidden": [
+        "4111"
+      ]
+    },
+    {
+      "name": "amount with sign",
+      "input": "Balance € 1.234,56 is too low",
+      "expected": "Balance [n] is too low",
+      "forbidden": [
+        "1.234",
+        "56"
+      ]
+    },
+    {
+      "name": "amount without sign",
+      "input": "Spent 12,50 and 7.99",
+      "expected": "Spent [n] and [n]",
+      "forbidden": [
+        "12,50",
+        "7.99"
+      ]
+    },
+    {
+      "name": "email",
+      "input": "Sent to jan.jansen@example.org",
+      "expected": "Sent to [email]",
+      "forbidden": [
+        "jan.jansen",
+        "example.org"
+      ]
+    },
+    {
+      "name": "quoted text",
+      "input": "Payee 'Albert Heijn' not found",
+      "expected": "Payee [text] not found",
+      "forbidden": [
+        "Albert",
+        "Heijn"
+      ]
+    },
+    {
+      "name": "double quoted text",
+      "input": "Category \"Groceries Jan\" exists",
+      "expected": "Category [text] exists",
+      "forbidden": [
+        "Groceries"
+      ]
+    },
+    {
+      "name": "apostrophes are not quotes",
+      "input": "It isn't there, don't retry",
+      "expected": "It isn't there, don't retry",
+      "forbidden": []
+    },
+    {
+      "name": "windows path with home folder and file name",
+      "input": "Cannot read C:\\Users\\Jérôme\\bank jan.csv now",
+      "expected": "Cannot read [file].csv now",
+      "forbidden": [
+        "Jérôme",
+        "bank jan"
+      ]
+    },
+    {
+      "name": "posix path",
+      "input": "ENOENT /home/jan/Documents/statement march.pdf",
+      "expected": "ENOENT [file].pdf",
+      "forbidden": [
+        "jan",
+        "statement"
+      ]
+    },
+    {
+      "name": "stack frame",
+      "input": "at run (/home/jan/app/dist/main/index.js:1234:5)",
+      "expected": "at run ([file].js:[n]:5)",
+      "forbidden": [
+        "/home/jan",
+        "dist"
+      ]
+    },
+    {
+      "name": "bare file name",
+      "input": "File bank_jan.csv is empty",
+      "expected": "File [file].csv is empty",
+      "forbidden": [
+        "bank_jan"
+      ]
+    },
+    {
+      "name": "url with login",
+      "input": "GET https://u:p@dav.example.org/x/y failed 404",
+      "expected": "GET https://[host] failed 404",
+      "forbidden": [
+        "u:p",
+        "dav.example.org",
+        "/x/y"
+      ]
+    },
+    {
+      "name": "api key",
+      "input": "Key sk-ant-api03-AbCd1234EfGh5678 is invalid",
+      "expected": "Key [secret] is invalid",
+      "forbidden": [
+        "AbCd1234"
+      ]
+    },
+    {
+      "name": "bearer token",
+      "input": "Header Bearer abc.def.ghi rejected",
+      "expected": "Header [secret] rejected",
+      "forbidden": [
+        "abc.def"
+      ]
+    },
+    {
+      "name": "long base64 string",
+      "input": "Token aGVsbG8gd29ybGQgaGVsbG8gd29ybGQ123= expired",
+      "expected": "Token [secret] expired",
+      "forbidden": [
+        "aGVsbG8"
+      ]
+    },
+    {
+      "name": "long hex string",
+      "input": "Hash 9f86d081884c7d659a2feaa0c55ad015 differs",
+      "expected": "Hash [secret] differs",
+      "forbidden": [
+        "9f86d081"
+      ]
+    },
+    {
+      "name": "six digit code",
+      "input": "Code 123456 refused",
+      "expected": "Code [n] refused",
+      "forbidden": [
+        "123456"
+      ]
+    },
+    {
+      "name": "three digit status stays",
+      "input": "Server answered 503",
+      "expected": "Server answered 503",
+      "forbidden": []
+    },
+    {
+      "name": "everything together",
+      "input": "Failed for 'Albert Heijn' NL91ABNA0417164300 € 1.234,56 jan.jansen@example.org C:\\Users\\Jérôme\\bank jan.csv https://u:p@dav.example.org/x sk-ant-api03-AbCd1234EfGh5678 123456",
+      "expected": "Failed for [text] [iban] [n] [email] [file].csv https://[host] [secret] [n]",
+      "forbidden": [
+        "Albert",
+        "NL91",
+        "1.234",
+        "jan.jansen",
+        "Jérôme",
+        "dav.example",
+        "AbCd",
+        "123456"
+      ]
+    },
+    {
+      "name": "home folder with a space, known",
+      "input": "Cannot read C:\\Users\\Jan Jansen\\Stuff\\bank jan.csv now",
+      "expected": "Cannot read [file].csv now",
+      "forbidden": [
+        "Jansen",
+        "Stuff"
+      ],
+      "homes": [
+        "C:\\Users\\Jan Jansen"
+      ]
+    },
+    {
+      "name": "home folder with a space, by pattern",
+      "input": "Cannot read C:\\Users\\Jan Jansen\\AppData\\Roaming\\Kasboek\\kasboek.db",
+      "expected": "Cannot read [file].db",
+      "forbidden": [
+        "Jansen",
+        "AppData"
+      ]
+    },
+    {
+      "name": "home folder written with %20 and file:///",
+      "input": "open file:///C:/Users/Jan%20Jansen/Stuff/x.csv failed",
+      "expected": "open file://[host] failed",
+      "forbidden": [
+        "Jansen"
+      ],
+      "homes": [
+        "C:\\Users\\Jan Jansen"
+      ]
+    },
+    {
+      "name": "home folder with other slashes",
+      "input": "open C:/Users/Jan Jansen/Stuff/x.csv failed",
+      "expected": "open [file].csv failed",
+      "forbidden": [
+        "Jansen"
+      ],
+      "homes": [
+        "C:\\Users\\Jan Jansen"
+      ]
+    },
+    {
+      "name": "user name alone",
+      "input": "Jansen-Test lives in /home/Jan Jansen/notes",
+      "expected": "Jansen-Test lives in [file]",
+      "forbidden": [
+        "Jan Jansen"
+      ],
+      "homes": [
+        "/home/Jan Jansen"
+      ]
+    },
+    {
+      "name": "apostrophe inside a quoted path",
+      "input": "open 'C:\\Users\\Jan's Documents\\bank.csv' failed",
+      "expected": "open [text] failed",
+      "forbidden": [
+        "Jan",
+        "bank"
+      ]
+    },
+    {
+      "name": "apostrophe inside a double quoted path",
+      "input": "open \"C:\\Users\\Jan's Documents\\bank.csv\" failed",
+      "expected": "open [text] failed",
+      "forbidden": [
+        "Jan",
+        "bank"
+      ]
+    },
+    {
+      "name": "quote never closed",
+      "input": "Failed on 'Albert Heijn and more 1234",
+      "expected": "Failed on [text]",
+      "forbidden": [
+        "Albert",
+        "1234"
+      ]
+    },
+    {
+      "name": "folder with a drive and a cloud name",
+      "input": "Y:\\OneDrive - Jansen BV\\Finance\\statement.pdf missing",
+      "expected": "[file].pdf missing",
+      "forbidden": [
+        "Jansen",
+        "Finance"
+      ]
+    },
+    {
+      "name": "network share",
+      "input": "\\\\nas01\\share\\Jan Jansen\\a.csv missing",
+      "expected": "[file].csv missing",
+      "forbidden": [
+        "nas01",
+        "Jansen"
+      ]
+    },
+    {
+      "name": "removable drive",
+      "input": "/media/jan/USB Stick/backup/data.kasboek not found",
+      "expected": "[file].kasboek not found",
+      "forbidden": [
+        "USB",
+        "jan"
+      ]
+    },
+    {
+      "name": "mac volume",
+      "input": "/Volumes/Backup Jan/dir/notes not found",
+      "expected": "[file] not found",
+      "forbidden": [
+        "Backup",
+        "Jan"
+      ]
+    },
+    {
+      "name": "two paths on one line",
+      "input": "/run/media/jan/disk/x.csv; /var/home/jan/y.json",
+      "expected": "[file].csv; [file].json",
+      "forbidden": [
+        "jan",
+        "disk"
+      ]
+    },
+    {
+      "name": "words around a path stay",
+      "input": "reading ~/a failed to read ~/b/c.csv ok",
+      "expected": "reading [file] failed to read [file].csv ok",
+      "forbidden": [
+        "c.csv"
+      ]
+    },
+    {
+      "name": "url host kind stays",
+      "input": "see https://dav.example.org/path read /etc failed",
+      "expected": "see https://[host] read /etc failed",
+      "forbidden": [
+        "dav.example.org"
+      ]
+    },
+    {
+      "name": "iban in lower case",
+      "input": "nl91abna0417164300 bad and BE68 5390 0754 7034 ok",
+      "expected": "[iban] bad and [iban] ok",
+      "forbidden": [
+        "abna",
+        "5390"
+      ]
+    },
+    {
+      "name": "amounts with currency words",
+      "input": "Paid EUR 12 and 12 euro and USD 5,5 and 1.234 and 12,345.67 and 1,5 GBP",
+      "expected": "Paid [n] and [n] and [n] and [n] and [n] and [n]",
+      "forbidden": [
+        "12",
+        "5,5",
+        "1.234"
+      ]
+    },
+    {
+      "name": "version numbers stay",
+      "input": "Version 0.23.1 on 10.0.26100 ok; paid 12,50.",
+      "expected": "Version 0.23.1 on 10.0.[n] ok; paid [n].",
+      "forbidden": [
+        "12,50"
+      ]
+    },
+    {
+      "name": "recovery key",
+      "input": "Key ABCD-EF23-4567-ABCD-2345 bad",
+      "expected": "Key [secret] bad",
+      "forbidden": [
+        "ABCD",
+        "EF23"
+      ]
+    },
+    {
+      "name": "base32 secret",
+      "input": "secret JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP bad",
+      "expected": "secret [secret] bad",
+      "forbidden": [
+        "JBSWY3"
+      ]
+    },
+    {
+      "name": "iban with a short last group after a space",
+      "input": "Pay NL91 ABNA 0417 1643 00 now",
+      "expected": "Pay [iban] now",
+      "forbidden": [
+        "1643",
+        "ABNA"
+      ]
+    },
+    {
+      "name": "iban with the country split off",
+      "input": "Pay NL 91 ABNA 0417 1643 00 now",
+      "expected": "Pay [iban] now",
+      "forbidden": [
+        "0417",
+        "ABNA"
+      ]
+    },
+    {
+      "name": "two-step code in groups",
+      "input": "Code 123 456 refused",
+      "expected": "Code [number] refused",
+      "forbidden": [
+        "123 456"
+      ]
+    },
+    {
+      "name": "citizen number in groups",
+      "input": "Number 123 456 789 unknown",
+      "expected": "Number [number] unknown",
+      "forbidden": [
+        "456",
+        "789"
+      ]
+    },
+    {
+      "name": "number in dotted groups",
+      "input": "Id 12.34.56.789 unknown",
+      "expected": "Id [number] unknown",
+      "forbidden": [
+        "34.56"
+      ]
+    },
+    {
+      "name": "short groups stay",
+      "input": "Version 1.2.3 and 12 34",
+      "expected": "Version 1.2.3 and 12 34",
+      "forbidden": []
+    },
+    {
+      "name": "password with a colon",
+      "input": "password: hunter2 refused",
+      "expected": "password: [secret] refused",
+      "forbidden": [
+        "hunter2"
+      ]
+    },
+    {
+      "name": "wachtwoord is",
+      "input": "Mijn wachtwoord is geheim123 ok",
+      "expected": "Mijn wachtwoord is [secret] ok",
+      "forbidden": [
+        "geheim123"
+      ]
+    },
+    {
+      "name": "pin with equals",
+      "input": "pin=7391 wrong",
+      "expected": "pin=[secret] wrong",
+      "forbidden": [
+        "7391"
+      ]
+    },
+    {
+      "name": "contraseña and mot de passe",
+      "input": "contraseña: abc y mot de passe: def",
+      "expected": "contraseña: [secret] y mot de passe: [secret]",
+      "forbidden": [
+        "abc",
+        "def"
+      ]
+    },
+    {
+      "name": "password after a letter-like number sign",
+      "input": "Ⅻpassword: hunter2",
+      "expected": "Ⅻpassword: [secret]",
+      "forbidden": [
+        "hunter2"
+      ]
+    },
+    {
+      "name": "password after a combining mark",
+      "input": "ःpassword is hunter",
+      "expected": "ःpassword is [secret]",
+      "forbidden": [
+        "hunter"
+      ]
+    },
+    {
+      "name": "bearer with a byte order mark as space",
+      "input": "Bearer\ufeffabc.def",
+      "expected": "[secret]",
+      "forbidden": [
+        "abc.def"
+      ]
+    },
+    {
+      "name": "password with byte order marks as spaces",
+      "input": "password\ufeffis\ufeffhunter",
+      "expected": "password\ufeffis\ufeff[secret]",
+      "forbidden": [
+        "hunter"
+      ]
+    },
+    {
+      "name": "amount with a byte order mark before the currency word",
+      "input": "paid 12\ufeffEUR",
+      "expected": "paid [n]",
+      "forbidden": [
+        "12"
+      ]
+    },
+    {
+      "name": "amount with a byte order mark after the sign",
+      "input": "€\ufeff12 back",
+      "expected": "[n] back",
+      "forbidden": [
+        "12"
+      ]
+    },
+    {
+      "name": "amount with a byte order mark before the sign",
+      "input": "sent 250\ufeff€",
+      "expected": "sent [n]",
+      "forbidden": [
+        "250"
+      ]
+    }
+  ]
+}

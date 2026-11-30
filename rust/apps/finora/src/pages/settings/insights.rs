@@ -48,7 +48,7 @@ impl Ctl {
             // The Overview shows or hides its tips.
             Ok(_) => refresh_overview(ui),
             Err(e) => {
-                c.toast("error", c.err_text(&e));
+                c.toast("error", c.error_shown(&e));
                 ui.global::<InsightsState>().set_enabled(!on);
             }
         });
@@ -57,7 +57,7 @@ impl Ctl {
     fn insights_restore(self: &Rc<Self>) {
         call(self, "insights.restoreDismissed", json!({}), |c, _, res| match res {
             Ok(_) => c.toast("success", c.cat.t("settings.insightsRestored")),
-            Err(e) => c.toast("error", c.err_text(&e)),
+            Err(e) => c.toast("error", c.error_shown(&e)),
         });
     }
 }
