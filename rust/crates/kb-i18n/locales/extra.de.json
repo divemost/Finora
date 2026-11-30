@@ -148,6 +148,29 @@
   },
   "settings": {
     "shownForAWhile": "10 Sekunden lang sichtbar",
-    "ibanPlaceholder": "z. B. BE68 5390 0754 7034"
+    "ibanPlaceholder": "z. B. BE68 5390 0754 7034",
+    "log": "Protokoll",
+    "logHint": "Was zuletzt auf diesem Computer passiert ist, ohne persönliche Angaben. Es wird nichts gesendet.",
+    "openLogFolder": "Protokollordner öffnen",
+    "saveLog": "Protokoll speichern…",
+    "logSaved": "Protokoll gespeichert.",
+    "logFolderFailed": "Der Protokollordner konnte nicht geöffnet werden.",
+    "reportProblem": "Ein Problem melden",
+    "reportProblemHint": "Sieh genau, was ein Bericht enthält. Du entscheidest, ob du ihn speicherst oder auf GitHub meldest.",
+    "reportProblemButton": "Bericht erstellen…"
+  },
+  "report": {
+    "title": "Problembericht",
+    "intro": "Das ist alles, was der Bericht enthält. Es wird nichts von selbst gesendet.",
+    "public": "Berichte auf GitHub sind öffentlich. Der Bericht enthält keine Beträge, Kontonummern oder Namen.",
+    "what": "Was ist passiert? (optional)",
+    "whatWarning": "Gib keine Namen, Kontonummern oder Passwörter ein.",
+    "contents": "Inhalt des Berichts",
+    "save": "Bericht speichern…",
+    "github": "Auf GitHub melden",
+    "action": "Melden",
+    "reportThis": "Dieses Problem melden",
+    "saved": "Bericht gespeichert. Hänge ihn an deine Meldung auf GitHub an.",
+    "openFailed": "Der Browser konnte nicht geöffnet werden."
   }
 }

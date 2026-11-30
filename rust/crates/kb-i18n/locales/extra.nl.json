@@ -148,6 +148,29 @@
   },
   "settings": {
     "shownForAWhile": "10 seconden zichtbaar",
-    "ibanPlaceholder": "bijv. BE68 5390 0754 7034"
+    "ibanPlaceholder": "bijv. BE68 5390 0754 7034",
+    "log": "Logboek",
+    "logHint": "Wat er recent op deze computer is gebeurd, zonder persoonlijke gegevens. Er wordt niets verstuurd.",
+    "openLogFolder": "Logmap openen",
+    "saveLog": "Logboek opslaan…",
+    "logSaved": "Logboek opgeslagen.",
+    "logFolderFailed": "De logmap kon niet worden geopend.",
+    "reportProblem": "Een probleem melden",
+    "reportProblemHint": "Zie precies wat er in een melding staat. Jij kiest of je die opslaat of op GitHub meldt.",
+    "reportProblemButton": "Melding maken…"
+  },
+  "report": {
+    "title": "Probleemmelding",
+    "intro": "Dit is alles wat er in de melding staat. Er wordt niets vanzelf verstuurd.",
+    "public": "Meldingen op GitHub zijn openbaar. In de melding staan geen bedragen, rekeningnummers of namen.",
+    "what": "Wat is er gebeurd? (niet verplicht)",
+    "whatWarning": "Typ geen namen, rekeningnummers of wachtwoorden.",
+    "contents": "Inhoud van de melding",
+    "save": "Melding opslaan…",
+    "github": "Melden op GitHub",
+    "action": "Melden",
+    "reportThis": "Dit probleem melden",
+    "saved": "Melding opgeslagen. Voeg die toe aan je melding op GitHub.",
+    "openFailed": "De browser kon niet worden geopend."
   }
 }
