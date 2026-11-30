@@ -358,7 +358,7 @@ impl Page {
 
     pub(crate) fn toast_error(&self, e: &kb_service::AppError) {
         if let Some(ctl) = self.ctl() {
-            ctl.toast("error", ctl.err_text(e));
+            ctl.toast("error", ctl.error_shown(e));
         }
     }
 

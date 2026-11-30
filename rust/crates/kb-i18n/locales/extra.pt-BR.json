@@ -31,6 +31,38 @@
     }
   },
   "errors": {
-    "valuations_bank_account": "Para uma conta bancária, registre o saldo que seu banco mostra: use Verificar saldo na página Contas."
+    "valuations_bank_account": "Para uma conta bancária, registre o saldo que seu banco mostra: use Verificar saldo na página Contas.",
+    "db_newer_schema": "Seus dados foram criados por uma versão mais recente do aplicativo. Atualize o aplicativo para abri-los.",
+    "transfer_not_finora": "Este arquivo não é uma exportação deste aplicativo. Escolha um arquivo de exportação.",
+    "transfer_changed": "O arquivo mudou depois que você o escolheu. Escolha-o de novo.",
+    "transfer_too_large": "Este arquivo é grande demais para ser uma exportação. Escolha um arquivo de exportação.",
+    "transfer_swap_pending": "Uma importação anterior ainda não foi concluída. Reinicie o aplicativo e tente novamente.",
+    "job_cancelled": "Isto foi interrompido antes de terminar. Inicie de novo quando quiser.",
+    "sync_bad_change": "Um arquivo de sincronização contém uma alteração que esta versão não consegue ler. Atualize o aplicativo em todos os seus computadores e tente novamente.",
+    "sync_bad_file": "Não foi possível ler um arquivo de sincronização. Tente novamente. Se continuar acontecendo, pare a sincronização e comece de novo.",
+    "sync_failed": "A sincronização falhou. O aplicativo vai tentar de novo.",
+    "webdav_too_large": "O servidor WebDAV enviou um arquivo grande demais. Verifique a pasta e tente novamente.",
+    "update_bad_file": "O arquivo da atualização não está onde o aplicativo o colocou, então não foi instalado. Baixe-o de novo.",
+    "update_checksum": "A atualização baixada não corresponde à soma de verificação, então não foi instalada. Baixe-a de novo."
+  },
+  "settings": {
+    "log": "Registro",
+    "logHint": "O que aconteceu recentemente neste computador, sem dados pessoais. Nada é enviado.",
+    "openLogFolder": "Abrir a pasta do registro",
+    "saveLog": "Salvar registro…",
+    "logSaved": "Registro salvo.",
+    "logFolderFailed": "Não foi possível abrir a pasta do registro.",
+    "reportProblem": "Relatar um problema",
+    "reportProblemHint": "Veja exatamente o que um relatório contém. Você escolhe se o salva ou o relata no GitHub.",
+    "reportProblemButton": "Criar relatório…"
+  },
+  "report": {
+    "public": "Os relatórios no GitHub são públicos. O relatório não contém valores, números de conta nem nomes.",
+    "whatWarning": "Não digite nomes, números de conta nem senhas.",
+    "save": "Salvar relatório…",
+    "github": "Relatar no GitHub",
+    "action": "Relatar",
+    "reportThis": "Relatar este problema",
+    "saved": "Relatório salvo. Anexe-o ao seu relatório no GitHub."
   }
 }

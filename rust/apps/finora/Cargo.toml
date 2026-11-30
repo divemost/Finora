@@ -1,6 +1,6 @@
 [package]
 name = "finora"
-version = "0.22.0"
+version = "0.1.0"
 description = "Finora, the native app: window, start-up, Lock, Setup and Overview on the design system, over the AppService seam"
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,7 @@ build = "build.rs"
 
 [dependencies]
 kb-assistant.workspace = true
+kb-core.workspace = true
 kb-i18n = { path = "../../crates/kb-i18n" }
 kb-pdf.workspace = true
 kb-rules = { path = "../../crates/kb-rules" }

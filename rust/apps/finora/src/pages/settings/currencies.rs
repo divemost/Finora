@@ -42,7 +42,7 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
             let code = all_currencies().get(i as usize).cloned().unwrap_or_default();
             c.run("settings.update", json!({ "currency": code }), |c, ui, res| {
                 if let Err(e) = res {
-                    c.toast("error", c.err_text(&e));
+                    c.toast("error", c.error_shown(&e));
                     show(c, ui);
                 }
             })
@@ -53,7 +53,7 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
         with(|c| {
             c.run("settings.update", json!({ "fxAutoUpdate": on }), |c, ui, res| {
                 if let Err(e) = res {
-                    c.toast("error", c.err_text(&e));
+                    c.toast("error", c.error_shown(&e));
                     show(c, ui);
                 }
             })
@@ -171,7 +171,7 @@ impl Ctl {
                     c.toast("info", c.cat.tn("fx.downloaded", Some(added), &[]));
                     show(c, ui);
                 }
-                Err(e) => c.toast("error", c.err_text(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
         });
     }
@@ -180,7 +180,7 @@ impl Ctl {
         let Some((currency, date)) = RATES.with(|r| r.borrow().get(row).cloned()) else { return };
         self.run("fx.deleteRate", json!({ "currency": currency, "date": date }), |c, ui, res| match res {
             Ok(_) => show(c, ui),
-            Err(e) => c.toast("error", c.err_text(&e)),
+            Err(e) => c.toast("error", c.error_shown(&e)),
         });
     }
 
@@ -232,7 +232,7 @@ impl Ctl {
                     st.set_dialog_open(false);
                     show(c, ui);
                 }
-                Err(e) => st.set_rate_error(s(c.err_text(&e))),
+                Err(e) => st.set_rate_error(s(c.error_shown(&e))),
             }
         });
     }

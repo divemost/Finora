@@ -1,6 +1,6 @@
 // Settings -> About (AboutSection.tsx): the version, the data folder, the licence and its notices, and the update row. The update
 // row shows the button disabled with the "not available" text until the update operations are wired.
-import { Theme, Label, Button } from "@kb-ui";
+import { Theme, Label, Button, ErrorReport } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 import { SettingsCard, SettingsRow } from "appearance.slint";
 
@@ -9,6 +9,8 @@ export global AboutState {
     in property <string> data-dir;
     in property <string> update-hint;
     callback open-notices();
+    callback open-log-folder();
+    callback save-log();
 }
 
 export component AboutSection inherits SettingsCard {
@@ -48,11 +50,50 @@ export component AboutSection inherits SettingsCard {
     SettingsRow {
         label: Tx.tr("update.auto");
         hint: AboutState.update-hint;
-        last: true;
         Button {
             small: true;
             text: Tx.tr("update.checkNow");
             enabled: false;
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.log");
+        hint: Tx.tr("settings.logHint");
+        Button {
+            small: true;
+            text: Tx.tr("settings.openLogFolder");
+            clicked => {
+                AboutState.open-log-folder();
+            }
+        }
+        Button {
+            small: true;
+            text: Tx.tr("settings.saveLog");
+            clicked => {
+                AboutState.save-log();
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.reportProblem");
+        hint: Tx.tr("settings.reportProblemHint");
+        last: true;
+        Button {
+            small: true;
+            text: Tx.tr("settings.reportProblemButton");
+            // The focus comes back here when the report dialog closes.
+            property <bool> waiting: false;
+            property <int> closed: ErrorReport.closed;
+            changed closed => {
+                if (self.waiting) {
+                    self.waiting = false;
+                    self.focus();
+                }
+            }
+            clicked => {
+                self.waiting = true;
+                ErrorReport.open("");
+            }
         }
     }
 }

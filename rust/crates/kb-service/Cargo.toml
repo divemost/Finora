@@ -22,6 +22,7 @@ kb-pdf.workspace = true
 kb-session.workspace = true
 kb-sync.workspace = true
 kb-update.workspace = true
+regex.workspace = true
 rustls.workspace = true
 rustls-platform-verifier = "0.7"
 rusqlite.workspace = true
@@ -32,3 +33,7 @@ serde_json.workspace = true
 tempfile.workspace = true
 ureq.workspace = true
 zeroize.workspace = true
+
+# Windows: the version of the system for the problem report (RtlGetVersion).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_System_SystemInformation"] }

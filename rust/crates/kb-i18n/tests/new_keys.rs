@@ -52,6 +52,27 @@ const KEYS: &[&str] = &[
     "import.needAccount",
     "errors.valuations_bank_account",
     "errors.balance_investment",
+    "settings.log",
+    "settings.logHint",
+    "settings.openLogFolder",
+    "settings.saveLog",
+    "settings.logSaved",
+    "settings.logFolderFailed",
+    "settings.reportProblem",
+    "settings.reportProblemHint",
+    "settings.reportProblemButton",
+    "report.title",
+    "report.intro",
+    "report.public",
+    "report.what",
+    "report.whatWarning",
+    "report.contents",
+    "report.save",
+    "report.github",
+    "report.action",
+    "report.reportThis",
+    "report.saved",
+    "report.openFailed",
 ];
 
 fn app_names(text: &str) -> bool {
@@ -121,4 +142,14 @@ fn regional_languages_fall_back_and_keep_their_own_words() {
     assert_eq!(pt.t("overview.start.importAction"), "Escolher ficheiro…");
     assert!(br.t("nav.importHint").contains("arquivo"));
     assert!(pt.t("nav.importHint").contains("ficheiro"));
+}
+
+#[test]
+fn report_this_contains_the_visible_action_word_and_nothing_mentions_copy() {
+    for lang in LANGUAGES {
+        let cat = Catalog::new(lang);
+        let action = cat.t("report.action").to_lowercase();
+        let this = cat.t("report.reportThis").to_lowercase();
+        assert!(this.contains(&action), "{lang}: {this} lacks {action}");
+    }
 }

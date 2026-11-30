@@ -141,7 +141,7 @@ impl Ctl {
                 c.toast("info", c.cat.t("settings.forgotten"));
                 c.refresh_security(ui);
             }
-            Err(e) => c.toast("error", c.err_text(&e)),
+            Err(e) => c.toast("error", c.error_shown(&e)),
         });
     }
 
@@ -182,7 +182,7 @@ impl Ctl {
                     then(c, ui, r);
                     c.refresh_security(ui);
                 }
-                Err(e) => c.toast("error", c.err_text(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
         });
     }

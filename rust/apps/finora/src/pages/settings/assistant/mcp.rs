@@ -182,7 +182,7 @@ impl Ctl {
             }
             Err(e) => {
                 ui.global::<AssistantSettingsState>().set_mcp_enabled(!on);
-                c.toast("error", c.assistant_error(&e));
+                c.toast("error", c.error_shown(&e));
             }
         });
     }
@@ -256,7 +256,7 @@ impl Ctl {
             st.set_mcp_busy(false);
             match res {
                 Ok(_) => c.toast("info", c.cat.t(done)),
-                Err(e) => c.toast("error", c.err_text(&e)),
+                Err(e) => c.toast("error", c.error_shown(&e)),
             }
             c.mcp_close_dialog();
             c.mcp_read();

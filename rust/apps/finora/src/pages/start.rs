@@ -162,7 +162,9 @@ impl Ctl {
     pub(crate) fn ready_toast(self: &Rc<Self>, date: &str) {
         self.first_tip(false);
         let month = month_of(date);
-        self.action_toast(self.cat.t("overview.start.readyToast"), self.cat.t("overview.start.show"), move |c| c.show_month(month));
+        self.action_toast("success", self.cat.t("overview.start.readyToast"), self.cat.t("overview.start.show"), move |c| {
+            c.show_month(month)
+        });
     }
 
     /// The account form with its intro; the new account is remembered for step 2, and `then` (a new transaction in it) follows.

@@ -18,13 +18,16 @@
 // A double-clicked Windows binary must not open a console window; its output is startup.log.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod app;
+mod applog;
 mod desktop;
 mod device;
+mod errors;
 mod format;
 mod loading;
 mod log;
 mod pages;
 mod prefs;
+mod report;
 mod setup_rules;
 mod shot;
 #[cfg(test)]
@@ -34,7 +37,7 @@ mod view;
 
 slint::include_modules!();
 
-use kb_service::{AppService, CoreOptions, CoreService, FixtureConfig, FixtureService};
+use kb_service::{AppService, CoreOptions, CoreService, FixtureConfig, FixtureService, NoOpLog, OpLog};
 #[cfg(feature = "dev-start")]
 use kb_session::device::{DeviceKind, FakeDevice};
 use slint::ComponentHandle;
@@ -88,13 +91,16 @@ pub fn service_from(
     kind: Kind,
     data_dir: &Path,
     window: Arc<Mutex<Option<isize>>>,
+    op_log: Arc<dyn OpLog>,
 ) -> Result<Arc<dyn AppService>, String> {
     let ms = |name: &str| arg(args, name).and_then(|v| v.parse::<u64>().ok()).map(Duration::from_millis);
     match kind {
         Kind::Core => {
             let mut options = CoreOptions::native(data_dir.to_path_buf());
+            options.version = env!("CARGO_PKG_VERSION");
             options.device = Box::new(device::SessionDevice::new(window));
             options.desktop = Arc::new(desktop::SystemDesktop::new());
+            options.op_log = op_log;
             #[cfg(feature = "dev-start")]
             if flag(args, "--fake-device") {
                 let kind = if cfg!(target_os = "macos") { DeviceKind::TouchId } else { DeviceKind::WindowsHello };
@@ -164,11 +170,10 @@ fn fail(message: &str) -> ! {
 fn run(args: &[String]) {
     let t0 = Instant::now();
     let gap = log::ms_since_process_creation();
-    // startup.log next to the binary, the previous run kept as startup.prev.log. `--log FILE` writes just that file.
-    match arg(args, "--log") {
-        Some(path) => log::init(t0, gap, Some(path.into()), false),
-        None => log::init(t0, gap, log::default_path(), true),
-    }
+    // startup.log in the logs folder of the data folder (known below), the previous run kept as startup.prev.log. `--log FILE`
+    // writes just that file.
+    let log_file = arg(args, "--log");
+    log::init(t0, gap, log_file.as_ref().map(Into::into), false);
     #[cfg(not(feature = "dev-start"))]
     if let Some(f) = ["--fake-device", "--demo-setup"].into_iter().find(|f| flag(args, f)) {
         fail(&format!("{f} is only in builds with the cargo feature dev-start"));
@@ -181,6 +186,10 @@ fn run(args: &[String]) {
     let default_ready = default_dir.as_deref().is_some_and(kb_service::os_seal_available);
     let kind = pick_service(args, env_dir, default_ready).unwrap_or_else(|e| fail(&e));
     if default_dir.is_some() && !default_ready && arg(args, "--service").is_none() && !FIXTURE_FLAGS.iter().any(|f| flag(args, f)) {
+        // The one start error that knows its data folder before the folder is picked: it still goes into startup.log.
+        if let (None, Some(dir)) = (&log_file, &default_dir) {
+            log::attach(log::default_path(dir));
+        }
         fail(NO_KEY_STORE);
     }
     // The fixtures keep their own folder: they must never write into the data of the real service.
@@ -189,6 +198,9 @@ fn run(args: &[String]) {
         Kind::Core => kb_service::resolve_data_dir(arg(args, "--data-dir").as_deref()),
     }
     .unwrap_or_else(|e| fail(&e));
+    if log_file.is_none() {
+        log::attach(log::default_path(&data_dir));
+    }
     // `--service core` without a named folder is the default folder too: same condition.
     if kind == Kind::Core && !named && !kb_service::os_seal_available(&data_dir) {
         fail(NO_KEY_STORE);
@@ -244,7 +256,22 @@ fn run(args: &[String]) {
         zeroize::Zeroizing::new(password)
     });
     let window = Arc::new(Mutex::new(None));
-    let service = service_from(args, kind, &data_dir, window.clone()).unwrap_or_else(|e| fail(&e));
+    // The app log belongs to the real data folder only: the fixtures and the temporary database never write into it.
+    let op_log: Arc<dyn OpLog> = if kind == Kind::Core {
+        Arc::new(applog::AppLog::start(applog::Options {
+            dir: data_dir.join("logs"),
+            version: env!("CARGO_PKG_VERSION").into(),
+            commit: "native".into(),
+            os: std::env::consts::OS.into(),
+            arch: std::env::consts::ARCH.into(),
+            lang: prefs.language.clone(),
+            homes: vec![],
+            now_ms: None,
+        }))
+    } else {
+        Arc::new(NoOpLog)
+    };
+    let service = service_from(args, kind, &data_dir, window.clone(), op_log).unwrap_or_else(|e| fail(&e));
     let ui = App::new().expect("ui");
     let cfg = app::Config {
         data_dir: data_dir.clone(),

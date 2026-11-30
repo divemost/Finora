@@ -71,13 +71,55 @@
   },
   "errors": {
     "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Comprobar saldo en la página Cuentas.",
-    "balance_investment": "Una cuenta de inversión tiene un valor, no un saldo bancario: usa Actualizar valor en la página Cuentas."
+    "balance_investment": "Una cuenta de inversión tiene un valor, no un saldo bancario: usa Actualizar valor en la página Cuentas.",
+    "assistant_failed": "{{ai}} no pudo completar la solicitud. Inténtalo de nuevo.",
+    "db_newer_schema": "Tus datos se crearon con una versión más reciente de la aplicación. Actualiza la aplicación para abrirlos.",
+    "db_unique": "Eso ya existe. Cámbialo o elige otra cosa.",
+    "db_engine": "No se pudieron leer o guardar los datos. Inténtalo de nuevo.",
+    "crypto_kdf": "No se pudo preparar la clave de tus datos. Inténtalo de nuevo.",
+    "transfer_not_finora": "Este archivo no es una exportación de esta aplicación. Elige un archivo de exportación.",
+    "transfer_changed": "El archivo cambió después de que lo eligieras. Elígelo de nuevo.",
+    "transfer_too_large": "Este archivo es demasiado grande para ser una exportación. Elige un archivo de exportación.",
+    "transfer_swap_pending": "Una importación anterior aún no se ha completado. Reinicia la aplicación e inténtalo de nuevo.",
+    "job_cancelled": "Se detuvo antes de terminar. Vuelve a iniciarlo cuando quieras.",
+    "op_not_ported": "Esto todavía no está disponible en esta versión.",
+    "op_denied": "Esta acción no está permitida aquí.",
+    "sync_bad_change": "Un archivo de sincronización contiene un cambio que esta versión no puede leer. Actualiza la aplicación en todos tus ordenadores e inténtalo de nuevo.",
+    "sync_bad_file": "No se pudo leer un archivo de sincronización. Inténtalo de nuevo. Si sigue ocurriendo, detén la sincronización y empieza de nuevo.",
+    "sync_bad_state": "La información de sincronización de estos datos está dañada. Detén la sincronización y empieza de nuevo.",
+    "sync_failed": "Falló la sincronización. La aplicación lo intentará de nuevo.",
+    "webdav_too_large": "El servidor WebDAV envió un archivo demasiado grande. Revisa la carpeta e inténtalo de nuevo.",
+    "update_bad_file": "El archivo de la actualización no está donde la aplicación lo dejó, así que no se instaló. Descárgalo de nuevo.",
+    "update_checksum": "La actualización descargada no coincide con su suma de comprobación, así que no se instaló. Descárgala de nuevo."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
   },
   "settings": {
     "shownForAWhile": "Se muestra durante 10 segundos",
-    "ibanPlaceholder": "p. ej. BE68 5390 0754 7034"
+    "ibanPlaceholder": "p. ej. BE68 5390 0754 7034",
+    "log": "Registro",
+    "logHint": "Lo que ha pasado hace poco en este ordenador, sin datos personales. No se envía nada.",
+    "openLogFolder": "Abrir la carpeta del registro",
+    "saveLog": "Guardar registro…",
+    "logSaved": "Registro guardado.",
+    "logFolderFailed": "No se pudo abrir la carpeta del registro.",
+    "reportProblem": "Informar de un problema",
+    "reportProblemHint": "Mira exactamente qué contiene un informe. Tú eliges si lo guardas o lo notificas en GitHub.",
+    "reportProblemButton": "Crear informe…"
+  },
+  "report": {
+    "title": "Informe de problema",
+    "intro": "Esto es todo lo que contiene el informe. No se envía nada por sí solo.",
+    "public": "Los informes en GitHub son públicos. El informe no contiene importes, números de cuenta ni nombres.",
+    "what": "¿Qué ha pasado? (opcional)",
+    "whatWarning": "No escribas nombres, números de cuenta ni contraseñas.",
+    "contents": "Contenido del informe",
+    "save": "Guardar informe…",
+    "github": "Informar en GitHub",
+    "action": "Informar",
+    "reportThis": "Informar de este problema",
+    "saved": "Informe guardado. Adjúntalo a tu informe en GitHub.",
+    "openFailed": "No se pudo abrir el navegador."
   }
 }
