@@ -10,6 +10,8 @@ pub struct LastAuth {
     /// "windows-hello" | "touch-id" | None.
     pub device: Option<String>,
     pub two_factor: bool,
+    /// A device account that also has a backup password.
+    pub backup_password: bool,
     pub remembered_until: Option<String>,
 }
 
@@ -31,18 +33,19 @@ impl LastAuth {
             mode: mode.to_string(),
             device: v["device"].as_str().map(str::to_string),
             two_factor: v["twoFactor"].as_bool().unwrap_or(false),
+            backup_password: v["backupPassword"].as_bool().unwrap_or(false),
             remembered_until: v["rememberedUntil"].as_str().map(str::to_string),
         })
     }
 
     pub fn to_json(&self) -> Value {
-        json!({ "mode": self.mode, "device": self.device, "twoFactor": self.two_factor, "rememberedUntil": self.remembered_until })
+        json!({ "mode": self.mode, "device": self.device, "twoFactor": self.two_factor, "backupPassword": self.backup_password, "rememberedUntil": self.remembered_until })
     }
 
     /// From an `auth.status` answer.
     pub fn from_status(status: &Value) -> Option<Self> {
         Self::from_json(
-            &json!({ "mode": status["mode"], "device": status["device"], "twoFactor": status["twoFactor"], "rememberedUntil": status["rememberedUntil"] }),
+            &json!({ "mode": status["mode"], "device": status["device"], "twoFactor": status["twoFactor"], "backupPassword": status["backupPassword"], "rememberedUntil": status["rememberedUntil"] }),
         )
     }
 }
@@ -99,7 +102,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("prefs.json");
         std::fs::write(&file, r#"{"theme":"dark","language":"nl","other":{"a":1}}"#).unwrap();
-        let auth = LastAuth { mode: "device".into(), device: Some("touch-id".into()), two_factor: true, remembered_until: None };
+        let auth = LastAuth {
+            mode: "device".into(),
+            device: Some("touch-id".into()),
+            two_factor: true,
+            backup_password: true,
+            remembered_until: None,
+        };
         kb_service::update_prefs_key(&file, "lastAuth", Some(auth.to_json()));
         let prefs = Prefs::read(&file);
         assert_eq!(prefs.last_auth, Some(auth));

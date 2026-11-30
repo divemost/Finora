@@ -22,6 +22,12 @@ export component LockScreen inherits AuthLayout {
     in property <string> throttle;
     in property <string> remembered-note;
     in property <bool> need-code: false;
+    // The account has a backup password: the device view offers it and the password view is possible.
+    in property <bool> backup-password: false;
+    // The backup password view instead of the device button.
+    in property <bool> use-password: false;
+    // A polite line above the password view (the device is not there).
+    in property <string> notice;
     // The data cannot be opened (status.error): the message to show instead of the form.
     in property <string> cant-open;
     in property <bool> busy: false;
@@ -37,13 +43,16 @@ export component LockScreen inherits AuthLayout {
     in-out property <string> recovery-key;
     in-out property <string> erase-text;
     callback unlock(string, string, bool);
+    callback choose-password(bool);
     callback recover(string);
     callback erase();
     callback retry();
 
     property <bool> device: root.mode == "device";
+    // The device button is the way in (a device account, not in the backup password view).
+    property <bool> by-device: root.device && !root.use-password;
     property <image> device-icon: root.device-kind == "touch-id" ? Icons.fingerprint-pattern : root.device-kind == "windows-hello" ? Icons.scan-face : Icons.key-round;
-    property <bool> can-unlock: !root.busy && (root.device || root.password != "") && (!root.need-code || root.code.character-count == 6);
+    property <bool> can-unlock: !root.busy && (root.by-device || root.password != "") && (!root.need-code || root.code.character-count == 6);
     property <bool> erase-ok: root.erase-text.to-uppercase() == root.erase-word.to-uppercase() && !root.busy;
 
     if root.cant-open != "": AuthCard {
@@ -77,18 +86,27 @@ export component LockScreen inherits AuthLayout {
     }
     if root.cant-open == "" && root.view == "unlock": AuthCard {
         title: Tx.tr("auth.unlockTitle");
-        body: root.device ? root.body : "";
+        body: root.by-device ? root.body : root.use-password ? Tx.tr("auth.unlockPasswordBody").replace-all("{{name}}", root.device-name) : "";
         VerticalLayout {
             spacing: 16px;
-            if !root.device: Field {
-                label: Tx.tr("auth.password");
+            if root.use-password && root.notice != "": Label {
+                text: root.notice;
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
+                color: Theme.muted;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: polite;
+            }
+            if !root.by-device: Field {
+                label: root.use-password ? Tx.tr("auth.backupPassword") : Tx.tr("auth.password");
                 pw := PasswordInput {
                     init => {
                         self.focus();
                     }
                     text <=> root.password;
                     focus-seq: root.focus-first;
-                    label: Tx.tr("auth.password");
+                    label: root.use-password ? Tx.tr("auth.backupPassword") : Tx.tr("auth.password");
                     eye-label: Tx.tr("auth.holdToShowPassword");
                     enabled: !root.busy;
                     accepted(t) => {
@@ -102,14 +120,14 @@ export component LockScreen inherits AuthLayout {
                 label: Tx.tr("auth.code");
                 code-field := CodeInput {
                     init => {
-                        if (root.device) {
+                        if (root.by-device) {
                             self.focus();
                         }
                     }
                     text <=> root.code;
                     label: Tx.tr("auth.code");
                     description: Tx.tr("auth.codeHint");
-                    focus-seq: root.device ? root.focus-first : 0;
+                    focus-seq: root.by-device ? root.focus-first : 0;
                     enabled: !root.busy;
                     accepted(t) => {
                         if (root.can-unlock) {
@@ -176,14 +194,23 @@ export component LockScreen inherits AuthLayout {
                     focus-seq: root.focus-device;
                     variant: "primary";
                     has-icon: true;
-                    icon: root.device ? root.device-icon : Icons.lock;
-                    text: root.busy ? Tx.tr("loading.unlocking") : root.device ? Tx.tr("auth.unlockWith").replace-all("{{name}}", root.device-name) : Tx.tr("auth.unlock");
+                    icon: root.by-device ? root.device-icon : Icons.lock;
+                    text: root.busy ? Tx.tr("loading.unlocking") : root.by-device ? Tx.tr("auth.unlockWith").replace-all("{{name}}", root.device-name) : Tx.tr("auth.unlock");
                     enabled: root.can-unlock || root.busy;
                     busy: root.busy;
                     busy-label: Tx.tr("loading.unlocking");
                     clicked => {
                         root.unlock(root.password, root.code, root.remember);
                     }
+                }
+            }
+            if root.device && root.backup-password: LinkText {
+                text: root.use-password ? Tx.tr("auth.useDeviceInstead").replace-all("{{name}}", root.device-name) : Tx.tr("auth.usePasswordInstead");
+                weight: 400;
+                tint: Theme.muted;
+                hover-tint: Theme.text;
+                clicked => {
+                    root.choose-password(!root.use-password);
                 }
             }
         }

@@ -104,7 +104,7 @@ fn view_in(ctx: Ctx, code: &str) -> ErrorView {
 fn a_wrong_credential_gets_the_words_of_the_screen_it_happened_on() {
     let text = |ctx, code| view_in(ctx, code).text;
     let cat = en();
-    let unlock = |two_factor, device| Ctx::Unlock { two_factor, device };
+    let unlock = |two_factor, device| Ctx::Unlock { two_factor, device, backup: false };
     assert_eq!(text(unlock(true, false), "auth.failed"), cat.t("auth.wrongPasswordOrCode"));
     assert_eq!(text(unlock(false, false), "auth.failed"), cat.t("auth.wrongPassword"));
     assert_eq!(text(unlock(true, true), "auth.failed"), cat.t("auth.wrongCode"));
@@ -129,4 +129,14 @@ fn the_device_errors_name_the_device_in_use() {
         assert_eq!(v.code, public);
         assert!(v.text.contains("Touch ID") && !v.text.contains("Windows Hello"), "{code}: {}", v.text);
     }
+}
+
+#[test]
+fn a_failed_device_check_offers_the_password_only_when_there_is_one() {
+    let with = view_in(Ctx::Unlock { two_factor: false, device: true, backup: true }, "auth.device_failed");
+    assert_eq!(with.text, en().tv("auth.deviceFailedPassword", &[("name", "Touch ID")]));
+    assert!(with.text.contains("use your password") && !with.text.contains("recovery key"), "{}", with.text);
+    assert_eq!(with.code, "AUTH-005");
+    let without = view_in(Ctx::Unlock { two_factor: false, device: true, backup: false }, "auth.device_failed");
+    assert!(without.text.contains("recovery key"), "{}", without.text);
 }

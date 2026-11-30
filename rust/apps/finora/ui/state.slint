@@ -15,15 +15,23 @@ export global Lock {
     in property <string> throttle;
     in property <string> remembered-note;
     in property <bool> need-code;
+    // The account has a backup password (device mode): the lock screen can ask for it instead of the device.
+    in property <bool> backup-password;
+    // A polite line above the form (the device is not there, so the password view opened by itself).
+    in property <string> notice;
     in property <int> focus-device;
     in property <int> focus-first;
     in property <string> cant-open;
     in property <bool> busy;
     in property <string> erase-word;
     in-out property <string> view;
+    // The backup password view of a device account (instead of the device button).
+    in property <bool> use-password;
     in-out property <string> password;
     in-out property <string> code;
     callback unlock(string, string, bool);
+    // The person chose the backup password (true) or the device (false).
+    callback choose-password(bool);
     callback recover(string);
     callback erase();
     callback retry();

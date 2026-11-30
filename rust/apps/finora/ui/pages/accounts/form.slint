@@ -6,6 +6,7 @@ import { HoldEye } from "../../parts.slint";
 import { RateDialog, CurrenciesState } from "../settings/currencies.slint";
 import { DataDialogs } from "../settings/transfer.slint";
 import { AssistantDialogs } from "../settings/assistant.slint";
+import { SecurityDialogs } from "../settings/security.slint";
 
 export global AccountFormState {
     // Whether account numbers are hidden (the number field shows `CC…1234` until it is focused or the eye is held).
@@ -319,6 +320,10 @@ export component SettingsDialogs inherits Rectangle {
         height: parent.height;
     }
     AssistantDialogs {
+        width: parent.width;
+        height: parent.height;
+    }
+    SecurityDialogs {
         width: parent.width;
         height: parent.height;
     }

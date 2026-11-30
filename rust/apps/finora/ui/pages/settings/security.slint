@@ -1,7 +1,7 @@
 // Settings -> Security (minimal): password, passwordless, a new recovery key, two-factor. Reads the globals below and those of
 // state.slint (Recovery, Totp, shared with Setup); messages come as toasts, errors under the button that was pressed. The Settings page scrolls and
 // holds the header and the tabs.
-import { Theme, Label, Button, Field, PasswordInput, CodeInput, Select, Badge, ErrorReport, ReportLink } from "@kb-ui";
+import { Theme, Label, Button, Field, PasswordInput, CodeInput, Select, Badge, ErrorReport, ReportLink, ConfirmDialog } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 import { StrengthMeter } from "../../parts.slint";
 import { RecoveryPanel, TotpPanel } from "../../panels.slint";
@@ -16,7 +16,7 @@ export global Sec {
     in property <bool> two-factor;
     in property <bool> need-current;
     in property <bool> busy;
-    // The last error and where it belongs: "password" | "device" | "recovery" | "two-factor" ("" = none).
+    // The last error and where it belongs: "password" | "device" | "backup" | "recovery" | "two-factor" ("" = none).
     in property <string> error;
     in property <string> error-at;
     in property <string> key-storage;
@@ -35,12 +35,28 @@ export global Sec {
     in property <int> strength;
     in property <string> strength-text;
     in property <[RuleRow]> rules;
+    // Device mode: the account has a backup password, and what the section says about it.
+    in property <bool> has-backup;
+    in property <string> backup-hint;
+    in property <string> backup-current-label;
+    in property <string> backup-remove-text;
+    // The device check failed in the last change: the backup password can stand in for it (the optional field shows).
+    in property <bool> device-failed;
+    in property <int> backup-strength;
+    in property <string> backup-strength-text;
+    in property <[RuleRow]> backup-rules;
+    in-out property <bool> backup-remove-open;
+    in-out property <string> backup-a;
+    in-out property <string> backup-b;
     in-out property <string> current;
     in-out property <string> next-a;
     in-out property <string> next-b;
     in-out property <string> off-code;
     callback opened();
     callback password-edited(string);
+    callback backup-edited(string);
+    callback set-backup-password(string, string);
+    callback remove-backup-password(string);
     callback change-password(string, string);
     callback use-passwordless(string);
     callback new-recovery-key(string);
@@ -70,6 +86,8 @@ component InlineError inherits VerticalLayout {
 }
 
 export component SecuritySection inherits VerticalLayout {
+    property <string> backup-mismatch: Sec.backup-b != "" && Sec.backup-a != Sec.backup-b ? Tx.tr("auth.passwordMismatch") : "";
+    property <bool> backup-ready: Sec.backup-strength >= 4 && Sec.backup-a == Sec.backup-b && !Sec.busy;
     property <string> mismatch: Sec.next-b != "" && Sec.next-a != Sec.next-b ? Tx.tr("auth.passwordMismatch") : "";
     property <bool> password-ready: Sec.strength >= 4 && Sec.next-a == Sec.next-b && (!Sec.need-current || Sec.current != "") && !Sec.busy;
     property <bool> confirmed: !Sec.need-current || Sec.current != "";
@@ -222,6 +240,75 @@ export component SecuritySection inherits VerticalLayout {
         title: Sec.device-title;
         hint: Tx.tr("settings.passwordlessOn");
     }
+    if Sec.view == "main" && Sec.mode == "device" && Sec.has-backup && Sec.device-failed: Section {
+        title: Sec.backup-current-label;
+        Field {
+            label: Sec.backup-current-label;
+            PasswordInput {
+                text <=> Sec.current;
+                label: Sec.backup-current-label;
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                enabled: !Sec.busy;
+            }
+        }
+    }
+    if Sec.view == "main" && Sec.mode == "device": Section {
+        title: Tx.tr("settings.backupPassword");
+        hint: Sec.backup-hint;
+        Field {
+            label: Tx.tr("settings.backupPasswordNew");
+            PasswordInput {
+                text <=> Sec.backup-a;
+                label: Tx.tr("settings.backupPasswordNew");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                enabled: !Sec.busy;
+                edited(t) => {
+                    Sec.backup-edited(t);
+                }
+            }
+        }
+        StrengthMeter {
+            strength: Sec.backup-strength;
+            has-text: Sec.backup-a != "";
+            text: Sec.backup-strength-text;
+            rules: Sec.backup-rules;
+        }
+        Field {
+            label: Tx.tr("auth.repeatPassword");
+            error: root.backup-mismatch;
+            PasswordInput {
+                text <=> Sec.backup-b;
+                label: Tx.tr("auth.repeatPassword");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                invalid: root.backup-mismatch != "";
+                enabled: !Sec.busy;
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            Button {
+                variant: "primary";
+                text: Sec.has-backup ? Tx.tr("settings.backupPasswordChange") : Tx.tr("settings.backupPasswordSet");
+                enabled: root.backup-ready;
+                busy: Sec.busy;
+                clicked => {
+                    Sec.set-backup-password(Sec.current, Sec.backup-a);
+                }
+            }
+            if Sec.has-backup: Button {
+                variant: "danger";
+                text: Tx.tr("settings.backupPasswordRemove");
+                enabled: !Sec.busy;
+                clicked => {
+                    Sec.backup-remove-open = true;
+                }
+            }
+        }
+        InlineError {
+            at: "backup";
+        }
+    }
     if Sec.view == "main": Section {
         title: Tx.tr("auth.recoveryKey");
         hint: Tx.tr("settings.recoveryHint");
@@ -329,6 +416,27 @@ export component SecuritySection inherits VerticalLayout {
             skip => {
                 Sec.back();
             }
+        }
+    }
+}
+
+// "Remove the backup password?": it says that only the recovery key would remain, drawn over the whole window.
+export component SecurityDialogs inherits Rectangle {
+    if Sec.backup-remove-open: ConfirmDialog {
+        open: true;
+        width: parent.width;
+        height: parent.height;
+        title: Tx.tr("settings.backupPasswordRemoveTitle");
+        message: Sec.backup-remove-text;
+        confirm-text: Tx.tr("settings.backupPasswordRemove");
+        cancel-text: Tx.tr("settings.cancel");
+        destructive: true;
+        close-requested => {
+            Sec.backup-remove-open = false;
+        }
+        confirmed => {
+            Sec.backup-remove-open = false;
+            Sec.remove-backup-password(Sec.current);
         }
     }
 }

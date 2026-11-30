@@ -14,6 +14,9 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
     let sec = ui.global::<Sec>();
     sec.on_opened(|| with(|c| c.refresh_security_now()));
     sec.on_password_edited(|t| with(|c| c.sec_password_edited(&t)));
+    sec.on_backup_edited(|t| with(|c| c.sec_backup_edited(&t)));
+    sec.on_set_backup_password(|current, next| with(|c| c.set_backup_password(&current, &next)));
+    sec.on_remove_backup_password(|current| with(|c| c.remove_backup_password(&current)));
     sec.on_change_password(|current, next| with(|c| c.change_password(&current, &next)));
     sec.on_use_passwordless(|current| with(|c| c.use_passwordless(&current)));
     sec.on_new_recovery_key(|current| with(|c| c.new_recovery_key(&current)));
@@ -105,6 +108,10 @@ impl Ctl {
             .map(|u| cat.tv("settings.rememberedHint", &[("date", &self.fmt.borrow().date(u.get(..10).unwrap_or(u)))]))
             .unwrap_or_default()));
         let name = if kind.is_empty() { String::new() } else { self.device_name(kind) };
+        sec.set_has_backup(st["backupPassword"].as_bool().unwrap_or(false));
+        sec.set_backup_hint(s(cat.tv("settings.backupPasswordHint", &[("name", &name_of)])));
+        sec.set_backup_current_label(s(cat.tv("settings.backupPasswordCurrent", &[("name", &name_of)])));
+        sec.set_backup_remove_text(s(cat.tv("settings.backupPasswordRemoveBody", &[("name", &name_of)])));
         sec.set_device_title(s(if kind.is_empty() {
             self.cat.t("auth.choosePasswordless")
         } else {
@@ -124,6 +131,21 @@ impl Ctl {
             sec.set_strength_text(word);
             sec.set_rules(ModelRc::new(VecModel::from(rules)));
         }
+        if sec.get_backup_a().is_empty() {
+            self.show_backup_strength(&sec, "");
+        }
+    }
+
+    fn show_backup_strength(&self, sec: &Sec<'_>, text: &str) {
+        let (strength, word, rules) = self.strength_view(text);
+        sec.set_backup_strength(strength);
+        sec.set_backup_strength_text(word);
+        sec.set_backup_rules(ModelRc::new(VecModel::from(rules)));
+    }
+
+    fn sec_backup_edited(&self, text: &str) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        self.show_backup_strength(&ui.global::<Sec>(), text);
     }
 
     fn sec_password_edited(&self, text: &str) {
@@ -159,10 +181,13 @@ impl Ctl {
         sec.set_error(s(""));
         sec.set_view(s("main"));
         sec.set_busy(false);
+        sec.set_device_failed(false);
+        sec.set_backup_remove_open(false);
         let (strength, word, rules) = self.strength_view("");
         sec.set_strength(strength);
         sec.set_strength_text(word);
         sec.set_rules(ModelRc::new(VecModel::from(rules)));
+        self.show_backup_strength(&sec, "");
         let totp = ui.global::<Totp>();
         totp.set_secret(s(""));
         totp.set_code(s(""));
@@ -186,20 +211,28 @@ impl Ctl {
             match res {
                 Ok(r) => {
                     wipe_fields(&sec);
+                    sec.set_device_failed(false);
                     if !done.is_empty() {
                         c.toast("info", c.cat.t(done));
                     }
                     then(c, ui, r);
                     c.refresh_security(ui);
                 }
-                Err(e) => c.sec_failed(ui, at, &c.error_shown_in(ctx, &e)),
+                Err(e) => {
+                    // The device did not confirm: with a backup password the page now offers its field.
+                    if e.code.starts_with("auth.device_") {
+                        sec.set_device_failed(true);
+                    }
+                    c.sec_failed(ui, at, &c.error_shown_in(ctx, &e));
+                }
             }
         });
     }
 
+    /// The current password goes along when the page asked for it, or (device mode) when a backup password was typed.
     fn current_input(&self, current: &str) -> Value {
         let need = self.ui.upgrade().is_some_and(|ui| ui.global::<Sec>().get_need_current());
-        if need {
+        if need || !current.is_empty() {
             json!({ "current": current })
         } else {
             json!({})
@@ -210,6 +243,17 @@ impl Ctl {
         let mut input = self.current_input(current);
         input["next"] = json!(next);
         self.change("auth.changePassword", input, "auth.passwordChanged", (Ctx::Reauth, "password"), |_, _, _| {});
+    }
+
+    fn set_backup_password(self: &Rc<Self>, current: &str, next: &str) {
+        let mut input = self.current_input(current);
+        input["next"] = json!(next);
+        self.change("auth.setBackupPassword", input, "settings.backupPasswordSaved", (Ctx::Reauth, "backup"), |_, _, _| {});
+    }
+
+    fn remove_backup_password(self: &Rc<Self>, current: &str) {
+        let input = self.current_input(current);
+        self.change("auth.removeBackupPassword", input, "settings.backupPasswordRemoved", (Ctx::Reauth, "backup"), |_, _, _| {});
     }
 
     fn use_passwordless(self: &Rc<Self>, current: &str) {
@@ -234,5 +278,7 @@ fn wipe_fields(sec: &Sec<'_>) {
     sec.set_current(s(""));
     sec.set_next_a(s(""));
     sec.set_next_b(s(""));
+    sec.set_backup_a(s(""));
+    sec.set_backup_b(s(""));
     sec.set_off_code(s(""));
 }
