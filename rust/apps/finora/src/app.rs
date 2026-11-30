@@ -107,6 +107,10 @@ pub(crate) fn s(text: impl Into<SharedString>) -> SharedString {
     text.into()
 }
 
+/// The device errors that mean the device is not there (a retry will not help): with a backup password the lock screen opens it.
+const DEVICE_GONE: [&str; 5] =
+    ["auth.device_unavailable", "auth.device_not_present", "auth.device_not_configured", "auth.device_disabled", "auth.no_device"];
+
 const THEME_COLOURS: [(u32, u32); 2] = [(0xfafaf8, 0x18201b), (0x0e110f, 0xe7ece8)];
 
 impl Ctl {
@@ -149,7 +153,7 @@ impl Ctl {
         // The first frame is the Lock screen in the cached mode; the real status corrects it.
         let status = match &prefs.last_auth {
             Some(a) => {
-                json!({ "state": "locked", "mode": a.mode, "device": a.device, "twoFactor": a.two_factor, "rememberedUntil": a.remembered_until, "throttleSeconds": 0 })
+                json!({ "state": "locked", "mode": a.mode, "device": a.device, "twoFactor": a.two_factor, "backupPassword": a.backup_password, "rememberedUntil": a.remembered_until, "throttleSeconds": 0 })
             }
             None => {
                 json!({ "state": "locked", "mode": "password", "device": null, "twoFactor": false, "rememberedUntil": null, "throttleSeconds": 0 })
@@ -183,6 +187,22 @@ impl Ctl {
     /// Runs a service call on a worker thread and hands the answer to `then` on the UI thread.
     pub(crate) fn run(&self, op: &'static str, input: Value, then: impl FnOnce(&Rc<Ctl>, &App, Res) + Send + 'static) {
         let (service, weak) = (self.service.clone(), self.ui.clone());
+        // The tests have no event loop: a test that asked for it (`hook::route_controller_calls`) gets the answers through the
+        // queue it empties.
+        #[cfg(test)]
+        if crate::testkit::hook::routes_controller_calls() {
+            crate::testkit::hook::run(
+                service,
+                op,
+                input,
+                Box::new(move |res| {
+                    if let Some(ui) = weak.upgrade() {
+                        with(|c| then(c, &ui, res));
+                    }
+                }),
+            );
+            return;
+        }
         std::thread::spawn(move || {
             let res = kb_service::block_on(service.invoke(op, input));
             let _ = weak.upgrade_in_event_loop(move |ui| with(|c| then(c, &ui, res)));
@@ -194,6 +214,7 @@ impl Ctl {
         lock.on_unlock(|p, code, remember| with(|c| c.unlock(&p, &code, remember)));
         lock.on_recover(|key| with(|c| c.recover(&key)));
         lock.on_erase(|| with(|c| c.erase()));
+        lock.on_choose_password(|on| with(|c| c.choose_password(on)));
         lock.on_retry(|| with(|c| c.start()));
         let setup = ui.global::<SetupState>();
         setup.on_password_edited(|t| with(|c| c.password_edited(&t)));
@@ -372,6 +393,13 @@ impl Ctl {
         lock.set_body(s(if device { self.cat.tv("auth.unlockDeviceBody", &[("name", &name)]) } else { String::new() }));
         let need_code = st["twoFactor"].as_bool().unwrap_or(false) && st["rememberedUntil"].is_null();
         lock.set_need_code(need_code);
+        // A backup password is only offered where there is a device to do without; with the device gone the password view opens
+        // by itself, with a polite line that says why.
+        let backup = device && st["backupPassword"].as_bool().unwrap_or(false);
+        let missing = backup && kind.is_empty() && !st["deviceChecking"].as_bool().unwrap_or(false);
+        lock.set_backup_password(backup);
+        lock.set_use_password(missing);
+        lock.set_notice(s(if missing { self.cat.tv("auth.deviceMissingPassword", &[("name", &name)]) } else { String::new() }));
         lock.set_remembered_note(s(match (st["twoFactor"].as_bool().unwrap_or(false), st["rememberedUntil"].as_str()) {
             (true, Some(until)) => {
                 self.cat.tv("auth.rememberedNote", &[("date", &self.fmt.borrow().date(until.get(..10).unwrap_or(until)))])
@@ -622,7 +650,8 @@ impl Ctl {
         if lock.get_busy() {
             return;
         }
-        let device = lock.get_mode() == "device";
+        // With the backup password the device is never asked: the service takes the password path and the app presses nothing.
+        let device = lock.get_mode() == "device" && !lock.get_use_password();
         let mut input = json!({});
         if !device {
             input["password"] = json!(password);
@@ -637,6 +666,19 @@ impl Ctl {
             self.press_device(&ui, input);
         } else {
             self.submit(input);
+        }
+    }
+
+    /// The link under the Unlock button: the backup password instead of the device, or back.
+    fn choose_password(&self, on: bool) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let lock = ui.global::<Lock>();
+        lock.set_use_password(on);
+        lock.set_error(s(""));
+        lock.set_notice(s(""));
+        lock.set_password(s(""));
+        if !on {
+            lock.set_focus_device(lock.get_focus_device() + 1);
         }
     }
 
@@ -681,7 +723,16 @@ impl Ctl {
     fn lock_failed(&self, ui: &App, e: &AppError) {
         let lock = ui.global::<Lock>();
         lock.set_busy(false);
-        let ctx = Ctx::Unlock { two_factor: lock.get_need_code(), device: lock.get_mode() == "device" };
+        let by_device = lock.get_mode() == "device" && !lock.get_use_password();
+        let backup = lock.get_backup_password();
+        if by_device && backup && DEVICE_GONE.contains(&e.code.as_str()) {
+            let name = lock.get_device_name().to_string();
+            lock.set_use_password(true);
+            lock.set_error(s(""));
+            lock.set_notice(s(self.cat.tv("auth.deviceMissingPassword", &[("name", &name)])));
+            return;
+        }
+        let ctx = Ctx::Unlock { two_factor: lock.get_need_code(), device: by_device, backup };
         lock.set_error(s(if e.code == "auth.device_cancelled" { String::new() } else { self.error_shown_in(ctx, e) }));
         if e.code.starts_with("auth.device_") {
             lock.set_focus_device(lock.get_focus_device() + 1);
@@ -976,5 +1027,7 @@ fn qr_runs(uri: &str) -> Option<(i32, Vec<QrRun>)> {
     Some((width + 2 * QUIET, runs))
 }
 
+#[cfg(test)]
+mod backup_tests;
 #[cfg(test)]
 mod lock_tests;

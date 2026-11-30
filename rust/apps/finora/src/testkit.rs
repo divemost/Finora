@@ -120,6 +120,7 @@ pub mod hook {
         static OUTSTANDING: Cell<usize> = const { Cell::new(0) };
         static CHANNEL: RefCell<Option<Sender<Job>>> = const { RefCell::new(None) };
         static RX: RefCell<Option<Receiver<Job>>> = const { RefCell::new(None) };
+        static CONTROLLER: Cell<bool> = const { Cell::new(false) };
     }
 
     pub fn install() {
@@ -127,6 +128,17 @@ pub mod hook {
         CHANNEL.with(|c| *c.borrow_mut() = Some(tx));
         RX.with(|r| *r.borrow_mut() = Some(rx));
         OUTSTANDING.with(|o| o.set(0));
+        CONTROLLER.with(|c| c.set(false));
+    }
+
+    /// From now on the calls of the controller itself (`Ctl::run`: unlock, Security) come back through the queue too. Until
+    /// `install` is called again.
+    pub fn route_controller_calls() {
+        CONTROLLER.with(|c| c.set(true));
+    }
+
+    pub fn routes_controller_calls() -> bool {
+        active() && CONTROLLER.with(Cell::get)
     }
 
     pub fn active() -> bool {

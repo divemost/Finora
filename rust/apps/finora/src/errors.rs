@@ -32,8 +32,9 @@ fn not_ported_op(message: &str) -> &str {
 /// picks the words (no backend change).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ctx {
-    /// The lock screen: with a device (no password) or a password, and whether a 2FA code was asked.
-    Unlock { two_factor: bool, device: bool },
+    /// The lock screen: with a device button (no password) or a password, whether a 2FA code was asked, and whether a backup
+    /// password is there to fall back on.
+    Unlock { two_factor: bool, device: bool, backup: bool },
     /// The recovery key on the lock screen.
     Recovery,
     /// "Enter your password again" before a sensitive change.
@@ -50,6 +51,7 @@ impl Ctx {
     /// The key of the text for a wrong credential (`auth.failed`, `transfer.wrong_credentials`) here.
     fn wrong_key(self, code: &str) -> Option<&'static str> {
         match (self, code) {
+            (Ctx::Unlock { device: true, backup: true, .. }, "auth.device_failed") => Some("auth.deviceFailedPassword"),
             (Ctx::Unlock { device: true, .. }, "auth.failed") | (Ctx::TotpOff, "auth.failed") => Some("auth.wrongCode"),
             (Ctx::Unlock { two_factor: true, .. }, "auth.failed") => Some("auth.wrongPasswordOrCode"),
             (Ctx::Unlock { .. } | Ctx::Reauth, "auth.failed") => Some("auth.wrongPassword"),
@@ -75,7 +77,7 @@ pub fn error_view(cat: &Catalog, names: Option<(&str, &str)>, e: &AppError) -> E
 pub fn error_view_in(cat: &Catalog, names: Option<(&str, &str)>, device: &str, ctx: Option<Ctx>, e: &AppError) -> ErrorView {
     let code = public(&e.code).to_owned();
     if let Some(key) = ctx.and_then(|c| c.wrong_key(&e.code)) {
-        return ErrorView { text: cat.t(key), code };
+        return ErrorView { text: cat.tv(key, &[("name", device)]), code };
     }
     if e.code == "op.not_ported" {
         return ErrorView { text: cat.tv("native.opNotPorted", &[("op", not_ported_op(&e.message))]), code };

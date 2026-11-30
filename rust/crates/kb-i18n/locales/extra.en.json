@@ -144,7 +144,18 @@
     "reportProblem": "Report a problem",
     "reportProblemHint": "See exactly what a report contains. You choose whether to save it or report it on GitHub.",
     "reportProblemButton": "Create report…",
-    "twoFactorOffBody": "Enter the code your authenticator app shows now."
+    "twoFactorOffBody": "Enter the code your authenticator app shows now.",
+    "backupPassword": "Backup password",
+    "backupPasswordHint": "For when {{name}} doesn’t work. You’ll also need the code from your authenticator app if that’s on.",
+    "backupPasswordNew": "New backup password",
+    "backupPasswordSet": "Set a backup password",
+    "backupPasswordChange": "Change backup password",
+    "backupPasswordRemove": "Remove backup password",
+    "backupPasswordSaved": "Backup password saved.",
+    "backupPasswordRemoved": "Backup password removed.",
+    "backupPasswordRemoveTitle": "Remove the backup password?",
+    "backupPasswordRemoveBody": "Without it, only {{name}} and your recovery key can open your data. If {{name}} stops working, the recovery key is all that’s left.",
+    "backupPasswordCurrent": "Your backup password, if {{name}} doesn’t work"
   },
   "import": {
     "needAccount": "Add the account these transactions belong to first."
@@ -208,6 +219,12 @@
     "wrongRecoveryKey": "That recovery key is not right.",
     "wrongRecoveryKeyFile": "This recovery key doesn’t match this file.",
     "cantUseDevice": "Can’t use {{name}}? Use the recovery key",
-    "totpStep1": "Open an authenticator app on your phone."
+    "totpStep1": "Open an authenticator app on your phone.",
+    "usePasswordInstead": "Use the password instead",
+    "useDeviceInstead": "Use {{name}} instead",
+    "unlockPasswordBody": "Your backup password works when {{name}} doesn’t.",
+    "backupPassword": "Backup password",
+    "deviceFailedPassword": "Couldn’t unlock with {{name}}. Try again, or use your password.",
+    "deviceMissingPassword": "{{name}} isn’t available right now. Use your backup password instead."
   }
 }
