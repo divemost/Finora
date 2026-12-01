@@ -232,7 +232,9 @@ fn a_missing_device_opens_the_password_view_with_a_polite_line() {
         plain.lock().invoke_unlock("".into(), "".into(), false);
         hook::pump();
         assert!(!plain.lock().get_use_password());
-        assert!(plain.lock().get_error().starts_with("Windows Hello isn’t available"), "{}", plain.lock().get_error());
+        // The status names no device, so the name is the one of this system.
+        let name = if cfg!(target_os = "macos") { "Touch ID" } else { "Windows Hello" };
+        assert!(plain.lock().get_error().starts_with(&format!("{name} isn’t available")), "{}", plain.lock().get_error());
     });
 }
 
