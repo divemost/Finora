@@ -195,10 +195,10 @@
     "auth_device_retries_exhausted": "{{name}} stopped after too many failed attempts. Try again later.",
     "auth_no_device": "{{name}} isn’t available on this computer.",
     "auth_device_cancelled": "The {{name}} check was cancelled.",
-    "move_not_legacy": "This file is not an export or backup made by the old app. Choose the file you exported there.",
-    "move_early": "This file was made by an early test version of the old app and can’t be moved.",
+    "move_not_legacy": "This file is not an export or backup made by Kasboek. Choose the file you exported from Kasboek.",
+    "move_early": "This file was made by an early test version of Kasboek and can’t be moved.",
     "move_damaged": "This file is damaged or has been changed, so it can’t be moved. Make a new export and try again.",
-    "move_newer": "This file was made by a newer version than this app can read. Update this app, or make a new export with the version you have, and try again.",
+    "move_newer": "This file was made by a newer version of Kasboek than this app can read. Update this app, or make a new export in Kasboek and try again.",
     "move_too_costly": "This file asks for more memory or time to open than this app allows, so it was not opened.",
     "move_weak_password": "That password doesn’t meet today’s requirements: at least 12 characters, three kinds of characters, and not a common or predictable password. Choose a new one.",
     "move_needs_new_password": "You opened this file with its recovery key, so choose a new password for this computer."

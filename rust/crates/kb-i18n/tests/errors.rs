@@ -5,8 +5,13 @@ use kb_i18n::{Catalog, LANGUAGES};
 /// Remove a key here when it is translated: the test below fails for a key that is listed but already translated.
 const PENDING: &[&str] = &[];
 
-fn app_names(text: &str) -> bool {
+/// Whether a text names an app it may not. The texts of the move from Kasboek (`errors.move_*`) may name Kasboek as the source,
+/// spelled exactly so; no text names Finora.
+fn app_names(key: &str, text: &str) -> bool {
     let t = text.to_lowercase();
+    if key.starts_with("errors.move_") {
+        return t.contains("finora") || t.matches("kasboek").count() != text.matches("Kasboek").count();
+    }
     t.contains("finora") || t.contains("kasboek")
 }
 
@@ -45,7 +50,7 @@ fn every_code_has_a_text_in_every_language_without_the_app_name() {
             );
             assert_ne!(&text, key, "{lang} {key} is missing");
             assert!(!text.trim().is_empty(), "{lang} {key} is empty");
-            assert!(!app_names(&text), "{lang} {key} names the app: {text}");
+            assert!(!app_names(key, &text), "{lang} {key} names the app: {text}");
             assert!(!text.contains("{{"), "{lang} {key} has a placeholder nobody fills: {text}");
         }
     }

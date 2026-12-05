@@ -101,10 +101,10 @@
     "auth_device_retries_exhausted": "{{name}} parou após demasiadas tentativas falhadas. Tente novamente mais tarde.",
     "auth_no_device": "{{name}} não está disponível neste computador.",
     "auth_device_cancelled": "A verificação com {{name}} foi cancelada.",
-    "move_not_legacy": "Este ficheiro não é uma exportação nem uma cópia de segurança da aplicação anterior. Escolha o ficheiro que exportou aí.",
-    "move_early": "Este ficheiro foi criado por uma versão de teste inicial da aplicação anterior e não pode ser transferido.",
+    "move_not_legacy": "Este ficheiro não é uma exportação nem uma cópia de segurança do Kasboek. Escolha o ficheiro que exportou do Kasboek.",
+    "move_early": "Este ficheiro foi criado por uma versão de teste inicial do Kasboek e não pode ser transferido.",
     "move_damaged": "Este ficheiro está danificado ou foi alterado, por isso não pode ser transferido. Faça uma nova exportação e tente novamente.",
-    "move_newer": "Este ficheiro foi criado por uma versão mais recente do que esta aplicação consegue ler. Atualize esta aplicação ou faça uma nova exportação com a versão que tem e tente novamente.",
+    "move_newer": "Este ficheiro foi criado por uma versão do Kasboek mais recente do que esta aplicação consegue ler. Atualize esta aplicação ou faça uma nova exportação no Kasboek e tente novamente.",
     "move_too_costly": "Este ficheiro exige mais memória ou tempo para abrir do que esta aplicação permite, por isso não foi aberto.",
     "move_weak_password": "Essa palavra-passe não cumpre os requisitos atuais: pelo menos 12 caracteres, três tipos de caracteres e que não seja comum nem previsível. Escolha uma nova.",
     "move_needs_new_password": "Abriu este ficheiro com a sua chave de recuperação, por isso escolha uma nova palavra-passe para este computador."

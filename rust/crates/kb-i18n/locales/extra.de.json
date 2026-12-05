@@ -152,10 +152,10 @@
     "auth_device_retries_exhausted": "{{name}} wurde nach zu vielen fehlgeschlagenen Versuchen angehalten. Versuche es später erneut.",
     "auth_no_device": "{{name}} ist auf diesem Computer nicht verfügbar.",
     "auth_device_cancelled": "Die Prüfung mit {{name}} wurde abgebrochen.",
-    "move_not_legacy": "Diese Datei ist kein Export und keine Sicherung der alten App. Wähle die Datei, die du dort exportiert hast.",
-    "move_early": "Diese Datei stammt aus einer frühen Testversion der alten App und kann nicht übernommen werden.",
+    "move_not_legacy": "Diese Datei ist kein Export und keine Sicherung von Kasboek. Wähle die Datei, die du aus Kasboek exportiert hast.",
+    "move_early": "Diese Datei stammt aus einer frühen Testversion von Kasboek und kann nicht übernommen werden.",
     "move_damaged": "Diese Datei ist beschädigt oder wurde verändert und kann deshalb nicht übernommen werden. Erstelle einen neuen Export und versuche es erneut.",
-    "move_newer": "Diese Datei stammt aus einer neueren Version, als diese App lesen kann. Aktualisiere diese App oder erstelle mit deiner Version einen neuen Export und versuche es erneut.",
+    "move_newer": "Diese Datei stammt aus einer neueren Version von Kasboek, als diese App lesen kann. Aktualisiere diese App oder erstelle in Kasboek einen neuen Export und versuche es erneut.",
     "move_too_costly": "Diese Datei verlangt zum Öffnen mehr Speicher oder Zeit, als diese App erlaubt, und wurde deshalb nicht geöffnet.",
     "move_weak_password": "Dieses Passwort erfüllt die heutigen Anforderungen nicht: mindestens 12 Zeichen, drei Zeichenarten und kein häufiges oder leicht zu erratendes Passwort. Wähle ein neues Passwort.",
     "move_needs_new_password": "Du hast diese Datei mit dem Wiederherstellungsschlüssel geöffnet. Wähle deshalb ein neues Passwort für diesen Computer."

@@ -152,10 +152,10 @@
     "auth_device_retries_exhausted": "{{name}} is gestopt na te veel mislukte pogingen. Probeer het later opnieuw.",
     "auth_no_device": "{{name}} is niet beschikbaar op deze computer.",
     "auth_device_cancelled": "De controle met {{name}} is geannuleerd.",
-    "move_not_legacy": "Dit bestand is geen export of back-up van de oude app. Kies het bestand dat je daar hebt geëxporteerd.",
-    "move_early": "Dit bestand is gemaakt met een vroege testversie van de oude app en kan niet worden overgezet.",
+    "move_not_legacy": "Dit bestand is geen export of back-up van Kasboek. Kies het bestand dat je uit Kasboek hebt geëxporteerd.",
+    "move_early": "Dit bestand is gemaakt met een vroege testversie van Kasboek en kan niet worden overgezet.",
     "move_damaged": "Dit bestand is beschadigd of aangepast en kan daarom niet worden overgezet. Maak een nieuwe export en probeer het opnieuw.",
-    "move_newer": "Dit bestand is gemaakt met een nieuwere versie dan deze app kan lezen. Werk deze app bij of maak een nieuwe export met de versie die je hebt, en probeer het opnieuw.",
+    "move_newer": "Dit bestand is gemaakt met een nieuwere versie van Kasboek dan deze app kan lezen. Werk deze app bij of maak een nieuwe export in Kasboek en probeer het opnieuw.",
     "move_too_costly": "Dit bestand vraagt meer geheugen of tijd om te openen dan deze app toestaat, daarom is het niet geopend.",
     "move_weak_password": "Dat wachtwoord voldoet niet aan de huidige eisen: minstens 12 tekens, drie soorten tekens, en geen veelgebruikt of voorspelbaar wachtwoord. Kies een nieuw wachtwoord.",
     "move_needs_new_password": "Je hebt dit bestand geopend met de herstelsleutel, kies daarom een nieuw wachtwoord voor deze computer."
