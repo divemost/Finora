@@ -80,9 +80,8 @@ pub fn compact_result(op: &str, data: &Value, input: Option<&Value>) -> String {
 }
 
 /// What the assistant may not know of the settings: not where the person keeps backups, nor which servers are used, nor how it
-/// is set up itself (whether it is on, which provider and models, what it may do, what it remembers and sees), nor how this
-/// window shows warnings and which of them were seen.
-const HIDDEN_SETTINGS: [&str; 24] = [
+/// is set up itself (whether it is on, which provider and models, what it may do, what it remembers and sees).
+const HIDDEN_SETTINGS: [&str; 22] = [
     "autoBackupFolder",
     "lastBackupFile",
     "aiBaseUrl",
@@ -105,8 +104,6 @@ const HIDDEN_SETTINGS: [&str; 24] = [
     "mcpEnabled",
     "aiInsightsConsent",
     "aiCheckConsent",
-    "warningNotices",
-    "seenWarnings",
 ];
 
 /// `assistantSettings`: the settings without the keys the assistant may not see (at any depth).

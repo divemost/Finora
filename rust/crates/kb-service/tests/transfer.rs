@@ -4,7 +4,7 @@
 use kb_core::backup_tiers::{stamp, FixedZone, LocalZone};
 use kb_crypto::slot::Argon2Cost;
 use kb_crypto::transfer::{encode_transfer, open_transfer, AuthMode, Credential, TransferInput, TransferKind};
-use kb_db::Store;
+use kb_db::{Queries, Store};
 use kb_service::{block_on, AppError, AppEvent, AppService, BackupTiming, CoreOptions, CoreService, FakeDesktop, JobCtx};
 use kb_session::seal::FileSeal;
 use kb_session::time::ManualClock;
@@ -87,6 +87,18 @@ impl Rig {
     fn set_settings(&self, patch: Value) {
         let Value::Object(map) = patch else { panic!() };
         self.service.with_core(move |w| kb_core::settings::update_settings(w.core().db()?, &map).map(|_| ())).unwrap().unwrap();
+    }
+
+    /// The row of the seen warnings as it is stored (`settings.get` does not return it).
+    fn seen_row(&self) -> Option<String> {
+        self.service.with_core(|w| Ok::<_, AppError>(w.core().db()?.setting_get("seenWarnings")?)).unwrap().unwrap()
+    }
+
+    fn set_seen_row(&self, keys: Value) {
+        self.service
+            .with_core(move |w| Ok::<_, AppError>(w.core().db()?.setting_set("seenWarnings", &keys.to_string())?))
+            .unwrap()
+            .unwrap();
     }
 
     fn files(&self, sub: &str) -> Vec<String> {
@@ -260,8 +272,9 @@ fn an_import_drops_what_a_file_from_elsewhere_must_not_bring() {
         "assistantEnabled": true,
         "permissions": { "mode": "auto", "rules": {}, "mcpAlwaysAsk": false },
         "memoryEnabled": false,
-        "seenWarnings": ["budget:2026-11:3:over"],
     }));
+    a.set_seen_row(json!(["budget:2026-11:3:over"]));
+    assert_eq!(a.seen_row().as_deref(), Some(r#"["budget:2026-11:3:over"]"#));
     export(&a, &file);
 
     // This computer has the assistant off: an import never switches it on.
@@ -279,7 +292,7 @@ fn an_import_drops_what_a_file_from_elsewhere_must_not_bring() {
     assert_eq!(b.setting("memoryEnabled"), true);
     assert_eq!(b.setting("permissions")["mode"], "ask");
     // Which warnings were seen belongs to this computer: a file cannot silence them.
-    assert_eq!(b.setting("seenWarnings"), json!([]));
+    assert_eq!(b.seen_row(), None);
 
     // With it on, the value in the file stays (here: on).
     let c = rig(PASSWORD_B, vec![Some(file.clone())]);
@@ -853,4 +866,114 @@ fn the_backup_folder_lists_only_plain_files_and_sweeps_old_partial_files() {
         b.set_settings(json!({ "autoBackupFolder": target }));
         assert_eq!(b.call("backup.revealFolder", json!({})).unwrap(), json!({ "ok": false }), "{target}");
     }
+}
+
+/// A budget of 1.00 and 2.00 spent, for each of `n` new expense categories: `n` warnings of this month.
+fn overspend(b: &Rig, n: usize) {
+    for i in 0..n {
+        let name = format!("Invented {i}");
+        let list = b.call("categories.create", json!({ "name": name, "kind": "expense" })).unwrap();
+        let id = list.as_array().unwrap().iter().find(|c| c["name"] == name.as_str()).unwrap()["id"].as_i64().unwrap();
+        b.call("budgets.set", json!({ "categoryId": id, "month": "2026-11", "amountCents": 100 })).unwrap();
+        b.call(
+            "transactions.create",
+            json!({ "accountId": 1, "bookingDate": "2026-11-03", "amountCents": -200, "description": "Shop", "categoryId": id }),
+        )
+        .unwrap();
+    }
+}
+
+fn alert_keys(b: &Rig) -> Vec<String> {
+    let alerts = b.call("alerts.list", json!({})).unwrap();
+    alerts.as_array().unwrap().iter().map(|a| a["key"].as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn the_new_warning_operations_keep_the_switch_and_the_seen_keys_in_the_database_and_nowhere_else() {
+    let b = rig(PASSWORD_B, vec![]);
+    b.account("Checking");
+    overspend(&b, 2);
+    let keys = alert_keys(&b);
+    assert_eq!(keys.len(), 2);
+    // Switch on and nothing seen to begin with.
+    assert_eq!(b.call("notices.state", json!({})).unwrap(), json!({ "enabled": true, "seen": [] }));
+    // Seen: the current keys are kept (in the order they came), a key that is no warning is not.
+    let seen = b.call("notices.markSeen", json!({ "keys": [keys[1], "budget:2026-10:1:near"] })).unwrap();
+    assert_eq!(seen, json!({ "seen": [keys[1]] }));
+    b.call("notices.markSeen", json!({ "keys": [keys[0], keys[1]] })).unwrap();
+    assert_eq!(b.call("notices.state", json!({})).unwrap()["seen"], json!([keys[1], keys[0]]));
+    assert_eq!(b.call("notices.setEnabled", json!({ "enabled": false })).unwrap(), json!({ "enabled": false }));
+    assert_eq!(b.call("notices.state", json!({})).unwrap()["enabled"], false);
+    // Stored with the encrypted settings, but not part of what `settings.get` answers.
+    assert_eq!(b.seen_row().as_deref(), Some(json!([keys[1], keys[0]]).to_string().as_str()));
+    let settings = b.call("settings.get", json!({})).unwrap();
+    assert!(settings.get("warningNotices").is_none() && settings.get("seenWarnings").is_none());
+    // A warning that goes away is forgotten (with the switch on).
+    b.call("notices.setEnabled", json!({ "enabled": true })).unwrap();
+    let gone =
+        b.call("alerts.list", json!({})).unwrap().as_array().unwrap().iter().find(|a| a["key"] == keys[1]).unwrap()["categoryId"].clone();
+    b.call("budgets.set", json!({ "categoryId": gone, "month": "2026-11", "amountCents": 1_000_000 })).unwrap();
+    assert_eq!(b.call("notices.state", json!({})).unwrap()["seen"], json!([keys[0]]));
+    for bad in [json!({}), json!({ "enabled": "yes" }), json!({ "enabled": true, "x": 1 })] {
+        assert_eq!(b.call("notices.setEnabled", bad).unwrap_err().code, "op.invalid_input");
+    }
+    assert_eq!(b.call("notices.state", json!({ "x": 1 })).unwrap_err().code, "op.invalid_input");
+}
+
+#[test]
+fn at_most_200_keys_of_200_characters_are_taken_and_the_oldest_of_the_seen_go() {
+    let b = rig(PASSWORD_B, vec![]);
+    b.account("Checking");
+    overspend(&b, 205);
+    let keys = alert_keys(&b);
+    let total = keys.len();
+    assert!(total > 205, "{total} warnings");
+    assert_eq!(b.call("notices.markSeen", json!({ "keys": vec!["k"; 201] })).unwrap_err().code, "op.invalid_input");
+    assert_eq!(b.call("notices.markSeen", json!({ "keys": ["k".repeat(201)] })).unwrap_err().code, "op.invalid_input");
+    // More than 200 are seen: the first ones are dropped, not refused.
+    b.call("notices.markSeen", json!({ "keys": &keys[..200] })).unwrap();
+    let seen = b.call("notices.markSeen", json!({ "keys": &keys[200..] })).unwrap()["seen"].as_array().unwrap().clone();
+    assert_eq!(seen.len(), 200);
+    assert_eq!(seen[0], keys[total - 200]);
+    assert_eq!(seen[199], keys[total - 1]);
+}
+
+#[test]
+fn the_new_warning_operations_are_the_persons_alone_and_change_no_data() {
+    let out = tempfile::tempdir().unwrap();
+    let folder = out.path().join("backups");
+    std::fs::create_dir(&folder).unwrap();
+    let b = rig_with(PASSWORD_B, vec![Some(folder.clone())], |o| o.backup_timing = fast_timing());
+    b.call("backup.chooseFolder", json!({})).unwrap();
+    b.call("backup.configureAuto", json!({ "enabled": true })).unwrap();
+    b.account("Checking");
+    overspend(&b, 1);
+    wait_for("the first backup", || !names_in(&folder).is_empty());
+    // Everything that follows the changes made so far has run out.
+    std::thread::sleep(Duration::from_millis(500));
+    let (audit, events, files) = (b.audit(), b.events().len(), names_in(&folder));
+    let key = alert_keys(&b).remove(0);
+    b.clock.advance(7_200_000);
+    b.call("notices.setEnabled", json!({ "enabled": false })).unwrap();
+    b.call("notices.setEnabled", json!({ "enabled": true })).unwrap();
+    b.call("notices.markSeen", json!({ "keys": [key] })).unwrap();
+    b.call("notices.state", json!({})).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    // No audit row, no `data.changed` (or any other event), no backup that a change would have started.
+    assert_eq!(b.audit(), audit);
+    assert_eq!(b.events().len(), events);
+    assert_eq!(names_in(&folder), files);
+    // Not for the assistant, nor the system: the operations are not in the contract and the service refuses them.
+    for op in ["notices.state", "notices.setEnabled", "notices.markSeen"] {
+        for actor in [kb_core::Actor::Assistant, kb_core::Actor::System] {
+            let input = json!({ "enabled": false, "keys": [] });
+            assert_eq!(block_on(b.service.invoke_as(actor, op, input)).unwrap_err().code, "op.denied", "{op} for {actor:?}");
+        }
+        assert!(!kb_core::table::OPS.iter().any(|(name, ..)| *name == op));
+        assert!(!kb_service::SERVICE_OPS.contains(&op));
+    }
+    assert_eq!(b.call("notices.state", json!({})).unwrap()["enabled"], true);
+    // Locked, there is nothing to read.
+    call(&b.service, "auth.lock", json!({})).unwrap();
+    assert_eq!(b.call("notices.state", json!({})).unwrap_err().code, "auth.locked");
 }

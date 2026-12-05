@@ -9,18 +9,8 @@ use serde_json::json;
 use slint::Model;
 use std::sync::Arc;
 
-fn s(list: &[&str]) -> Vec<String> {
-    list.iter().map(|k| (*k).to_owned()).collect()
-}
-
 fn situation<'a>(page: &'a str) -> Situation<'a> {
     Situation { enabled: true, count: 1, unlocked: true, in_front: true, page, dialog_open: false }
-}
-
-#[test]
-fn only_seen_keys_that_are_still_current_are_kept_once() {
-    assert_eq!(prune_seen(&s(&["a", "b", "a", "gone"]), &s(&["a", "b", "c"])), s(&["a", "b"]));
-    assert!(prune_seen(&s(&["a"]), &[]).is_empty());
 }
 
 #[test]
@@ -96,7 +86,7 @@ impl Fx {
     }
 
     fn seen(&self) -> Vec<String> {
-        self.h.call("settings.get", json!({}))["seenWarnings"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_owned()).collect()
+        self.h.call("notices.state", json!({}))["seen"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_owned()).collect()
     }
 
     fn toasts(&self) -> Vec<crate::ToastActionItem> {
@@ -219,13 +209,13 @@ fn with_the_switch_off_there_is_no_toast_and_no_dot() {
         fx.spend(8_500);
         fx.front(true);
         fx.open("transactions");
-        fx.h.call("settings.update", json!({ "warningNotices": false }));
+        fx.h.call("notices.setEnabled", json!({ "enabled": false }));
         fx.check();
         assert!(!fx.dot() && fx.toasts().is_empty());
         assert_eq!(fx.name(), "");
         // Nothing was marked seen either, so the warning is new again when the switch goes on.
         assert!(fx.seen().is_empty());
-        fx.h.call("settings.update", json!({ "warningNotices": true }));
+        fx.h.call("notices.setEnabled", json!({ "enabled": true }));
         fx.check();
         assert!(fx.dot());
         assert_eq!(fx.toasts().len(), 1);
@@ -337,5 +327,95 @@ fn screenshots() {
         crate::pages::show(&fx.h.ctl, &fx.h.ui, "settings");
         fx.check();
         snap(&fx, 1100, 2700, "settings-switch");
+    });
+}
+
+#[test]
+fn only_the_latest_of_overlapping_checks_counts_and_none_after_a_lock() {
+    crate::testkit::run(|| {
+        let fx = Fx::new();
+        fx.spend(8_500);
+        fx.open("transactions");
+        // Two checks that overlap: the answer of the first is dropped.
+        fx.h.ctl.check_notices();
+        fx.h.ctl.check_notices();
+        hook::pump();
+        assert_eq!(fx.h.ctl.notices.borrow().loads, 1);
+        assert!(fx.dot());
+        // A check that a lock overtakes: its answer is dropped, nothing shows on the lock screen.
+        fx.h.ctl.check_notices();
+        fx.h.ctl.forget_session_screens(&fx.h.ui);
+        hook::pump();
+        assert_eq!(fx.h.ctl.notices.borrow().loads, 1);
+        assert!(!fx.dot());
+    });
+}
+
+#[test]
+fn show_does_nothing_while_a_dialog_is_open() {
+    crate::testkit::run(|| {
+        let fx = Fx::new();
+        fx.spend(8_500);
+        fx.front(true);
+        fx.open("transactions");
+        fx.check();
+        let toasts = fx.toasts();
+        assert_eq!(toasts.len(), 1);
+        fx.h.ui.global::<crate::ReportState>().set_open(true);
+        fx.h.ctl.run_toast_action(toasts[0].id);
+        hook::pump();
+        // Not taken to Budgets, not seen, no focus request.
+        assert_eq!(fx.h.ui.global::<crate::ShellState>().get_page(), "transactions");
+        assert!(fx.dot() && fx.seen().is_empty());
+        assert!(!fx.h.ui.global::<crate::PageFocus>().get_pending());
+    });
+}
+
+#[test]
+fn a_warning_toast_goes_when_its_warning_is_seen_or_a_dialog_opens() {
+    crate::testkit::run(|| {
+        let fx = Fx::new();
+        fx.spend(8_500);
+        fx.front(true);
+        fx.open("transactions");
+        fx.check();
+        assert_eq!(fx.toasts().len(), 1);
+        // The Overview is shown with the warning in front of the person: seen, so the toast goes.
+        fx.h.ctl.go("overview");
+        hook::pump();
+        assert!(fx.toasts().is_empty() && !fx.dot());
+
+        // A dialog opens while another warning toast is on screen: the toast goes (its button is out of reach).
+        let fx = Fx::new();
+        fx.spend(8_500);
+        fx.front(true);
+        fx.open("transactions");
+        fx.check();
+        assert_eq!(fx.toasts().len(), 1);
+        fx.h.ctl.watch_warning_toast();
+        assert_eq!(fx.toasts().len(), 1);
+        fx.h.ui.global::<crate::ReportState>().set_open(true);
+        fx.h.ctl.watch_warning_toast();
+        assert!(fx.toasts().is_empty());
+        assert!(fx.dot());
+    });
+}
+
+#[test]
+fn what_was_announced_stays_announced_after_a_lock() {
+    crate::testkit::run(|| {
+        let fx = Fx::new();
+        fx.spend(8_500);
+        fx.front(true);
+        fx.open("transactions");
+        fx.check();
+        assert_eq!(fx.toasts().len(), 1);
+        fx.h.ctl.forget_session_screens(&fx.h.ui);
+        assert!(fx.toasts().is_empty());
+        fx.open("transactions");
+        fx.check();
+        // The dot is back, the toast is not.
+        assert!(fx.dot());
+        assert!(fx.toasts().is_empty());
     });
 }

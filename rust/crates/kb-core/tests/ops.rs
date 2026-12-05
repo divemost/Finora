@@ -40,16 +40,6 @@ fn records_changes_in_the_audit_log_with_the_actor() {
 }
 
 #[test]
-fn the_new_warning_settings_start_on_and_unseen_and_are_stored_with_the_others() {
-    let f = fresh();
-    let settings = f.ok("settings.get", json!({}));
-    assert_eq!((&settings["warningNotices"], &settings["seenWarnings"]), (&json!(true), &json!([])));
-    let settings = f.ok("settings.update", json!({"warningNotices": false, "seenWarnings": ["budget:2026-11:3:over"]}));
-    assert_eq!((&settings["warningNotices"], &settings["seenWarnings"]), (&json!(false), &json!(["budget:2026-11:3:over"])));
-    assert_eq!(f.code("settings.update", json!({"seenWarnings": "x"})), "op.invalid_input");
-}
-
-#[test]
 fn rejects_unknown_fields_and_unknown_operations() {
     let f = fresh();
     assert_eq!(f.code("settings.update", json!({"currency": "EUR", "evil": 1})), "op.invalid_input");

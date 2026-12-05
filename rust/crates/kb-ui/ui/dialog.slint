@@ -433,8 +433,8 @@ export struct ToastItem {
     message: string,
 }
 
-// A toast with a button ("Deleted 3 transactions" + Undo). It stays 8 s, long enough to reach the button; an error or a warning
-// stays until it is closed.
+// A toast with a button ("Deleted 3 transactions" + Undo). It stays 8 s, long enough to reach the button; an error stays until
+// it is closed.
 export struct ToastActionItem {
     id: int,
     // "success" | "error" | "warning"
@@ -464,9 +464,9 @@ component ToastCard inherits Elevated {
     property <bool> button-focus: false;
     property <bool> paused: area.has-hover || root.button-hover || root.button-focus;
     property <bool> finished: false;
-    // A toast with a button that is not a success (an error, a warning) stays until it is closed: there may not be time to reach
-    // the button.
-    property <bool> stays: root.tone != "success" && root.action != "";
+    // An error with a button stays until it is closed: there may not be time to reach the button. A warning goes after 8 s (it
+    // waits while the pointer or the focus is on it); the same warning is on the Overview and in the dot.
+    property <bool> stays: root.tone == "error" && root.action != "";
 
     level: 3;
     height: row.preferred-height + 2px;

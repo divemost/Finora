@@ -35,9 +35,7 @@ pub fn defaults() -> Map<String, Value> {
         "pageContextEnabled": true,
         "hideAccountNumbers": true,
         "aiInsightsConsent": null,
-        "aiCheckConsent": null,
-        "warningNotices": true,
-        "seenWarnings": []
+        "aiCheckConsent": null
     }) else {
         unreachable!("an object literal")
     };
@@ -74,7 +72,8 @@ pub fn update_settings<S: Store>(store: &S, patch: &Map<String, Value>) -> AppRe
 
 /// Settings that decide where data is sent, what the assistant may do and where files are written, plus the choice to hide
 /// account numbers on screen (a file must not switch it off), the agreements to send tips data and CSV rows to a provider, and
-/// which warnings were seen (a file must not silence the warnings of this computer).
+/// which warnings were seen (`seenWarnings`, Finora's own row, see `kb-service` `notices.*`: a file must not silence the warnings of
+/// this computer).
 const UNTRUSTED_AFTER_IMPORT: [&str; 12] = [
     "aiBaseUrl",
     "aiProvider",

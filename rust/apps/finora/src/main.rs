@@ -373,19 +373,23 @@ fn ctl_get() -> Option<Rc<app::Ctl>> {
 }
 
 /// Tells the controller whether the window is in front (it has the keyboard focus and is not minimised): Slint has no property
-/// for that. New warnings only pop up as a toast then (notices.rs).
+/// for that. New warnings only pop up as a toast then (notices.rs). The focus is taken as Slint's own winit backend takes it: the
+/// event's value, but on macOS what the window itself says; the minimised state is read live (it is unknown on Wayland, where
+/// the focus alone decides).
 fn track_window_focus(ui: &App) {
     use slint::winit_030::winit::event::WindowEvent;
     use slint::winit_030::{EventResult, WinitWindowAccessor};
     let mut focused = false;
     ui.window().on_winit_window_event(move |window, event| {
+        let live = window.with_winit_window(|w| (w.has_focus(), w.is_minimized().unwrap_or(false)));
+        let minimised = live.is_some_and(|(_, minimised)| minimised);
         match event {
-            WindowEvent::Focused(now) => focused = *now,
+            WindowEvent::Focused(now) => focused = if cfg!(target_os = "macos") { live.is_some_and(|(has, _)| has) } else { *now },
             WindowEvent::Resized(_) | WindowEvent::Occluded(_) => {}
             _ => return EventResult::Propagate,
         }
         if let Some(ctl) = ctl_get() {
-            ctl.window_changed(focused, window.is_minimized());
+            ctl.window_changed(focused, minimised);
         }
         EventResult::Propagate
     });

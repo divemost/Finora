@@ -68,6 +68,8 @@ pub struct Ctl {
     pub(crate) notice_timer: Timer,
     /// Ends a request to focus the heading of a new page that no heading took.
     pub(crate) focus_timer: Timer,
+    /// Watches for a dialog while a warning toast is on screen.
+    pub(crate) dialog_timer: Timer,
     /// The toasts with a button, and what each button does (by the id of the toast).
     action_toasts: Rc<VecModel<crate::ToastActionItem>>,
     actions: RefCell<Vec<(i32, ToastAction)>>,
@@ -142,6 +144,7 @@ impl Ctl {
             notices: RefCell::default(),
             notice_timer: Timer::default(),
             focus_timer: Timer::default(),
+            dialog_timer: Timer::default(),
             action_toasts,
             actions: RefCell::new(Vec::new()),
             recovery_tail: RefCell::new(String::new()),
@@ -313,7 +316,8 @@ impl Ctl {
         if tone == "error" && !self.dialog_is_open() {
             if let Some(code) = kb_core::error_codes::code_in(&message).map(str::to_owned) {
                 let action = self.cat.t("report.action");
-                return self.action_toast("error", message, action, move |c| c.open_report(Some(code)));
+                self.action_toast("error", message, action, move |c| c.open_report(Some(code)));
+                return;
             }
         }
         let id = {
@@ -326,7 +330,7 @@ impl Ctl {
 
     /// A toast with a button; `act` runs when the button is pressed (the toast goes away either way). An error with a button
     /// stays until it is closed.
-    pub(crate) fn action_toast(&self, tone: &str, message: String, action: String, act: impl FnOnce(&Rc<Ctl>) + 'static) {
+    pub(crate) fn action_toast(&self, tone: &str, message: String, action: String, act: impl FnOnce(&Rc<Ctl>) + 'static) -> i32 {
         let id = {
             let mut st = self.state.borrow_mut();
             st.toast_id += 1;
@@ -341,6 +345,18 @@ impl Ctl {
             action: action.into(),
             announce: announce.into(),
         });
+        id
+    }
+
+    /// The main currency of the data on the Overview (EUR before it is loaded).
+    pub(crate) fn main_currency(&self) -> String {
+        let data = self.state.borrow().data.clone();
+        data.and_then(|d| d.settings.as_ref().ok()?["currency"].as_str().map(str::to_owned)).unwrap_or_else(|| "EUR".to_owned())
+    }
+
+    /// Whether the toast with a button and this id is still on screen.
+    pub(crate) fn action_toast_shown(&self, id: i32) -> bool {
+        self.action_toasts.iter().any(|t| t.id == id)
     }
 
     fn dismiss_toast(&self, _ui: &App, id: i32) {
@@ -351,7 +367,7 @@ impl Ctl {
     }
 
     /// Removes the toast with a button and gives its action.
-    fn take_action_toast(&self, id: i32) -> Option<ToastAction> {
+    pub(crate) fn take_action_toast(&self, id: i32) -> Option<ToastAction> {
         if let Some(i) = self.action_toasts.iter().position(|t| t.id == id) {
             self.action_toasts.remove(i);
         }

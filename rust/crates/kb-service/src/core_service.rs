@@ -476,7 +476,9 @@ impl CoreService {
     /// Runs a service operation on a job thread and waits for its answer (the caller's thread may block, see `invoke`). The
     /// job is registered before the lock state is read, so a lock in between cancels it.
     fn run_service(&self, op: &str, handler: ServiceHandler, input: Value) -> Result<Value, AppError> {
-        self.activity();
+        if !is_background_read(op) {
+            self.activity();
+        }
         let (guard, cancel) = self.jobs.start();
         let tx = Mutex::new(self.tx.lock().unwrap_or_else(|e| e.into_inner()).clone());
         let submit = move |job: CoreJob| tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Core(job)).is_ok();
@@ -560,6 +562,12 @@ impl Drop for CoreService {
     }
 }
 
+/// The reads the app makes by itself every few minutes (the new warnings): they are not the person using the app, so they do not
+/// keep it from locking when idle.
+fn is_background_read(op: &str) -> bool {
+    matches!(op, "notices.state" | "alerts.list")
+}
+
 impl CoreService {
     /// `invoke` for an asker that is not the person: the assistant (in-app or MCP) or Finora itself. Only the operations of
     /// `kb-core` run for them, and for the assistant only those the table offers it (`assistant: true`); the operations of
@@ -584,7 +592,7 @@ impl CoreService {
         if op.starts_with("app.") || op.starts_with("prefs.") {
             return self.app_or_prefs(op, input);
         }
-        if op != "auth.status" {
+        if op != "auth.status" && !is_background_read(op) {
             self.activity();
         }
         if let Some(handler) = self.services.get(op) {

@@ -57,3 +57,29 @@ pub fn list_alerts<S: Store>(core: &Core<S>, today: &str) -> AppResult<Vec<Value
     }
     Ok(alerts)
 }
+
+/// The keys of `seen` that are still among the `current` warnings, once each, oldest first: a warning that went away is forgotten.
+pub fn prune_seen(seen: &[String], current: &[String]) -> Vec<String> {
+    let mut kept: Vec<String> = Vec::new();
+    for key in seen {
+        if current.contains(key) && !kept.contains(key) {
+            kept.push(key.clone());
+        }
+    }
+    kept
+}
+
+#[cfg(test)]
+mod tests {
+    use super::prune_seen;
+
+    fn keys(list: &[&str]) -> Vec<String> {
+        list.iter().map(|k| (*k).to_owned()).collect()
+    }
+
+    #[test]
+    fn only_seen_keys_that_are_still_current_are_kept_once() {
+        assert_eq!(prune_seen(&keys(&["a", "b", "a", "gone"]), &keys(&["a", "b", "c"])), keys(&["a", "b"]));
+        assert!(prune_seen(&keys(&["a"]), &[]).is_empty());
+    }
+}

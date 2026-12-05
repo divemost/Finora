@@ -13,6 +13,7 @@ mod ecb;
 mod export;
 mod mcp_bridge;
 mod mcp_setup;
+mod notices;
 mod pdf;
 mod report;
 mod report_pdf;
@@ -39,6 +40,7 @@ pub fn table() -> ServiceTable {
     export::register(&mut table);
     mcp_bridge::register(&mut table);
     mcp_setup::register(&mut table);
+    notices::register(&mut table);
     pdf::register(&mut table);
     report::register(&mut table);
     report_pdf::register(&mut table);
@@ -50,12 +52,18 @@ pub fn table() -> ServiceTable {
 
 /// The operations the service answers itself, without kb-core: `app.*` (answered ahead of the session in `core_service.rs`)
 /// and the registered ones of the contract. The contract test counts them together with the kb-core and `auth.*` operations;
-/// Finora's own operations (`OWN_OPS`) are not in the contract and so not here.
+/// Finora's own operations (`outside_contract`) are not in the contract and so not here.
 pub static SERVICE_OPS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    ["app.info", "app.ready", "app.milestone", "app.restart"].into_iter().chain(table().names().filter(|n| !is_own(n))).collect()
+    ["app.info", "app.ready", "app.milestone", "app.restart"].into_iter().chain(table().names().filter(|n| !outside_contract(n))).collect()
 });
 
 /// Whether `op` is one of Finora's own operations, which are outside the contract (and work while the app is locked).
 pub(crate) fn is_own(op: &str) -> bool {
     OWN_OPS.contains(&op)
+}
+
+/// Whether `op` is outside the contract: Finora's own operations of the report and log (`is_own`) and of the new warnings, which
+/// need the unlocked data.
+pub(crate) fn outside_contract(op: &str) -> bool {
+    is_own(op) || notices::OWN_OPS.contains(&op)
 }
