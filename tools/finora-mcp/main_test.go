@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// fakeApp imitates Kasboek's bridge: a named pipe on Windows, a Unix socket elsewhere (see
+// fakeApp imitates Finora's bridge: a named pipe on Windows, a Unix socket elsewhere (see
 // fake_*_test.go), so the helper's real way of connecting is what gets tested.
 func fakeApp(t *testing.T, dir string) {
 	t.Helper()
@@ -119,7 +119,7 @@ func TestNotRunning(t *testing.T) {
 		}
 	}
 	tools := list["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 1 || tools[0].(map[string]any)["name"] != "kasboek_status" {
+	if len(tools) != 1 || tools[0].(map[string]any)["name"] != "finora_status" {
 		t.Fatalf("expected status tool, got %v", tools)
 	}
 	if call["result"].(map[string]any)["isError"] != true {

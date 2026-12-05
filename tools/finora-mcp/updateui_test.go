@@ -14,11 +14,13 @@ func startNoWindow(updatePlan) (ui, error) { return &fakeUI{}, nil }
 // panicUI is a window that panics in every call.
 type panicUI struct{}
 
-func (panicUI) waiting()      { panic("waiting") }
-func (panicUI) installing()   { panic("installing") }
-func (panicUI) starting()     { panic("starting") }
-func (panicUI) failed(string) { panic("failed") }
-func (panicUI) close()        { panic("close") }
+func (panicUI) waiting()              { panic("waiting") }
+func (panicUI) disconnecting()        { panic("disconnecting") }
+func (panicUI) logActivity(string)    { panic("logActivity") }
+func (panicUI) installing()           { panic("installing") }
+func (panicUI) starting()             { panic("starting") }
+func (panicUI) failed(string, string) { panic("failed") }
+func (panicUI) close()                { panic("close") }
 
 func TestProgressCurve(t *testing.T) {
 	if progressAt(stepWaiting, time.Hour) != 0.1 || progressAt(stepStarting, 0) != 1 {
@@ -122,27 +124,27 @@ func TestPaletteFollowsTheTheme(t *testing.T) {
 func TestPlanTexts(t *testing.T) {
 	pl := updatePlan{ToVersion: "1.2.0"}
 	for k, want := range map[textKey]string{
-		textWaiting:    "Waiting for Kasboek to close…",
-		textInstalling: "Installing Kasboek 1.2.0…",
-		textStarting:   "Starting Kasboek…",
-		textFailed:     "The update could not be installed. Kasboek is starting again.",
-		textCancelled:  "The update was cancelled. Kasboek is starting again.",
-		textNotClosed:  "Kasboek did not close in time, so the update was not installed. Kasboek is opening again.",
+		textWaiting:    "Waiting for Finora to close…",
+		textInstalling: "Installing Finora 1.2.0…",
+		textStarting:   "Starting Finora…",
+		textFailed:     "The update could not be installed. Finora is starting again.",
+		textCancelled:  "The update was cancelled. Finora is starting again.",
+		textNotClosed:  "Finora did not close in time, so the update was not installed. Finora is opening again.",
 	} {
 		if got := pl.text(k); got != want {
 			t.Errorf("empty plan, %d: %q, want %q", k, got, want)
 		}
 	}
-	pl.Texts.Installing = "Kasboek {{version}} wordt geïnstalleerd… ({version})"
+	pl.Texts.Installing = "Finora {{version}} wordt geïnstalleerd… ({version})"
 	pl.Texts.Failed = "   "
-	if got := pl.text(textInstalling); got != "Kasboek 1.2.0 wordt geïnstalleerd… (1.2.0)" {
+	if got := pl.text(textInstalling); got != "Finora 1.2.0 wordt geïnstalleerd… (1.2.0)" {
 		t.Fatalf("%q", got)
 	}
 	if !strings.HasPrefix(pl.text(textFailed), "The update could not") {
 		t.Fatal("a blank text must fall back")
 	}
-	pl.Texts.Starting = "Kasboek wordt gestart…"
-	if pl.text(textStarting) != "Kasboek wordt gestart…" {
+	pl.Texts.Starting = "Finora wordt gestart…"
+	if pl.text(textStarting) != "Finora wordt gestart…" {
 		t.Fatal("no placeholder: unchanged")
 	}
 	pl.ToVersion = ""
@@ -157,7 +159,7 @@ func TestWindowThatWorksMeansSilentMsiexec(t *testing.T) {
 	pl := testPlan(t)
 	f := &fakePlatform{image: pl.Exe, exits: true, codes: []int{0}}
 	u := &fakeUI{}
-	if err := applyPlan(f, pl, testTiming(new([]time.Duration)), func(updatePlan) (ui, error) { return u, nil }, openKasboek(f, pl.PID)); err != nil {
+	if err := applyPlan(f, pl, testTiming(new([]time.Duration)), func(updatePlan) (ui, error) { return u, nil }, openFinora(f, pl.PID)); err != nil {
 		t.Fatal(err)
 	}
 	if want := [][]string{{"/i", pl.MSI, "/qn", "/norestart", "/l*v", pl.Log}}; !reflect.DeepEqual(f.msiexecRuns, want) {
@@ -178,14 +180,14 @@ func TestWindowThatFailsToStartMeansWindowsInstallerShowsItsOwn(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			pl := testPlan(t)
 			f := &fakePlatform{image: pl.Exe, exits: true, codes: []int{0}}
-			if err := applyPlan(f, pl, testTiming(new([]time.Duration)), start, openKasboek(f, pl.PID)); err != nil {
+			if err := applyPlan(f, pl, testTiming(new([]time.Duration)), start, openFinora(f, pl.PID)); err != nil {
 				t.Fatal(err)
 			}
 			if want := [][]string{{"/i", pl.MSI, "/passive", "/norestart", "/l*v", pl.Log}}; !reflect.DeepEqual(f.msiexecRuns, want) {
 				t.Fatalf("msiexec %v, want %v", f.msiexecRuns, want)
 			}
 			if len(f.started) != 1 {
-				t.Fatal("Kasboek was not opened again")
+				t.Fatal("Finora was not opened again")
 			}
 		})
 	}
@@ -195,7 +197,7 @@ func TestPanickingWindowDoesNotStopInstallOrRelaunch(t *testing.T) {
 	for _, code := range []int{0, 1603, 1602} {
 		pl := testPlan(t)
 		f := &fakePlatform{image: pl.Exe, exits: true, codes: []int{code}}
-		if err := applyPlan(f, pl, testTiming(new([]time.Duration)), func(updatePlan) (ui, error) { return panicUI{}, nil }, openKasboek(f, pl.PID)); err != nil {
+		if err := applyPlan(f, pl, testTiming(new([]time.Duration)), func(updatePlan) (ui, error) { return panicUI{}, nil }, openFinora(f, pl.PID)); err != nil {
 			t.Fatal(err)
 		}
 		if len(f.msiexecRuns) != 1 || len(f.started) != 1 {
@@ -210,10 +212,34 @@ func TestPanickingWindowDoesNotStopInstallOrRelaunch(t *testing.T) {
 func TestPanickingWindowStillAllowsTheChecksumAndNotClosedPaths(t *testing.T) {
 	pl := testPlan(t)
 	f := &fakePlatform{image: pl.Exe, exits: false, codes: []int{0}}
-	if err := applyPlan(f, pl, testTiming(new([]time.Duration)), func(updatePlan) (ui, error) { return panicUI{}, nil }, openKasboek(f, pl.PID)); err == nil {
+	if err := applyPlan(f, pl, testTiming(new([]time.Duration)), func(updatePlan) (ui, error) { return panicUI{}, nil }, openFinora(f, pl.PID)); err == nil {
 		t.Fatal("expected an error")
 	}
 	if r := readResult(t, pl); r.Outcome != "not_closed" {
 		t.Fatalf("result %+v", r)
+	}
+}
+
+func TestFailureShowsWhereToLookWithItsCode(t *testing.T) {
+	var pl updatePlan
+	pl.Texts.FailedNext = "Finora opens again (code {{code}})."
+	at := time.Now()
+	m := uiModel{}.to(stepInstalling, "i", at).to(stepFailed, "failed", at.Add(time.Second)).withCode("UPD-024")
+	if v := m.viewAt(at.Add(2*time.Second), pl); v.detail != "Finora opens again (code UPD-024)." || v.text != "failed" {
+		t.Fatalf("%+v", v)
+	}
+	// Without a code (an outcome the plan has none for) there is no last line; nor while nothing failed.
+	if v := (uiModel{}.to(stepFailed, "failed", at)).viewAt(at, pl); v.detail != "" {
+		t.Fatalf("%+v", v)
+	}
+	if v := (uiModel{}.to(stepWaiting, "w", at)).withCode("UPD-024").viewAt(at, pl); v.detail != "" {
+		t.Fatalf("%+v", v)
+	}
+	// The English text is used when the plan has none, and a failure is on screen longer than 5 seconds.
+	if got := (updatePlan{}).failedNext("UPD-018"); !strings.Contains(got, "UPD-018") || strings.Contains(got, "{{") {
+		t.Fatal(got)
+	}
+	if failedShown <= 5*time.Second {
+		t.Fatal(failedShown)
 	}
 }

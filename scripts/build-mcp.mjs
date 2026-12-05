@@ -1,5 +1,5 @@
-// Builds the kasboek-mcp helper (tools/kasboek-mcp, Go) for every 64-bit target:
-//   build/mcp/<platform>-<arch>/kasboek-mcp[.exe]   (platform/arch as Node/Electron name them)
+// Builds the finora-mcp helper (tools/finora-mcp, Go) for every 64-bit target:
+//   build/mcp/<platform>-<arch>/finora-mcp[.exe]   (platform/arch as Node/Electron name them)
 // Needs Go 1.22+. Static binaries, no runtime, no cgo.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -18,9 +18,9 @@ const only = process.argv.includes('--host') ? targets.filter(([p, a]) => p === 
 for (const [platform, arch, goos, goarch] of only) {
   const outDir = resolve('build', 'mcp', `${platform}-${arch}`)
   mkdirSync(outDir, { recursive: true })
-  const out = join(outDir, platform === 'win32' ? 'kasboek-mcp.exe' : 'kasboek-mcp')
+  const out = join(outDir, platform === 'win32' ? 'finora-mcp.exe' : 'finora-mcp')
   execFileSync('go', ['build', '-trimpath', '-ldflags', `-s -w -X main.version=${version}`, '-o', out, '.'], {
-    cwd: 'tools/kasboek-mcp',
+    cwd: 'tools/finora-mcp',
     stdio: 'inherit',
     env: { ...process.env, GOOS: goos, GOARCH: goarch, CGO_ENABLED: '0' }
   })

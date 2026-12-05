@@ -1,13 +1,17 @@
 package main
 
-// helper.log: the update helper runs without a console (Kasboek starts it with no output), so what
-// goes wrong is written to a small file next to apply.json, where Kasboek's error message points.
+// helper.log: the update helper runs without a console (Finora starts it with no output), so what
+// goes wrong is written to a small file next to apply.json, where Finora's error message points.
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 )
 
@@ -31,9 +35,50 @@ func helperLogPath(planPath string) string {
 	return filepath.Join(dir, helperLogName)
 }
 
+// describeErr is err's text with the folders of any file it names left out (only the file's name stays):
+// helper.log is a file people attach to a problem report.
+func describeErr(err error) string {
+	text := err.Error()
+	var pathErr *fs.PathError
+	var linkErr *os.LinkError
+	var execErr *exec.Error
+	switch {
+	case errors.As(err, &pathErr):
+		text = strings.Replace(text, pathErr.Error(), fmt.Sprintf("%s %s: %v", pathErr.Op, baseName(pathErr.Path), pathErr.Err), 1)
+	case errors.As(err, &linkErr):
+		text = strings.Replace(text, linkErr.Error(), fmt.Sprintf("%s %s %s: %v", linkErr.Op, baseName(linkErr.Old), baseName(linkErr.New), linkErr.Err), 1)
+	case errors.As(err, &execErr):
+		text = strings.Replace(text, execErr.Error(), fmt.Sprintf("%s: %v", baseName(execErr.Name), execErr.Err), 1)
+	}
+	return text
+}
+
+// hideHome writes the user's home folder as ~ (a user name is in it).
+func hideHome(msg string) string {
+	homes := []string{os.Getenv("USERPROFILE"), os.Getenv("HOME")}
+	if home, err := os.UserHomeDir(); err == nil {
+		homes = append(homes, home)
+	}
+	for _, home := range homes {
+		if len(strings.TrimRight(home, `/\`)) < 4 {
+			continue
+		}
+		home = strings.TrimRight(home, `/\`)
+		for _, variant := range []string{home, strings.ReplaceAll(home, `\`, "/"), strings.ReplaceAll(home, "/", `\`)} {
+			msg = strings.ReplaceAll(msg, variant, "~")
+		}
+	}
+	return msg
+}
+
 func logf(format string, args ...any) {
+	for i, a := range args {
+		if err, ok := a.(error); ok {
+			args[i] = describeErr(err)
+		}
+	}
 	msg := fmt.Sprintf(format, args...)
-	fmt.Fprintln(os.Stderr, "kasboek-mcp:", msg)
+	fmt.Fprintln(os.Stderr, "finora-mcp:", msg)
 	appendHelperLog(msg)
 }
 
@@ -41,6 +86,7 @@ func appendHelperLog(msg string) {
 	if helperLogFile == "" {
 		return
 	}
+	msg = hideHome(msg)
 	if len(msg) > maxLogEntry {
 		msg = msg[:maxLogEntry] + "…"
 	}

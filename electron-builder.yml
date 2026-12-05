@@ -19,11 +19,11 @@ electronLanguages: [en-US, nl, fr, de, es, es-419, pt-PT, pt-BR]
 # better-sqlite3-multiple-ciphers ships prebuilt Node-API binaries for every platform, so nothing
 # is compiled and installers can be built on any OS.
 npmRebuild: false
-# The kasboek-mcp helper (console program for MCP clients), one per platform/arch, next to the app.
+# The finora-mcp helper (console program for MCP clients), one per platform/arch, next to the app.
 extraResources:
   - from: build/mcp/${platform}-${arch}
     to: .
-    filter: ['kasboek-mcp*']
+    filter: ['finora-mcp*']
   # Kasboek's own licence text (GPL-3.0-only), in the resources folder.
   - from: LICENSE
     to: LICENSE.txt

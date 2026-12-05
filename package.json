@@ -21,7 +21,7 @@
     "dist:linux": "npm run build && npm run build:mcp && electron-builder --linux",
     "check:i18n": "node scripts/check-i18n.mjs --strict",
     "build:mcp": "node scripts/build-mcp.mjs",
-    "test:mcp": "cd tools/kasboek-mcp && go vet ./... && go test ./..."
+    "test:mcp": "cd tools/finora-mcp && go vet ./... && go test ./..."
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "^13.0.3"

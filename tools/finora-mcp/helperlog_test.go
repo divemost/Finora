@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,9 +77,54 @@ func TestHelperLogFallsBackToTheTempFolderAndStaysSmall(t *testing.T) {
 }
 
 func TestBaseName(t *testing.T) {
-	for in, want := range map[string]string{`C:\a\Kasboek.exe`: "Kasboek.exe", "/a/b/Kasboek.exe": "Kasboek.exe", "Kasboek.exe": "Kasboek.exe", "": ""} {
+	for in, want := range map[string]string{`C:\a\Finora.exe`: "Finora.exe", "/a/b/Finora.exe": "Finora.exe", "Finora.exe": "Finora.exe", "": ""} {
 		if got := baseName(in); got != want {
 			t.Errorf("%q: %q", in, got)
 		}
+	}
+}
+
+func TestApplyUpdateFlagWritesHelperLogForABadPlan(t *testing.T) {
+	useHelperLog(t)
+	dir := t.TempDir()
+	plan := filepath.Join(dir, "apply.json")
+	if err := os.WriteFile(plan, []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runApply(plan); err == nil {
+		t.Fatal("a bad plan was accepted")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "helper.log"))
+	if err != nil || !strings.Contains(string(raw), "update failed") {
+		t.Fatalf("log %q, %v", raw, err)
+	}
+}
+
+func TestHelperLogHidesHomeFolderAndFolderOfFiles(t *testing.T) {
+	useHelperLog(t)
+	home := filepath.Join(t.TempDir(), "Jan Jansen")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	dir := t.TempDir()
+	plan := filepath.Join(dir, "apply.json")
+	secretFile := filepath.Join(home, "AppData", "Finora", "backup.bak")
+	err := applyAndLog(plan, func(string) error {
+		return fmt.Errorf("backup: %w", &fs.PathError{Op: "open", Path: secretFile, Err: errors.New("access denied")})
+	})
+	if err == nil {
+		t.Fatal("the error was lost")
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "helper.log"))
+	text := string(raw)
+	if strings.Contains(text, "Jansen") || strings.Contains(text, "AppData") {
+		t.Fatalf("personal folders in the log: %q", text)
+	}
+	if !strings.Contains(text, "backup: open backup.bak: access denied") {
+		t.Fatalf("log %q", text)
+	}
+	appendHelperLog("working in " + home + "/x")
+	raw, _ = os.ReadFile(filepath.Join(dir, "helper.log"))
+	if strings.Contains(string(raw), "Jansen") || !strings.Contains(string(raw), "working in ~/x") {
+		t.Fatalf("log %q", raw)
 	}
 }

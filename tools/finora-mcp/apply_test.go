@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,14 +20,20 @@ type fakePlatform struct {
 	image       string
 	imageErr    error
 	exits       bool
-	othersLeft  int   // polls that still see another Kasboek process
+	othersLeft  int   // polls that still see another Finora process
 	othersErr   error // every look at the running programs fails
 	lockErr     error
 	codes       []int
-	hang        bool // Windows Installer never finishes: it is ended after the timeout
+	hang        bool  // Windows Installer never finishes: it is ended after the timeout
+	runErr      error // Windows Installer can't be run at all
 	msiexecRuns [][]string
 	timeouts    []time.Duration
 	started     [][]string
+	// bridges that run from the install folder (listed until they are ended) and one that does not.
+	bridges    []bridgeProc
+	bridgesErr error
+	ended      []bridgeProc
+	onRun      func() // called by every run of Windows Installer (moves a fake clock)
 }
 
 func (f *fakePlatform) log(s string) { f.events = append(f.events, s) }
@@ -55,6 +62,37 @@ func (f *fakePlatform) othersRunning(string) (bool, error) {
 	}
 	return false, nil
 }
+func (f *fakePlatform) bridgesRunning(dir string) ([]bridgeProc, error) {
+	f.log("bridges")
+	if f.bridgesErr != nil {
+		return nil, f.bridgesErr
+	}
+	var in []bridgeProc
+	for _, b := range f.bridges {
+		if pathInside(b.image, dir, samePath) {
+			in = append(in, b)
+		}
+	}
+	return in, nil
+}
+func (f *fakePlatform) endBridges(procs []bridgeProc) error {
+	f.log("end-bridges")
+	f.ended = append(f.ended, procs...)
+	var left []bridgeProc
+	for _, b := range f.bridges {
+		kept := true
+		for _, e := range procs {
+			if e == b {
+				kept = false
+			}
+		}
+		if kept {
+			left = append(left, b)
+		}
+	}
+	f.bridges = left
+	return nil
+}
 func (f *fakePlatform) lockAndHash(path string) (string, func(), error) {
 	f.log("lock")
 	if f.lockErr != nil {
@@ -72,6 +110,12 @@ func (f *fakePlatform) runMsiexec(args []string, timeout time.Duration) (int, er
 	f.log("msiexec")
 	f.msiexecRuns = append(f.msiexecRuns, args)
 	f.timeouts = append(f.timeouts, timeout)
+	if f.onRun != nil {
+		f.onRun()
+	}
+	if f.runErr != nil {
+		return 0, f.runErr
+	}
 	if f.hang {
 		f.log("killed")
 		return 0, errMsiexecTimeout
@@ -88,17 +132,26 @@ func (f *fakePlatform) start(exe string, args []string) error {
 	return nil
 }
 
-type fakeUI struct{ events []string }
+type fakeUI struct {
+	events []string
+	// codes: the code given with each failure.
+	codes []string
+}
 
-func (u *fakeUI) waiting()        { u.events = append(u.events, "waiting") }
-func (u *fakeUI) installing()     { u.events = append(u.events, "installing") }
-func (u *fakeUI) starting()       { u.events = append(u.events, "starting") }
-func (u *fakeUI) failed(m string) { u.events = append(u.events, "failed:"+m) }
-func (u *fakeUI) close()          { u.events = append(u.events, "close") }
+func (u *fakeUI) waiting()             { u.events = append(u.events, "waiting") }
+func (u *fakeUI) disconnecting()       { u.events = append(u.events, "disconnecting") }
+func (u *fakeUI) logActivity(a string) { u.events = append(u.events, "log:"+a) }
+func (u *fakeUI) installing()          { u.events = append(u.events, "installing") }
+func (u *fakeUI) starting()            { u.events = append(u.events, "starting") }
+func (u *fakeUI) failed(m, code string) {
+	u.events = append(u.events, "failed:"+m)
+	u.codes = append(u.codes, code)
+}
+func (u *fakeUI) close() { u.events = append(u.events, "close") }
 
-// runPlan is the update as applyWith does it: Kasboek's process is opened first.
+// runPlan is the update as applyWith does it: Finora's process is opened first.
 func runPlan(f *fakePlatform, u ui, pl updatePlan, t timing, passive bool) error {
-	return runUpdate(f, u, pl, t, passive, openKasboek(f, pl.PID))
+	return runUpdate(f, u, pl, t, passive, openFinora(f, pl.PID))
 }
 
 func testTiming(slept *[]time.Duration) timing {
@@ -113,13 +166,13 @@ func testPlan(t *testing.T) updatePlan {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	msi := filepath.Join(dir, "Kasboek-1.2.0-win-x64.msi")
+	msi := filepath.Join(dir, "Finora-1.2.0-win-x64.msi")
 	body := []byte("not really an installer")
 	if err := os.WriteFile(msi, body, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(body)
-	exe := filepath.Join(dir, "Kasboek.exe")
+	exe := filepath.Join(dir, "Finora.exe")
 	if err := os.WriteFile(exe, nil, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +181,7 @@ func testPlan(t *testing.T) updatePlan {
 	}
 	pl := updatePlan{V: 1, PID: 4242, Exe: exe, Args: []string{}, MSI: msi, SHA256: hex.EncodeToString(sum[:]), Log: filepath.Join(dir, "install.log"), Result: filepath.Join(dir, "result.json"), ToVersion: "1.2.0"}
 	pl.Texts.Failed, pl.Texts.Cancelled, pl.Texts.NotClosed = "failed text", "cancelled text", "not closed text"
+	pl.Codes = map[string]string{"cancelled": "UPD-018", "busy": "UPD-019", "blocked": "UPD-020", "failed": "UPD-024", "not_closed": "UPD-021", "checksum": "UPD-022", "timeout": "UPD-025", "no_installer": "UPD-024"}
 	return pl
 }
 
@@ -151,7 +205,7 @@ func TestUpdateStepsInOrder(t *testing.T) {
 	if err := runPlan(f, u, pl, testTiming(&slept), true); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"open", "image", "wait", "close", "others", "lock", "msiexec", "unlock", "start"}
+	want := []string{"open", "image", "wait", "close", "others", "bridges", "lock", "msiexec", "unlock", "start"}
 	if !reflect.DeepEqual(f.events, want) {
 		t.Fatalf("steps %v, want %v", f.events, want)
 	}
@@ -178,7 +232,7 @@ func TestReusedProcessIdIsNotWaitedFor(t *testing.T) {
 	}
 	for _, e := range f.events {
 		if e == "wait" {
-			t.Fatalf("waited on a process that is not Kasboek: %v", f.events)
+			t.Fatalf("waited on a process that is not Finora: %v", f.events)
 		}
 	}
 	if len(f.msiexecRuns) != 1 {
@@ -186,7 +240,7 @@ func TestReusedProcessIdIsNotWaitedFor(t *testing.T) {
 	}
 }
 
-func TestKasboekNeverClosesMeansNoInstallButStillARelaunch(t *testing.T) {
+func TestFinoraNeverClosesMeansNoInstallButStillARelaunch(t *testing.T) {
 	pl := testPlan(t)
 	f := &fakePlatform{image: pl.Exe, exits: false, codes: []int{0}}
 	u := &fakeUI{}
@@ -197,7 +251,7 @@ func TestKasboekNeverClosesMeansNoInstallButStillARelaunch(t *testing.T) {
 		t.Fatalf("installed: %v", f.msiexecRuns)
 	}
 	if !reflect.DeepEqual(f.started, [][]string{{pl.Exe}}) {
-		t.Fatalf("Kasboek was not started: %v", f.started)
+		t.Fatalf("Finora was not started: %v", f.started)
 	}
 	if r := readResult(t, pl); r.Outcome != "not_closed" || r.Code != -1 {
 		t.Fatalf("result %+v", r)
@@ -209,8 +263,8 @@ func TestKasboekNeverClosesMeansNoInstallButStillARelaunch(t *testing.T) {
 
 func TestSameFileSpelledDifferentlyIsStillWaitedFor(t *testing.T) {
 	pl := testPlan(t)
-	// 8.3 names, a mapped drive or a junction: another spelling of the same Kasboek.exe.
-	for _, image := range []string{`C:\PROGRA~1\KASBOEK\KASBOEK.EXE`, `Z:\Kasboek\Kasboek.exe`, `/mnt/link/kasboek.EXE`} {
+	// 8.3 names, a mapped drive or a junction: another spelling of the same Finora.exe.
+	for _, image := range []string{`C:\PROGRA~1\FINORA\FINORA.EXE`, `Z:\Finora\Finora.exe`, `/mnt/link/finora.EXE`} {
 		f := &fakePlatform{image: image, exits: true, codes: []int{0}}
 		if err := runPlan(f, &fakeUI{}, pl, testTiming(new([]time.Duration)), true); err != nil {
 			t.Fatal(err)
@@ -225,14 +279,14 @@ func TestSameFileSpelledDifferentlyIsStillWaitedFor(t *testing.T) {
 	}
 }
 
-func TestUnreadableImagePathOfARunningKasboekIsStillWaitedFor(t *testing.T) {
+func TestUnreadableImagePathOfARunningFinoraIsStillWaitedFor(t *testing.T) {
 	pl := testPlan(t)
 	f := &fakePlatform{imageErr: errors.New("access denied"), exits: false, codes: []int{0}}
 	if err := runPlan(f, &fakeUI{}, pl, testTiming(new([]time.Duration)), true); err == nil {
 		t.Fatal("expected not_closed")
 	}
 	if len(f.msiexecRuns) != 0 {
-		t.Fatalf("installed while Kasboek may still run: %v", f.events)
+		t.Fatalf("installed while Finora may still run: %v", f.events)
 	}
 }
 
@@ -261,17 +315,66 @@ func TestMsiexecThatNeverEndsFailsAndRelaunches(t *testing.T) {
 	if err := runPlan(f, u, pl, realTiming, true); !errors.Is(err, errMsiexecTimeout) {
 		t.Fatalf("error %v", err)
 	}
-	if len(f.timeouts) != 1 || f.timeouts[0] != 15*time.Minute {
+	if len(f.timeouts) != 1 || f.timeouts[0] != 10*time.Minute {
 		t.Fatalf("timeouts %v", f.timeouts)
 	}
-	if r := readResult(t, pl); r.Outcome != "failed" || r.Code != -1 {
+	if r := readResult(t, pl); r.Outcome != "timeout" || r.Code != -1 || r.Reason != errMsiexecTimeout.Error() {
 		t.Fatalf("result %+v", r)
 	}
 	if len(f.started) != 1 {
-		t.Fatal("Kasboek was not opened again")
+		t.Fatal("Finora was not opened again")
 	}
-	if !reflect.DeepEqual(u.events, []string{"waiting", "installing", "failed:failed text", "starting", "close"}) {
-		t.Fatalf("ui %v", u.events)
+	if !reflect.DeepEqual(u.events, []string{"waiting", "installing", "failed:failed text", "starting", "close"}) || !reflect.DeepEqual(u.codes, []string{"UPD-025"}) {
+		t.Fatalf("ui %v %v", u.events, u.codes)
+	}
+}
+
+func TestMsiexecThatCannotRunIsNoInstaller(t *testing.T) {
+	pl := testPlan(t)
+	f := &fakePlatform{image: pl.Exe, exits: true, runErr: errors.New("msiexec.exe not found"), codes: []int{0}}
+	u := &fakeUI{}
+	if err := runPlan(f, u, pl, realTiming, true); err == nil {
+		t.Fatal("expected an error")
+	}
+	if r := readResult(t, pl); r.Outcome != "no_installer" || r.Code != -1 || r.Reason != "msiexec.exe not found" {
+		t.Fatalf("result %+v", r)
+	}
+	if !reflect.DeepEqual(u.codes, []string{"UPD-024"}) || len(f.started) != 1 {
+		t.Fatalf("codes %v, started %v", u.codes, f.started)
+	}
+}
+
+func TestEveryFailureHasTheReasonAndCodeOfItsOutcome(t *testing.T) {
+	for _, tc := range []struct {
+		exit    int
+		outcome string
+		code    string
+	}{{1602, "cancelled", "UPD-018"}, {1618, "busy", "UPD-019"}, {1625, "blocked", "UPD-020"}, {1603, "failed", "UPD-024"}} {
+		pl := testPlan(t)
+		f := &fakePlatform{image: pl.Exe, exits: true, codes: []int{tc.exit}}
+		u := &fakeUI{}
+		if err := runPlan(f, u, pl, testTiming(new([]time.Duration)), true); err != nil {
+			t.Fatal(err)
+		}
+		r := readResult(t, pl)
+		if r.Outcome != tc.outcome || r.Code != tc.exit || r.Reason != fmt.Sprintf("windows installer exit code %d", tc.exit) {
+			t.Fatalf("%s: result %+v", tc.outcome, r)
+		}
+		if !reflect.DeepEqual(u.codes, []string{tc.code}) {
+			t.Fatalf("%s: codes %v", tc.outcome, u.codes)
+		}
+	}
+}
+
+func TestSuccessHasNoReasonAndNoFailure(t *testing.T) {
+	pl := testPlan(t)
+	f := &fakePlatform{image: pl.Exe, exits: true, codes: []int{0}}
+	u := &fakeUI{}
+	if err := runPlan(f, u, pl, testTiming(new([]time.Duration)), true); err != nil {
+		t.Fatal(err)
+	}
+	if r := readResult(t, pl); r.Outcome != "ok" || r.Reason != "" || len(u.codes) != 0 {
+		t.Fatalf("result %+v, codes %v", r, u.codes)
 	}
 }
 
@@ -343,7 +446,7 @@ func TestStartedFileIsWrittenAfterThePlanIsChecked(t *testing.T) {
 	if _, err := os.Stat(started + ".tmp"); err == nil {
 		t.Fatal("the temporary file was left behind")
 	}
-	// Kasboek's process is opened before anything else.
+	// Finora's process is opened before anything else.
 	if len(f.events) == 0 || f.events[0] != "open" {
 		t.Fatalf("events %v", f.events)
 	}
@@ -387,7 +490,7 @@ func TestFailedInstallStillRelaunches(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(f.started) != 1 {
-		t.Fatal("Kasboek was not opened again")
+		t.Fatal("Finora was not opened again")
 	}
 	if r := readResult(t, pl); r.Code != 1603 || r.Outcome != "failed" {
 		t.Fatalf("result %+v", r)
@@ -490,12 +593,12 @@ func TestValidatePlan(t *testing.T) {
 		"relative":    func(p *updatePlan) { p.Log = "install.log" },
 		"other dir":   func(p *updatePlan) { p.MSI = filepath.Join(filepath.Dir(dir), "x.msi") },
 		"not msi":     func(p *updatePlan) { p.MSI = filepath.Join(dir, "x.exe") },
-		"not Kasboek": func(p *updatePlan) { p.Exe = filepath.Join(dir, "other.exe") },
-		"missing exe": func(p *updatePlan) { p.Exe = filepath.Join(dir, "sub", "Kasboek.exe") },
+		"not Finora":  func(p *updatePlan) { p.Exe = filepath.Join(dir, "other.exe") },
+		"missing exe": func(p *updatePlan) { p.Exe = filepath.Join(dir, "sub", "Finora.exe") },
 		"args":        func(p *updatePlan) { p.Args = []string{"--x"} },
 		"dash arg":    func(p *updatePlan) { p.Args = []string{"-x"} },
 		"no resources": func(p *updatePlan) {
-			p.Exe = filepath.Join(dir, "plain", "Kasboek.exe")
+			p.Exe = filepath.Join(dir, "plain", "Finora.exe")
 			if err := os.MkdirAll(filepath.Dir(p.Exe), 0o700); err != nil {
 				t.Fatal(err)
 			}

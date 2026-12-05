@@ -18,8 +18,8 @@ import (
 )
 
 // The test program plays three parts: a fake msiexec (first argument /i: exits with the code in
-// KB_TEST_MSIEXEC_CODE, after a minute if KB_TEST_MSIEXEC_HANG is set), a Kasboek that was opened
-// again (recognised by its file name, Kasboek.exe, as the plan allows no arguments: creates the file
+// KB_TEST_MSIEXEC_CODE, after a minute if KB_TEST_MSIEXEC_HANG is set), a Finora that was opened
+// again (recognised by its file name, Finora.exe, as the plan allows no arguments: creates the file
 // named by KB_TEST_MARK), and a program that just sits there (KB_TEST_SLEEP).
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "/i" {
@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 		code, _ := strconv.Atoi(os.Getenv("KB_TEST_MSIEXEC_CODE"))
 		os.Exit(code)
 	}
-	if strings.EqualFold(filepath.Base(os.Args[0]), "Kasboek.exe") {
+	if strings.EqualFold(filepath.Base(os.Args[0]), "Finora.exe") {
 		if mark := os.Getenv("KB_TEST_MARK"); mark != "" {
 			_ = os.WriteFile(mark, nil, 0o600)
 		}
@@ -110,7 +110,7 @@ func TestSameFileComparesTheFileNotTheSpelling(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(dir, "Kasboek.exe")
+	file := filepath.Join(dir, "Finora.exe")
 	other := filepath.Join(dir, "Other.exe")
 	for _, f := range []string{file, other} {
 		if err := os.WriteFile(f, []byte("x"), 0o700); err != nil {
@@ -132,7 +132,7 @@ func TestSameFileComparesTheFileNotTheSpelling(t *testing.T) {
 	long, _ := syscall.UTF16PtrFromString(dir)
 	buf := make([]uint16, 512)
 	if n, err := syscall.GetShortPathName(long, &buf[0], uint32(len(buf))); err == nil && n > 0 {
-		short := filepath.Join(syscall.UTF16ToString(buf[:n]), "Kasboek.exe")
+		short := filepath.Join(syscall.UTF16ToString(buf[:n]), "Finora.exe")
 		if !sameFile(file, short) {
 			t.Errorf("short name %s", short)
 		}
@@ -235,7 +235,7 @@ func TestApplyUpdateWithFakeMsiexec(t *testing.T) {
 		t.Run(tc.outcome, func(t *testing.T) {
 			pl := testPlan(t)
 			dir := filepath.Dir(pl.MSI)
-			// Kasboek.exe is a copy of the test program (plan has no arguments), so "opening it again" can be seen.
+			// Finora.exe is a copy of the test program (plan has no arguments), so "opening it again" can be seen.
 			self, err := os.ReadFile(os.Args[0])
 			if err != nil {
 				t.Fatal(err)
@@ -243,7 +243,7 @@ func TestApplyUpdateWithFakeMsiexec(t *testing.T) {
 			if err := os.WriteFile(pl.Exe, self, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			// A process id that has ended already: Kasboek is gone.
+			// A process id that has ended already: Finora is gone.
 			gone := exec.Command(os.Args[0], "-test.run=^$")
 			if err := gone.Run(); err != nil {
 				t.Fatal(err)
@@ -271,7 +271,7 @@ func TestApplyUpdateWithFakeMsiexec(t *testing.T) {
 				}
 				time.Sleep(100 * time.Millisecond)
 			}
-			t.Fatal("Kasboek was not opened again")
+			t.Fatal("Finora was not opened again")
 		})
 	}
 }
