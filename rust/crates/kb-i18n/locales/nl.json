@@ -1279,7 +1279,12 @@
       "starting": "Finora wordt gestart…",
       "failed": "De update kon niet worden geïnstalleerd. Finora wordt opnieuw gestart.",
       "cancelled": "De update is geannuleerd. Finora wordt opnieuw gestart.",
-      "notClosed": "Finora is niet op tijd gesloten, dus de update is niet geïnstalleerd. Finora wordt opnieuw geopend."
+      "notClosed": "Finora is niet op tijd gesloten, dus de update is niet geïnstalleerd. Finora wordt opnieuw geopend.",
+      "disconnecting": "Claude wordt losgekoppeld van Finora…",
+      "stillWorking": "Windows Installer is nog bezig (dit kan enkele minuten duren).",
+      "noProgress": "Al een minuut niets nieuws. Als er een Claude-app open is, kan sluiten helpen.",
+      "slow": "Duurt het lang? Download het via de releasepagina:",
+      "failedNext": "Finora opent weer en legt uit wat je moet doen (code {{code}})."
     },
     "opened": {
       "dmg": "Sleep Finora naar Apps en kies Vervang. Sluit Finora daarna af en open het opnieuw.",
@@ -1299,7 +1304,12 @@
     "checking": "Zoeken…",
     "upToDate": "Je hebt de nieuwste versie (gecontroleerd {{when}}).",
     "availableHint": "Versie {{version}} is beschikbaar: gebruik de knop bovenaan.",
-    "checkNow": "Nu zoeken"
+    "checkNow": "Nu zoeken",
+    "cancel": "Annuleren",
+    "retry": "Opnieuw proberen",
+    "stalled": "Al 30 s geen gegevens… opnieuw proberen",
+    "retrying": "Verbinding onderbroken… opnieuw proberen",
+    "bridgesNote": "Claude-apps die met Finora verbonden zijn, worden tijdens de update losgekoppeld. Start een Claude-app opnieuw als hij daarna niet weer verbindt."
   },
   "welcome": {
     "aiTitle": "De assistent instellen",

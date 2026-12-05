@@ -22,12 +22,13 @@ use kb_crypto::transfer::{TransferKind, TRANSFER_EXTENSION};
 use kb_mcp::Exec;
 use kb_session::time::iso;
 use kb_update::{
-    build_update_plan, checksum_from_sums, download, install_kind, is_update_file, judge_pending, newer, parse_release, pick_asset,
-    safe_asset_name, sums_asset, verify_file, wait_for_helper_start, write_private, Asset, Chunk, Download, DownloadError, HelperProbe,
-    HelperStart, Kind, PlanInput, PlanTexts, Release, VerifyError, HELPER_START_LIMIT, HELPER_START_POLL, MAX_DOWNLOAD_BYTES,
-    MAX_SUMS_BYTES,
+    build_update_plan, check_failed, checksum_from_sums, download, download_failure, http_failure, install_kind, is_per_machine_install,
+    is_update_file, judge_pending, newer, parse_release, pick_asset, safe_asset_name, sums_asset, update_failure, verify_file,
+    wait_for_helper_start, write_private, Asset, Chunk, Download, DownloadError, HelperProbe, HelperStart, Kind, PlanInput, PlanTexts,
+    Release, UpdateFailure, VerifyError, HELPER_START_LIMIT, HELPER_START_POLL, MAX_DOWNLOAD_BYTES, MAX_SUMS_BYTES, WINDOW_OUTCOMES,
 };
 use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -50,12 +51,18 @@ const PIECE: u64 = 4 * 1024 * 1024;
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 /// The name of the copy of the helper that installs the MSI (the MSI replaces the original).
 const HELPER_COPY: &str = "finora-update.exe";
-const CHECK_FAILED: &str = "Could not reach GitHub to look for updates.";
-const DOWNLOAD_STOPPED: &str = "The download stopped. Check the connection and try again.";
+/// The logs of the last update are kept here (next to `updates/`) after it went in or failed; each file is cut to its last part.
+const LAST_DIR: &str = "updates-last";
+const KEPT_LOG_BYTES: usize = 256 * 1024;
+const KEPT_LOGS: [&str; 3] = ["install.log", "helper.log", "result.json"];
 const NO_CHECKSUM: &str =
     "The release has no checksum for this file, so Finora won’t install it. Download it from the release page instead.";
 
+/// The operation of this file that is outside the contract.
+pub(crate) const OWN_OPS: [&str; 1] = ["update.openLogs"];
+
 pub(super) fn register(table: &mut ServiceTable) {
+    table.add("update.openLogs", open_logs);
     table.add("update.status", status);
     table.add("update.check", check);
     table.add("update.download", download_update);
@@ -83,7 +90,7 @@ struct Inner {
     checking: bool,
     installing: bool,
     /// Kept after a restart where the update didn't install, until it installs.
-    failed_install: Option<String>,
+    failed_install: Option<UpdateFailure>,
     last_sent: Option<Instant>,
 }
 
@@ -108,6 +115,10 @@ impl UpdateState {
         self.data_dir.join("updates")
     }
 
+    fn last_dir(&self) -> PathBuf {
+        self.data_dir.join(LAST_DIR)
+    }
+
     fn snapshot(&self) -> Value {
         Value::Object(self.lock().status.clone())
     }
@@ -117,10 +128,40 @@ fn error(code: &str, message: impl Into<String>) -> AppError {
     AppError::new(code, message)
 }
 
+/// The status fields of a failure (`None`: no error). `error` is the English message, for the log only: screens show the text of
+/// `errorCode` with `errorVars`, and `logDir` is the folder with the logs, when the failure left some.
+fn failure_fields(f: Option<&UpdateFailure>, log_dir: Option<&Path>) -> Value {
+    json!({
+        "error": f.map(|f| f.message.as_str()),
+        "errorCode": f.map(|f| f.code),
+        "errorVars": f.map(|f| &f.vars),
+        "logDir": f.and(log_dir).map(text_of),
+    })
+}
+
+/// `failure_fields` for an error of an operation (no values for its text).
+fn error_fields(e: &AppError, log_dir: Option<&Path>) -> Value {
+    json!({ "error": e.message, "errorCode": e.code, "errorVars": {}, "logDir": log_dir.map(text_of) })
+}
+
+/// `base` with the fields of `more` added.
+fn merged(mut base: Value, more: Value) -> Value {
+    if let (Value::Object(b), Value::Object(m)) = (&mut base, more) {
+        b.extend(m);
+    }
+    base
+}
+
+fn put(status: &mut Map<String, Value>, patch: Value) {
+    if let Value::Object(p) = patch {
+        status.extend(p);
+    }
+}
+
 fn initial_status(current: &str, supported: bool) -> Map<String, Value> {
     let Value::Object(m) = json!({
         "state": "idle", "current": current, "latest": null, "notes": null, "pageUrl": null, "kind": null, "sizeBytes": null,
-        "progress": 0, "error": null, "lastCheckedAt": null, "supported": supported
+        "progress": 0, "error": null, "errorCode": null, "errorVars": null, "logDir": null, "lastCheckedAt": null, "supported": supported
     }) else {
         unreachable!("an object literal")
     };
@@ -152,14 +193,17 @@ fn after_restart(st: &UpdateState, g: &mut Inner, now_ms: i64) {
             let result = std::fs::read(dir.join("result.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
             judge_pending(n, result.as_ref(), &st.current, now_ms)
         });
+        if matches!(verdict, Some(kb_update::Pending::StillRunning)) {
+            return;
+        }
+        // Whatever the update did, its logs outlive the clean-up.
+        keep_logs(&dir, &st.last_dir());
         match verdict {
-            Some(kb_update::Pending::StillRunning) => return,
-            Some(kb_update::Pending::Failed(message)) => {
-                g.failed_install = Some(message.clone());
+            Some(kb_update::Pending::Failed(failure)) => {
                 let latest = note.as_ref().and_then(|n| n.get("version")).cloned().unwrap_or(Value::Null);
-                g.status.insert("state".into(), json!("error"));
-                g.status.insert("latest".into(), latest);
-                g.status.insert("error".into(), json!(message));
+                put(&mut g.status, json!({ "state": "error", "latest": latest }));
+                put(&mut g.status, failure_fields(Some(&failure), Some(&st.last_dir())));
+                g.failed_install = Some(failure);
                 let _ = std::fs::remove_file(&pending);
                 return;
             }
@@ -174,6 +218,7 @@ fn after_restart(st: &UpdateState, g: &mut Inner, now_ms: i64) {
 }
 
 /// Removes the updates folder. The note (`pending.json`) goes last, so an interrupted clean-up is tried again at the next start.
+/// The kept logs (`updates-last`) are another folder and stay.
 fn clean_dir(dir: &Path) {
     if let Ok(entries) = std::fs::read_dir(dir) {
         for e in entries.flatten().filter(|e| e.file_name() != "pending.json") {
@@ -182,6 +227,26 @@ fn clean_dir(dir: &Path) {
         }
     }
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Keeps the logs of the update that just ran in `to` (replaced by every update, each file cut to its last 256 KB), so that a
+/// freeze can be looked into after the updates folder is cleaned up or the next try starts. The logs hold file names and Windows
+/// Installer's messages, no keys or data; they stay on this computer. Never fails: keeping logs is a courtesy.
+fn keep_logs(from: &Path, to: &Path) {
+    let present: Vec<&str> = KEPT_LOGS.into_iter().filter(|n| from.join(n).is_file()).collect();
+    if present.is_empty() {
+        return;
+    }
+    let _ = std::fs::remove_dir_all(to);
+    if crate::paths::create_private_dir(to).is_err() {
+        return;
+    }
+    for name in present {
+        let Ok(raw) = std::fs::read(from.join(name)) else { continue };
+        // An even start keeps a UTF-16 log (Windows Installer's) readable.
+        let start = raw.len().saturating_sub(KEPT_LOG_BYTES).next_multiple_of(2).min(raw.len());
+        let _ = write_private(&to.join(name), &raw[start..]);
+    }
 }
 
 /// Changes the status and tells the screens (`update.changed`). `force` is false for progress, which is sent at most a few
@@ -229,7 +294,7 @@ fn allowed_download(url: &str) -> bool {
 
 /// Why a check stopped: what to tell, or that the job was cancelled (the lock came).
 enum Stopped {
-    Say(String),
+    Say(UpdateFailure),
     Cancelled(AppError),
 }
 
@@ -241,7 +306,7 @@ fn get(ctx: &JobCtx, req: HttpRequest) -> Result<HttpResponse, Stopped> {
     ctx.cancel().check().map_err(cancelled)?;
     ctx.http().send(req).map_err(|e| match e {
         HttpError::Cancelled => cancelled(error("job.cancelled", "The job was cancelled.")),
-        _ => Stopped::Say(CHECK_FAILED.into()),
+        _ => Stopped::Say(check_failed()),
     })
 }
 
@@ -274,9 +339,9 @@ fn latest_release(ctx: &JobCtx) -> Result<Option<Value>, Stopped> {
         return Ok(None);
     }
     if !is_ok(res.status) {
-        return Err(Stopped::Say(format!("GitHub answered {}.", res.status)));
+        return Err(Stopped::Say(http_failure(res.status)));
     }
-    serde_json::from_slice(&res.body).map(Some).map_err(|_| Stopped::Say(CHECK_FAILED.into()))
+    serde_json::from_slice(&res.body).map(Some).map_err(|_| Stopped::Say(check_failed()))
 }
 
 /// Whether the program runs from an AppImage (`APPIMAGE` is set).
@@ -314,12 +379,14 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         }
     }
     let _done = Done(st);
-    set(ctx, st, json!({ "state": "checking", "error": failed_install }));
+    let kept = failure_fields(failed_install.as_ref(), Some(&st.last_dir()));
+    set(ctx, st, merged(json!({ "state": "checking" }), kept));
     match run_check(ctx, st, failed_install) {
         Ok(status) => Ok(status),
-        Err(Stopped::Say(message)) => {
+        Err(Stopped::Say(failure)) => {
             let now = ctx.with_core(|w| w.now_ms()).unwrap_or_default();
-            Ok(set(ctx, st, json!({ "state": "error", "error": message, "lastCheckedAt": iso(now) })))
+            let patch = merged(json!({ "state": "error", "lastCheckedAt": iso(now) }), failure_fields(Some(&failure), None));
+            Ok(set(ctx, st, patch))
         }
         Err(Stopped::Cancelled(e)) => {
             set(ctx, st, json!({ "state": "idle" }));
@@ -328,7 +395,7 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     }
 }
 
-fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<String>) -> Result<Value, Stopped> {
+fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailure>) -> Result<Value, Stopped> {
     let json = latest_release(ctx)?;
     let release = json.as_ref().map(parse_release);
     let last_checked = iso(ctx.with_core(|w| w.now_ms()).map_err(cancelled)?);
@@ -336,7 +403,8 @@ fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<String>) -> 
     let Some(r) = newer_release else {
         st.lock().found = None;
         let latest = release.as_ref().and_then(Release::version).map_or(Value::Null, |v| json!(v));
-        return Ok(set(ctx, st, json!({ "state": "none", "error": null, "latest": latest, "lastCheckedAt": last_checked })));
+        let patch = merged(json!({ "state": "none", "latest": latest, "lastCheckedAt": last_checked }), failure_fields(None, None));
+        return Ok(set(ctx, st, patch));
     };
     let kind = kind_here(ctx).map_err(cancelled)?;
     let candidate = kind.and_then(|k| pick_asset(&r.assets, |a| a.name.as_str(), k, std::env::consts::ARCH));
@@ -354,21 +422,17 @@ fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<String>) -> 
         g.found = found.clone();
         have
     };
-    Ok(set(
-        ctx,
-        st,
-        json!({
-            "state": if have { "ready" } else { "available" },
-            "error": failed_install,
-            "latest": r.version(),
-            "notes": r.body,
-            "pageUrl": r.html_url,
-            "kind": found.as_ref().and(kind).map(Kind::as_str),
-            "sizeBytes": found.as_ref().and_then(|f| f.size),
-            "progress": if have { 1 } else { 0 },
-            "lastCheckedAt": last_checked,
-        }),
-    ))
+    let patch = json!({
+        "state": if have { "ready" } else { "available" },
+        "latest": r.version(),
+        "notes": r.body,
+        "pageUrl": r.html_url,
+        "kind": found.as_ref().and(kind).map(Kind::as_str),
+        "sizeBytes": found.as_ref().and_then(|f| f.size),
+        "progress": if have { 1 } else { 0 },
+        "lastCheckedAt": last_checked,
+    });
+    Ok(set(ctx, st, merged(patch, failure_fields(failed_install.as_ref(), Some(&st.last_dir())))))
 }
 
 /// The ranged request for the piece of the file from `offset`. A server that ignores the range and sends the whole file (200) is
@@ -415,7 +479,7 @@ fn download_update(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         // Take the state before anyone else can: one download at a time.
         g.status.insert("state".into(), json!("downloading"));
         g.status.insert("progress".into(), json!(0));
-        g.status.insert("error".into(), Value::Null);
+        put(&mut g.status, failure_fields(None, None));
     }
     set(ctx, st, json!({}));
     let job = Download { dir: &dir, name: &found.name, sha256: &sha256, size: found.size };
@@ -434,18 +498,13 @@ fn download_update(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
             st.lock().file = Some(path);
             Ok(set(ctx, st, json!({ "state": "ready", "progress": 1 })))
         }
-        Err(DownloadError::Cancelled) => {
-            set(ctx, st, json!({ "state": "available", "progress": 0 }));
-            Err(error("job.cancelled", "The job was cancelled."))
-        }
-        Err(e) => {
-            let message = match e {
-                DownloadError::Status(s) => format!("The download failed ({s})."),
-                DownloadError::Checksum => "The downloaded file doesn’t match its checksum, so it was deleted. Try again later.".to_owned(),
-                _ => DOWNLOAD_STOPPED.to_owned(),
-            };
-            Ok(set(ctx, st, json!({ "state": "error", "error": message })))
-        }
+        Err(e) => match download_failure(e) {
+            Some(failure) => Ok(set(ctx, st, merged(json!({ "state": "error" }), failure_fields(Some(&failure), None)))),
+            None => {
+                set(ctx, st, json!({ "state": "available", "progress": 0 }));
+                Err(error("job.cancelled", "The job was cancelled."))
+            }
+        },
     }
 }
 
@@ -478,17 +537,18 @@ fn run_install(ctx: &JobCtx, st: &UpdateState) -> Result<Value, AppError> {
     if !file.exists() {
         return Err(error("update.not_ready", "Download the update first."));
     }
-    set(ctx, st, json!({ "state": "preparing", "error": null }));
+    set(ctx, st, merged(json!({ "state": "preparing" }), failure_fields(None, None)));
     match prepare_and_close(ctx, st, &file, kind, found) {
         Ok(status) => Ok(status),
         Err(e) if e.code == "update.checksum" => {
             // The file is gone: it has to be downloaded again.
             st.lock().file = None;
-            set(ctx, st, json!({ "state": "available", "progress": 0, "error": e.message }));
+            set(ctx, st, merged(json!({ "state": "available", "progress": 0 }), error_fields(&e, None)));
             Err(e)
         }
         Err(e) => {
-            set(ctx, st, json!({ "state": "ready", "error": e.message }));
+            let logs = helper_logs(&e.code, &st.dir());
+            set(ctx, st, merged(json!({ "state": "ready" }), error_fields(&e, logs.as_deref())));
             Err(e)
         }
     }
@@ -515,15 +575,57 @@ fn check_file(st: &UpdateState, file: &Path, kind: Kind, found: &Found) -> Resul
     }
 }
 
+/// Every Program Files folder this Windows has (32-bit, 64-bit and the one for the native processor).
+fn program_files() -> [Option<String>; 3] {
+    ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"].map(|name| std::env::var(name).ok())
+}
+
+/// The installer of a per-machine install needs administrator rights: refused before anything is changed
+/// (see `is_per_machine_install`).
+fn refuse_per_machine(exe: &Path, program_files: &[Option<String>]) -> Result<(), AppError> {
+    if !is_per_machine_install(&text_of(exe), program_files) {
+        return Ok(());
+    }
+    let folder = exe.parent().unwrap_or(exe).display();
+    Err(error(
+        "update.per_machine",
+        format!("Finora is installed for all users of this computer ({folder}), which it can’t update by itself. Download the installer from {RELEASES} and run it."),
+    ))
+}
+
+fn safety_copy(ctx: &JobCtx) -> Result<(), AppError> {
+    let (dir, now) = ctx.with_core(|w| (w.session().paths().safety_dir.clone(), w.now_ms()))?;
+    crate::paths::create_private_dir(&dir).map_err(|_| AppError::failed())?;
+    let name = format!("before-update-{}.{TRANSFER_EXTENSION}", stamp(now, ctx.backups().zone()));
+    write_transfer(ctx, &dir.join(name), TransferKind::Backup)
+}
+
+/// The folder with the logs of a helper that did not take over (a missing helper left none), for the status.
+fn helper_logs(code: &str, dir: &Path) -> Option<PathBuf> {
+    ["update.helper_failed", "update.helper_blocked", "update.helper_exited", "update.helper_timeout"]
+        .contains(&code)
+        .then(|| dir.to_owned())
+}
+
+/// A safety copy that could not be made stops the update with its own code; a job that was cancelled stays cancelled.
+fn backup_failed(e: AppError) -> AppError {
+    if e.code == "job.cancelled" {
+        return e;
+    }
+    error("update.backup_failed", format!("The safety copy of the data could not be made, so the update was not started ({}).", e.code))
+}
+
 fn prepare_and_close(ctx: &JobCtx, st: &UpdateState, file: &Path, kind: Kind, found: Option<Found>) -> Result<Value, AppError> {
     let Some(found) = found else { return Err(error("update.no_checksum", NO_CHECKSUM)) };
     check_file(st, file, kind, &found)?;
+    if kind == Kind::Msi {
+        if let Ok(exe) = std::env::current_exe() {
+            refuse_per_machine(&exe, &program_files())?;
+        }
+    }
     // A copy of the data as it is now, in case the new version needs to be undone.
     if ctx.with_core(|w| w.session().is_unlocked())? {
-        let (dir, now) = ctx.with_core(|w| (w.session().paths().safety_dir.clone(), w.now_ms()))?;
-        crate::paths::create_private_dir(&dir).map_err(|_| AppError::failed())?;
-        let name = format!("before-update-{}.{TRANSFER_EXTENSION}", stamp(now, ctx.backups().zone()));
-        write_transfer(ctx, &dir.join(name), TransferKind::Backup)?;
+        safety_copy(ctx).map_err(backup_failed)?;
     }
     ctx.cancel().check()?;
     if matches!(kind, Kind::Dmg | Kind::Deb) {
@@ -536,7 +638,8 @@ fn prepare_and_close(ctx: &JobCtx, st: &UpdateState, file: &Path, kind: Kind, fo
     // The note lets the next start tell whether the update went in.
     let (latest, now) = (st.lock().status.get("latest").cloned().unwrap_or(Value::Null), ctx.with_core(|w| w.now_ms())?);
     let pending = st.dir().join("pending.json");
-    write_private(&pending, json!({ "version": latest, "at": iso(now) }).to_string().as_bytes()).map_err(|_| AppError::failed())?;
+    write_private(&pending, json!({ "version": latest, "at": iso(now) }).to_string().as_bytes())
+        .map_err(|_| error("update.start_failed", "The update could not be started: the note about it could not be written."))?;
     let started = check_file(st, file, kind, &found).and_then(|()| match kind {
         Kind::Msi => start_helper(ctx, st, file, &found, latest.as_str().unwrap_or_default()),
         _ => install_appimage(ctx.mcp()?.exec(), file),
@@ -563,7 +666,20 @@ fn helper_texts(language: &str) -> PlanTexts {
         failed: text("failed"),
         cancelled: text("cancelled"),
         not_closed: text("notClosed"),
+        disconnecting: text("disconnecting"),
+        still_working: text("stillWorking"),
+        no_progress: text("noProgress"),
+        slow: text("slow"),
+        failed_next: text("failedNext"),
     }
+}
+
+/// The public code of each outcome the helper's window shows a code for, keyed by the outcome's name.
+fn window_codes() -> BTreeMap<String, String> {
+    WINDOW_OUTCOMES
+        .iter()
+        .map(|kind| (kind.as_str().to_owned(), kb_core::error_codes::public(update_failure(*kind, "", -1).code).to_owned()))
+        .collect()
 }
 
 /// A text setting of prefs.json (`theme`, `language`).
@@ -578,6 +694,8 @@ struct HelperJob<'a> {
     /// The helper program of the installation.
     helper: &'a Path,
     dir: &'a Path,
+    /// Where the logs of an earlier attempt are kept before this one replaces them.
+    last_dir: &'a Path,
     msi: &'a Path,
     sha256: &'a str,
     /// This program and its process id: the helper waits for the process to end, then starts the program again.
@@ -586,6 +704,7 @@ struct HelperJob<'a> {
     to_version: &'a str,
     theme: &'a str,
     texts: PlanTexts,
+    codes: BTreeMap<String, String>,
     /// How long to wait for the helper's `started` file.
     limit: Duration,
 }
@@ -649,36 +768,40 @@ fn run_helper(j: &HelperJob<'_>) -> Result<(), AppError> {
         to_version: j.to_version,
         theme: j.theme,
         texts: j.texts.clone(),
+        codes: j.codes.clone(),
         windows: cfg!(windows),
     })
     .map_err(|m| error("update.plan", m))?;
     if !j.exe.exists() {
         return Err(error("update.plan", "Finora’s program file was not found, so the update was not started. Finora was left open."));
     }
+    // The logs of an earlier attempt are kept before this one replaces them.
+    keep_logs(j.dir, j.last_dir);
     // Nothing from an earlier attempt may count for this one.
     for f in [started.clone(), j.dir.join("started.tmp"), result] {
         let _ = std::fs::remove_file(f);
     }
     let _ = std::fs::remove_file(&copy);
-    std::fs::copy(j.helper, &copy).map_err(|_| AppError::failed())?;
-    let plan_json = serde_json::to_vec(&plan).map_err(|_| AppError::failed())?;
-    write_private(&plan_file, &plan_json).map_err(|_| AppError::failed())?;
-    let failed = || {
-        error(
-            "update.helper_failed",
-            format!(
-                "The update could not be started, so Finora stays open and nothing was changed. Details are in {}.",
-                j.dir.join("helper.log").display()
-            ),
-        )
+    let not_prepared = || error("update.helper_failed", "The update helper could not be prepared in the updates folder.");
+    std::fs::copy(j.helper, &copy).map_err(|_| not_prepared())?;
+    let plan_json = serde_json::to_vec(&plan).map_err(|_| not_prepared())?;
+    write_private(&plan_file, &plan_json).map_err(|_| not_prepared())?;
+    let log = j.dir.join("helper.log");
+    let stays_open = format!("Finora stays open and nothing was changed. Details are in {}.", log.display());
+    // Blocked: the helper could not be started at all (security software, a locked folder).
+    let Some(mut child) = j.exec.spawn_detached(&copy, &["--apply-update".to_owned(), text_of(&plan_file)]) else {
+        return Err(error("update.helper_blocked", format!("The update helper could not be started. {stays_open}")));
     };
-    let Some(mut child) = j.exec.spawn_detached(&copy, &["--apply-update".to_owned(), text_of(&plan_file)]) else { return Err(failed()) };
     let outcome = wait_for_helper_start(&mut Probe { started, child: &mut *child, begin: Instant::now() }, j.limit, HELPER_START_POLL);
-    if outcome != HelperStart::Started {
-        if outcome == HelperStart::Timeout {
+    match outcome {
+        HelperStart::Started => {}
+        HelperStart::Timeout => {
             child.kill();
+            return Err(error("update.helper_timeout", format!("The update helper did not take over in time. {stays_open}")));
         }
-        return Err(failed());
+        HelperStart::Exited => {
+            return Err(error("update.helper_exited", format!("The update helper ended before it took over. {stays_open}")));
+        }
     }
     // The helper goes on by itself.
     Ok(())
@@ -695,6 +818,7 @@ fn start_helper(ctx: &JobCtx, st: &UpdateState, msi: &Path, found: &Found, to_ve
         exec: mcp.exec(),
         helper: &mcp.env().helper,
         dir: &st.dir(),
+        last_dir: &st.last_dir(),
         msi,
         sha256,
         exe: &exe,
@@ -702,6 +826,7 @@ fn start_helper(ctx: &JobCtx, st: &UpdateState, msi: &Path, found: &Found, to_ve
         to_version,
         theme,
         texts: helper_texts(&language),
+        codes: window_codes(),
         limit: HELPER_START_LIMIT,
     })
 }
@@ -734,7 +859,7 @@ fn replace_appimage(exec: &dyn Exec, downloaded: &Path, current: &Path) -> Resul
     }
     if exec.spawn_detached(current, &[]).is_none() {
         return Err(error(
-            "update.helper_failed",
+            "update.relaunch_failed",
             "The new version was put in place but could not be started. Start Finora again yourself.",
         ));
     }
@@ -752,6 +877,20 @@ fn open_page(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         .unwrap_or_else(|| RELEASES.to_owned());
     ctx.desktop().open_url(&url);
     Ok(json!({ "ok": true }))
+}
+
+/// Opens the folder with the logs of the update: the one the status names (the folder of this try, or the kept logs of the
+/// last one), else the first of the two that exists. The caller gives no path.
+fn open_logs(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
+    parse_input::<Empty>(input)?;
+    let st = ctx.update()?;
+    let named = st.lock().status.get("logDir").and_then(Value::as_str).map(str::to_owned);
+    let folders = [st.dir(), st.last_dir()];
+    let dir = folders
+        .iter()
+        .find(|d| named.as_deref() == Some(text_of(d).as_str()) && d.is_dir())
+        .or_else(|| folders.iter().find(|d| d.is_dir()));
+    Ok(json!({ "ok": dir.is_some_and(|d| ctx.desktop().open_path(d)) }))
 }
 
 #[cfg(test)]
@@ -808,6 +947,7 @@ mod tests {
     struct Rig {
         _root: tempfile::TempDir,
         dir: PathBuf,
+        last: PathBuf,
         helper: PathBuf,
         exe: PathBuf,
         msi: PathBuf,
@@ -822,7 +962,8 @@ mod tests {
         std::fs::write(&exe, b"finora").unwrap();
         let msi = dir.join("Finora-0.31.0-win-x64.msi");
         std::fs::write(&msi, b"msi").unwrap();
-        Rig { _root: root, dir, helper, exe, msi }
+        let last = root.path().join("data").join(LAST_DIR);
+        Rig { _root: root, dir, last, helper, exe, msi }
     }
 
     fn job<'a>(r: &'a Rig, exec: &'a dyn Exec) -> HelperJob<'a> {
@@ -830,6 +971,7 @@ mod tests {
             exec,
             helper: &r.helper,
             dir: &r.dir,
+            last_dir: &r.last,
             msi: &r.msi,
             sha256: "AB12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12",
             exe: &r.exe,
@@ -837,6 +979,7 @@ mod tests {
             to_version: "0.31.0",
             theme: "dark",
             texts: texts(),
+            codes: window_codes(),
             limit: Duration::from_millis(400),
         }
     }
@@ -886,6 +1029,9 @@ mod tests {
         assert_eq!(plan["sha256"].as_str(), Some("ab12".repeat(16).as_str()));
         assert_eq!(plan["args"], json!([]));
         assert_eq!(plan["texts"]["installing"], "Installing Finora {{version}}…");
+        // The window's last line: its words (with the place for the code) and the public code of each outcome.
+        assert!(plan["texts"]["failedNext"].as_str().unwrap().contains("{{code}}"));
+        assert_eq!(plan["codes"]["busy"], "UPD-019");
         assert!(!r.dir.join("result.json").exists());
         #[cfg(unix)]
         assert_eq!(
@@ -895,19 +1041,117 @@ mod tests {
     }
 
     #[test]
-    fn a_helper_that_ends_first_or_never_says_started_keeps_finora_open() {
+    fn a_helper_that_cannot_start_ends_first_or_never_says_started_keeps_finora_open() {
         let r = rig();
+        // Ended before it took over.
         let gone = Writes { started: false, calls: Mutex::new(Vec::new()) };
-        assert_eq!(run_helper(&job(&r, &gone)).unwrap_err().code, "update.helper_failed");
+        let e = run_helper(&job(&r, &gone)).unwrap_err();
+        assert_eq!(e.code, "update.helper_exited");
+        assert!(e.message.contains("nothing was changed") && e.message.contains("helper.log"), "{}", e.message);
         // Running, but silent: stopped after the limit.
         let silent = FakeExec::new(vec![ExecOutput { ok: true, ..Default::default() }]);
         let started = Instant::now();
         let e = run_helper(&job(&r, &silent)).unwrap_err();
-        assert_eq!(e.code, "update.helper_failed");
+        assert_eq!(e.code, "update.helper_timeout");
         assert!(e.message.contains("nothing was changed") && e.message.contains("helper.log"), "{}", e.message);
         assert!(started.elapsed() >= Duration::from_millis(400));
-        // Could not be started at all.
-        assert_eq!(run_helper(&job(&r, &FakeExec::new(Vec::new()))).unwrap_err().code, "update.helper_failed");
+        // Could not be started at all (security software, a locked folder).
+        let e = run_helper(&job(&r, &FakeExec::new(Vec::new()))).unwrap_err();
+        assert_eq!(e.code, "update.helper_blocked");
+        assert!(e.message.contains("could not be started"), "{}", e.message);
+    }
+
+    #[test]
+    fn the_logs_of_an_attempt_survive_the_next_try() {
+        let r = rig();
+        for (name, text) in [
+            ("install.log", "msi says no"),
+            ("helper.log", "helper says no"),
+            ("result.json", "{\"outcome\":\"busy\"}"),
+            ("apply.json", "plan"),
+        ] {
+            std::fs::write(r.dir.join(name), text).unwrap();
+        }
+        // The second try replaces result.json and helper.log's neighbours, but not what was kept from the first.
+        let gone = Writes { started: false, calls: Mutex::new(Vec::new()) };
+        assert_eq!(run_helper(&job(&r, &gone)).unwrap_err().code, "update.helper_exited");
+        assert!(!r.dir.join("result.json").exists());
+        assert_eq!(std::fs::read_to_string(r.last.join("install.log")).unwrap(), "msi says no");
+        assert_eq!(std::fs::read_to_string(r.last.join("helper.log")).unwrap(), "helper says no");
+        assert_eq!(std::fs::read_to_string(r.last.join("result.json")).unwrap(), "{\"outcome\":\"busy\"}");
+        // Only the logs are kept, not the plan.
+        assert!(!r.last.join("apply.json").exists());
+        // A try that left no logs does not wipe what is kept.
+        std::fs::remove_file(r.dir.join("install.log")).unwrap();
+        std::fs::remove_file(r.dir.join("helper.log")).unwrap();
+        assert_eq!(run_helper(&job(&r, &gone)).unwrap_err().code, "update.helper_exited");
+        assert_eq!(std::fs::read_to_string(r.last.join("install.log")).unwrap(), "msi says no");
+    }
+
+    #[test]
+    fn kept_logs_are_cut_to_their_end_at_an_even_byte() {
+        let r = rig();
+        let long: Vec<u8> = (0..KEPT_LOG_BYTES + 5).map(|i| (i % 251) as u8).collect();
+        std::fs::write(r.dir.join("install.log"), &long).unwrap();
+        keep_logs(&r.dir, &r.last);
+        let kept = std::fs::read(r.last.join("install.log")).unwrap();
+        assert!(kept.len() <= KEPT_LOG_BYTES && (long.len() - kept.len()).is_multiple_of(2), "{}", kept.len());
+        assert_eq!(kept, long[long.len() - kept.len()..]);
+        #[cfg(unix)]
+        assert_eq!(
+            std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(r.last.join("install.log")).unwrap().permissions()) & 0o777,
+            0o600
+        );
+    }
+
+    #[test]
+    fn only_a_helper_that_ran_or_tried_to_run_points_to_the_log_folder() {
+        let dir = Path::new("/data/updates");
+        for code in ["update.helper_failed", "update.helper_blocked", "update.helper_exited", "update.helper_timeout"] {
+            assert_eq!(helper_logs(code, dir).as_deref(), Some(dir), "{code}");
+        }
+        for code in ["update.helper_missing", "update.plan", "update.backup_failed", "update.per_machine", "update.relaunch_failed"] {
+            assert_eq!(helper_logs(code, dir), None, "{code}");
+        }
+    }
+
+    #[test]
+    fn a_per_machine_install_is_refused_with_its_own_code() {
+        let files = [Some("C:\\Program Files".to_owned()), None, None];
+        let e = refuse_per_machine(Path::new("C:\\Program Files\\Finora\\Finora.exe"), &files).unwrap_err();
+        assert_eq!(e.code, "update.per_machine");
+        assert!(e.message.contains("all users"), "{}", e.message);
+        assert!(refuse_per_machine(Path::new("C:\\Users\\a\\AppData\\Local\\Programs\\Finora\\Finora.exe"), &files).is_ok());
+    }
+
+    #[test]
+    fn every_outcome_the_window_shows_has_a_registered_code_and_every_helper_text_has_words() {
+        let codes = window_codes();
+        assert_eq!(codes.len(), WINDOW_OUTCOMES.len());
+        assert!(codes.values().all(|c| c.starts_with("UPD-")), "{codes:?}");
+        assert_eq!(
+            (codes["cancelled"].as_str(), codes["timeout"].as_str(), codes["no_installer"].as_str()),
+            ("UPD-018", "UPD-025", "UPD-024")
+        );
+        for lang in kb_i18n::LANGUAGES {
+            let t = helper_texts(lang);
+            for (name, text) in [
+                ("waiting", &t.waiting),
+                ("installing", &t.installing),
+                ("starting", &t.starting),
+                ("failed", &t.failed),
+                ("cancelled", &t.cancelled),
+                ("notClosed", &t.not_closed),
+                ("disconnecting", &t.disconnecting),
+                ("stillWorking", &t.still_working),
+                ("noProgress", &t.no_progress),
+                ("slow", &t.slow),
+                ("failedNext", &t.failed_next),
+            ] {
+                assert!(!text.is_empty() && !text.starts_with("update.helper"), "{lang} {name}: {text}");
+            }
+            assert!(t.failed_next.contains("{{code}}"), "{lang}");
+        }
     }
 
     #[test]
@@ -952,7 +1196,7 @@ mod tests {
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&current).unwrap().permissions()) & 0o777, 0o755);
         // The new version cannot start: said, not hidden.
         let e = replace_appimage(&FakeExec::new(Vec::new()), &downloaded, &current).unwrap_err();
-        assert_eq!(e.code, "update.helper_failed");
+        assert_eq!(e.code, "update.relaunch_failed");
         // The folder cannot be written to: the old file stays.
         let missing = root.path().join("gone").join("Finora.AppImage");
         assert_eq!(replace_appimage(&exec, &downloaded, &missing).unwrap_err().code, "update.not_writable");
@@ -970,6 +1214,7 @@ mod tests {
         std::fs::write(updates.join("pending.json"), json!({ "version": version, "at": at }).to_string()).unwrap();
         std::fs::write(updates.join("Finora-0.31.0-win-x64.msi"), b"msi").unwrap();
         std::fs::write(updates.join("old.msi.partial"), b"x").unwrap();
+        std::fs::write(updates.join("install.log"), b"the log of the attempt").unwrap();
     }
 
     #[test]
@@ -984,8 +1229,16 @@ mod tests {
         after_restart(&st, &mut g, now);
         assert_eq!(g.status["state"], "error");
         assert_eq!(g.status["latest"], "0.31.0");
-        assert!(g.failed_install.as_deref().is_some_and(|m| m.contains("was cancelled")));
+        let failure = g.failed_install.clone().unwrap();
+        assert_eq!((failure.code, failure.vars["version"].as_str()), ("update.msi_cancelled", "0.31.0"));
+        assert_eq!(g.status["errorCode"], "update.msi_cancelled");
+        assert_eq!(g.status["errorVars"]["version"], "0.31.0");
+        assert_eq!(g.status["logDir"], text_of(&root.path().join(LAST_DIR)));
         assert!(!updates.join("pending.json").exists() && updates.join("Finora-0.31.0-win-x64.msi").exists());
+        // The logs are kept for the report and for "Open log folder".
+        let kept = root.path().join(LAST_DIR);
+        assert_eq!(std::fs::read(kept.join("install.log")).unwrap(), b"the log of the attempt");
+        assert!(kept.join("result.json").exists() && !kept.join("pending.json").exists());
         // The next start finds no note: only leftovers of a download that never finished go.
         let (st, mut g) = state(root.path());
         after_restart(&st, &mut g, now);
@@ -999,10 +1252,13 @@ mod tests {
         assert_eq!(g.status["state"], "idle");
         assert!(updates.join("pending.json").exists() && updates.join("old.msi.partial").exists());
         // The new version runs: the folder goes (the note last).
+        std::fs::remove_dir_all(&kept).unwrap();
         let mut g = Inner { status: initial_status("0.31.0", true), ..Inner::default() };
         let st = UpdateState::new(root.path().to_path_buf(), "0.31.0");
         after_restart(&st, &mut g, now);
         assert!(!updates.exists());
+        // ... but the logs of the update that went in outlive the clean-up.
+        assert_eq!(std::fs::read(kept.join("install.log")).unwrap(), b"the log of the attempt");
         // An unreadable note is cleaned up too.
         std::fs::create_dir_all(&updates).unwrap();
         std::fs::write(updates.join("pending.json"), b"{broken").unwrap();

@@ -3,7 +3,7 @@ use kb_i18n::{Catalog, LANGUAGES};
 
 /// Keys (`errors.<code>`) whose text in a language other than English is still the English one, waiting for the translator.
 /// Remove a key here when it is translated: the test below fails for a key that is listed but already translated.
-const PENDING: &[&str] = &[];
+const PENDING: &[&str] = &["update_relaunch_failed"];
 
 /// Whether a text names an app it may not. The texts of the move from Kasboek (`errors.move_*`) may name Kasboek as the source,
 /// spelled exactly so; no text names Finora.

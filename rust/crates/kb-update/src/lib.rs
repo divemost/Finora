@@ -14,12 +14,13 @@ mod state;
 pub use download::{
     download, is_update_file, verify_file, write_private, Chunk, Download, DownloadError, VerifyError, MAX_DOWNLOAD_BYTES, MAX_SUMS_BYTES,
 };
-pub use plan::{build_update_plan, PlanInput, PlanTexts, UpdatePlan};
+pub use plan::{build_update_plan, is_per_machine_install, PlanInput, PlanTexts, UpdatePlan};
 pub use release::{
     asset_name_matches, checksum_from_sums, install_kind, newer, parse_release, pick_asset, safe_asset_name, sums_asset, Asset, Kind,
     Release,
 };
 pub use state::{
-    failed_update_message, judge_pending, msi_outcome_message, parse_iso_ms, wait_for_helper_start, HelperProbe, HelperStart, Pending,
-    HELPER_START_LIMIT, HELPER_START_POLL, PENDING_GRACE_MS,
+    check_failed, download_failure, failed_update, http_failure, judge_pending, msi_outcome_message, parse_iso_ms, update_failure,
+    wait_for_helper_start, FailureKind, HelperProbe, HelperStart, Pending, UpdateFailure, HELPER_START_LIMIT, HELPER_START_POLL,
+    PENDING_GRACE_MS, WINDOW_OUTCOMES,
 };

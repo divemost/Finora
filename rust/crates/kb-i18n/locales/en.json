@@ -1279,7 +1279,12 @@
       "starting": "Starting Finora…",
       "failed": "The update could not be installed. Finora is starting again.",
       "cancelled": "The update was cancelled. Finora is starting again.",
-      "notClosed": "Finora did not close in time, so the update was not installed. Finora is opening again."
+      "notClosed": "Finora did not close in time, so the update was not installed. Finora is opening again.",
+      "disconnecting": "Disconnecting Claude from Finora…",
+      "stillWorking": "Windows Installer is still working (this can take several minutes).",
+      "noProgress": "Nothing new for a minute. If a Claude app is open, closing it may help.",
+      "slow": "Taking long? Download it from the release page:",
+      "failedNext": "Finora opens again and explains what to do (code {{code}})."
     },
     "opened": {
       "dmg": "Drag Finora to Applications and choose Replace. Then quit Finora and open it again.",
@@ -1299,7 +1304,12 @@
     "checking": "Checking…",
     "upToDate": "You have the latest version (checked {{when}}).",
     "availableHint": "Version {{version}} is available: use the button at the top.",
-    "checkNow": "Check now"
+    "checkNow": "Check now",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "stalled": "No data for 30 s… retrying",
+    "retrying": "Connection interrupted… retrying",
+    "bridgesNote": "Claude apps that are connected to Finora are disconnected during the update. If one does not reconnect afterwards, restart it."
   },
   "welcome": {
     "aiTitle": "Set up the assistant",

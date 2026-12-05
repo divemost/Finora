@@ -2,6 +2,7 @@
 //! The helper checks the same again; here a bad plan is caught before Finora closes.
 use crate::release::safe_asset_name;
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PlanTexts {
@@ -12,6 +13,17 @@ pub struct PlanTexts {
     pub cancelled: String,
     #[serde(rename = "notClosed")]
     pub not_closed: String,
+    /// Claude apps are being disconnected.
+    pub disconnecting: String,
+    /// Shown while Windows Installer takes long.
+    #[serde(rename = "stillWorking")]
+    pub still_working: String,
+    #[serde(rename = "noProgress")]
+    pub no_progress: String,
+    pub slow: String,
+    /// The last line of a failure; `{{code}}` is its public code.
+    #[serde(rename = "failedNext")]
+    pub failed_next: String,
 }
 
 /// `apply.json`, field for field as the helper's `updatePlan` reads it.
@@ -29,6 +41,8 @@ pub struct UpdatePlan {
     pub to_version: String,
     pub theme: String,
     pub texts: PlanTexts,
+    /// The public code (`AREA-NNN`) of each outcome in `WINDOW_OUTCOMES`, for the last line of the helper's window.
+    pub codes: BTreeMap<String, String>,
 }
 
 pub struct PlanInput<'a> {
@@ -45,6 +59,7 @@ pub struct PlanInput<'a> {
     /// "light" or "dark".
     pub theme: &'a str,
     pub texts: PlanTexts,
+    pub codes: BTreeMap<String, String>,
     /// Decides how paths are read (case, separators, drive letters): Windows rules or the others.
     pub windows: bool,
 }
@@ -136,7 +151,15 @@ pub fn build_update_plan(i: PlanInput<'_>) -> Result<UpdatePlan, String> {
         to_version: i.to_version.to_owned(),
         theme: i.theme.to_owned(),
         texts: i.texts,
+        codes: i.codes,
     })
+}
+
+/// A per-machine install (under Program Files) can't be updated by Finora: the installer needs administrator rights, which the
+/// silent update doesn't ask for. Any other folder is allowed. Paths are Windows paths (case and separators don't matter);
+/// `program_files` are `%ProgramFiles%`, `%ProgramFiles(x86)%` and `%ProgramW6432%`, where set.
+pub fn is_per_machine_install(exe: &str, program_files: &[Option<String>]) -> bool {
+    program_files.iter().flatten().any(|dir| !dir.is_empty() && inside_folder(dir, exe, true))
 }
 
 #[cfg(test)]
@@ -152,6 +175,11 @@ mod tests {
             failed: t("f"),
             cancelled: t("c"),
             not_closed: t("n"),
+            disconnecting: t("d"),
+            still_working: t("sw"),
+            no_progress: t("np"),
+            slow: t("sl"),
+            failed_next: t("fn {{code}}"),
         }
     }
 
@@ -173,6 +201,7 @@ mod tests {
             to_version: "0.30.0",
             theme: "dark",
             texts: texts(),
+            codes: BTreeMap::from([("busy".to_owned(), "UPD-019".to_owned())]),
             windows: true,
         })
     }
@@ -191,6 +220,9 @@ mod tests {
         assert_eq!(json["v"], 1);
         assert_eq!(json["toVersion"], "0.30.0");
         assert_eq!(json["texts"]["notClosed"], "n");
+        assert_eq!(json["texts"]["failedNext"], "fn {{code}}");
+        assert_eq!(json["texts"]["stillWorking"], "sw");
+        assert_eq!(json["codes"]["busy"], "UPD-019");
         assert_eq!(json["args"], serde_json::json!([]));
         assert_eq!(json["pid"], 42);
         // The case of a Windows path does not matter.
@@ -239,6 +271,7 @@ mod tests {
                 to_version: "1",
                 theme: "light",
                 texts: texts(),
+                codes: BTreeMap::new(),
                 windows: false,
             })
         };
@@ -246,5 +279,29 @@ mod tests {
         assert!(ok("/data/finora/updates/K-win-x64.msi").is_err());
         assert!(ok("/data/Finora/updates/../x/K-win-x64.msi").is_err());
         assert!(ok("data/Finora/updates/K-win-x64.msi").is_err());
+    }
+
+    #[test]
+    fn a_program_files_install_is_per_machine() {
+        let files = [Some("C:\\Program Files".to_owned()), Some("C:\\Program Files (x86)".to_owned()), None, Some(String::new())];
+        for exe in [
+            "C:\\Program Files\\Finora\\Finora.exe",
+            "c:\\program files\\finora\\finora.exe",
+            "C:/Program Files (x86)/Finora/Finora.exe",
+            "C:\\Program Files\\Sub\\..\\Finora\\Finora.exe",
+        ] {
+            assert!(is_per_machine_install(exe, &files), "{exe}");
+        }
+        for exe in [
+            "C:\\Users\\a\\AppData\\Local\\Programs\\Finora\\Finora.exe",
+            "C:\\Program Files-other\\Finora.exe",
+            "C:\\Program Files\\..\\Users\\a\\Finora.exe",
+            "D:\\Program Files\\Finora\\Finora.exe",
+            "Finora.exe",
+        ] {
+            assert!(!is_per_machine_install(exe, &files), "{exe}");
+        }
+        // No Program Files folder known (not Windows): nothing is per-machine.
+        assert!(!is_per_machine_install("C:\\Program Files\\Finora\\Finora.exe", &[None, None, None]));
     }
 }

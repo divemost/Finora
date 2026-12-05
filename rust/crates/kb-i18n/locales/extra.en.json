@@ -73,7 +73,9 @@
     "about": {
       "notices": "Third-party notices",
       "noticesHint": "The licences of the libraries Finora contains.",
-      "noticesFailed": "The notices could not be opened."
+      "noticesFailed": "The notices could not be opened.",
+      "updateAvailable": "Version {{version}} is available.",
+      "openUpdateLog": "Open the update log folder"
     }
   },
   "nav": {
@@ -201,7 +203,8 @@
     "move_newer": "This file was made by a newer version of Kasboek than this app can read. Update this app, or make a new export in Kasboek and try again.",
     "move_too_costly": "This file asks for more memory or time to open than this app allows, so it was not opened.",
     "move_weak_password": "That password doesn’t meet today’s requirements: at least 12 characters, three kinds of characters, and not a common or predictable password. Choose a new one.",
-    "move_needs_new_password": "You opened this file with its recovery key, so choose a new password for this computer."
+    "move_needs_new_password": "You opened this file with its recovery key, so choose a new password for this computer.",
+    "update_relaunch_failed": "The new version was put in place but could not be started. Start the app again yourself."
   },
   "report": {
     "title": "Problem report",
