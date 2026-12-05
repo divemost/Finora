@@ -11,7 +11,15 @@
     "notPortedBody": "{{page}} ainda está a ser movida para a nova aplicação nativa. Os seus dados não são afetados: abra o Kasboek 0.22 para usar esta página.",
     "opNotPorted": "{{op}} ainda não está disponível nesta versão.",
     "holdToShowNumbers": "Mantenha premido para mostrar os números de conta",
-    "assistantNote": "O assistente ainda não está disponível nesta versão."
+    "assistantNote": "O assistente ainda não está disponível nesta versão.",
+    "about": {
+      "notices": "Avisos de terceiros",
+      "noticesHint": "As licenças das bibliotecas que o Finora contém.",
+      "noticesFailed": "Não foi possível abrir os avisos.",
+      "updateAvailable": "A versão {{version}} está disponível.",
+      "updateIdle": "Procure uma versão mais recente no GitHub. Não é enviado nada sobre os seus dados.",
+      "updateLog": "Registo da atualização"
+    }
   },
   "nav": {
     "accounts": "Contas",
@@ -107,7 +115,8 @@
     "move_newer": "Este ficheiro foi criado por uma versão do Kasboek mais recente do que esta aplicação consegue ler. Atualize esta aplicação ou faça uma nova exportação no Kasboek e tente novamente.",
     "move_too_costly": "Este ficheiro exige mais memória ou tempo para abrir do que esta aplicação permite, por isso não foi aberto.",
     "move_weak_password": "Essa palavra-passe não cumpre os requisitos atuais: pelo menos 12 caracteres, três tipos de caracteres e que não seja comum nem previsível. Escolha uma nova.",
-    "move_needs_new_password": "Abriu este ficheiro com a sua chave de recuperação, por isso escolha uma nova palavra-passe para este computador."
+    "move_needs_new_password": "Abriu este ficheiro com a sua chave de recuperação, por isso escolha uma nova palavra-passe para este computador.",
+    "update_relaunch_failed": "A nova versão foi instalada, mas não foi possível iniciá-la. Inicie a app de novo você mesmo."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"

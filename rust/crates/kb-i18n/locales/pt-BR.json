@@ -368,7 +368,7 @@
       "stillWorking": "O Windows Installer ainda está trabalhando (pode levar vários minutos).",
       "noProgress": "Nada de novo há um minuto. Se um aplicativo do Claude estiver aberto, fechá-lo pode ajudar.",
       "slow": "Demorando? Baixe-o pela página da versão:",
-      "failedNext": "Finora abre de novo e explica o que fazer (código {{code}})."
+      "failedNext": "O Finora abre de novo e explica o que fazer (código {{code}})."
     },
     "ready": {
       "dmg": "Baixado e verificado. O Finora abre a imagem de disco; arraste o Finora para Aplicações e substitua a versão antiga.",
