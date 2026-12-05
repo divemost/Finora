@@ -112,8 +112,8 @@ export component AuthCard inherits Rectangle {
     col := VerticalLayout {
         padding: 24px;
         Label {
-            height: 27.5px;
             text: root.title;
+            wrap: word-wrap;
             font-family: Theme.serif;
             font-weight: 500;
             font-size: 22px;
@@ -168,6 +168,10 @@ export component LoadingCard inherits AuthCard {
             width: parent.width;
             text: root.cancel-text;
             enabled: root.cancel-enabled;
+            // The step of the task changed under the person's hands: the focus is on the one control that is left.
+            init => {
+                self.focus();
+            }
             clicked => {
                 root.cancel();
             }
@@ -189,28 +193,40 @@ export component LinkText inherits Rectangle {
     // In the middle of the space it is given (a link under a card).
     in property <bool> center: false;
     in property <string> simulate;
+    // A link that does nothing now (a task is running).
+    in property <bool> enabled: true;
+    // The owner counts this up to put the focus on the link (a dialog that was opened from it closed).
+    in property <int> focus-seq: 0;
     callback clicked();
     property <int> lines: max(1, round(label.preferred-height / Theme.lh-ui));
-    height: root.lines * Theme.lh-ui;
+    // A line of text is 24px tall at least, so the link is not a thin target; the text sits in the middle.
+    property <length> pad: (root.height - root.lines * Theme.lh-ui) / 2;
+    // A link in a row of other things is as wide as its text (a layout would give it nothing otherwise).
+    preferred-width: label.preferred-width;
+    height: max(root.lines * Theme.lh-ui, 24px);
+    changed focus-seq => {
+        tgt.focus();
+    }
 
     box := Rectangle {
         x: root.end ? parent.width - self.width : root.center ? (parent.width - self.width) / 2 : 0px;
         width: min(label.preferred-width, parent.width);
         label := Label {
+            y: root.pad;
             width: parent.width;
-            height: parent.height;
+            height: root.lines * Theme.lh-ui;
             text: root.text;
             font-size: root.size;
             font-weight: root.weight;
             lh: Theme.lh-ui;
-            color: tgt.hovered ? root.hover-tint : root.tint;
+            color: root.enabled ? (tgt.hovered ? root.hover-tint : root.tint) : Theme.muted;
             horizontal-alignment: root.center ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
             wrap: word-wrap;
             accessible-role: none;
         }
         for i in root.lines: Rectangle {
-            visible: tgt.hovered;
-            y: i * Theme.lh-ui + Theme.lh-ui / 2 + root.size * 0.5;
+            visible: tgt.hovered && root.enabled;
+            y: root.pad + i * Theme.lh-ui + Theme.lh-ui / 2 + root.size * 0.5;
             width: root.lines == 1 ? label.preferred-width : parent.width;
             height: 1px;
             background: root.hover-tint;
@@ -218,6 +234,7 @@ export component LinkText inherits Rectangle {
         tgt := PressTarget {
             label: root.text;
             simulate: root.simulate;
+            enabled: root.enabled;
             ring-radius: 8px;
             activated => {
                 root.clicked();
@@ -287,7 +304,7 @@ export component Choice inherits Rectangle {
     border-radius: Theme.r-xl;
     border-width: 1px;
     border-color: tgt.hovered && root.enabled ? Theme.accent : Theme.border;
-    opacity: root.enabled ? 1 : 0.55;
+    // Only the title, the icon and the body are dimmed when the choice is off; the note says why and stays readable.
     height: row.preferred-height + 30px;
 
     row := HorizontalLayout {
@@ -304,6 +321,7 @@ export component Choice inherits Rectangle {
                 height: 32px;
                 border-radius: Theme.r-lg;
                 background: Theme.accent-soft;
+                opacity: root.enabled ? 1 : 0.55;
                 Icon {
                     source: root.icon;
                     size: 16px;
@@ -317,6 +335,8 @@ export component Choice inherits Rectangle {
                 text: root.title;
                 font-weight: 600;
                 lh: Theme.lh-body;
+                wrap: word-wrap;
+                opacity: root.enabled ? 1 : 0.55;
             }
             Label {
                 text: root.body;
@@ -324,6 +344,7 @@ export component Choice inherits Rectangle {
                 lh: Theme.lh-ui;
                 color: Theme.muted;
                 wrap: word-wrap;
+                opacity: root.enabled ? 1 : 0.55;
             }
             if root.note != "": Label {
                 text: root.note;

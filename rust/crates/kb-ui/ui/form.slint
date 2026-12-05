@@ -344,8 +344,9 @@ export component Checkbox inherits Rectangle {
     forward-focus: tgt;
 
     property <bool> on: root.checked || root.indeterminate;
+    // The text takes the width it is given and wraps; a bare box is as wide as the box.
     height: max(16px, row.preferred-height);
-    width: row.preferred-width;
+    preferred-width: row.preferred-width;
     opacity: root.enabled ? 1 : 0.5;
 
     row := HorizontalLayout {
@@ -374,9 +375,11 @@ export component Checkbox inherits Rectangle {
             }
         }
         if root.text != "": Label {
+            horizontal-stretch: 1;
             text: root.text;
             font-size: Theme.fs-ui;
             lh: Theme.lh-ui;
+            wrap: word-wrap;
             accessible-role: none;
         }
     }

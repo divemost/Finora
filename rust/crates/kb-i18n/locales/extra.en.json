@@ -303,7 +303,7 @@
     "startLink": "Coming from Kasboek? Move your data",
     "lockTitle": "Move from Kasboek",
     "lockBody": "Unlock first, then choose your Kasboek file. What’s here now is kept as a safety copy, so nothing is lost.",
-    "lockCant": "Can’t unlock? Use Forgot password, or Erase and start over. Erased data is kept for 30 days.",
+    "lockCant": "Can’t unlock? Use “Forgot password?” or “Erase data” and start over. Erased data is kept for 30 days.",
     "lockContinue": "Unlock to continue",
     "pendingNote": "After unlocking, you’ll choose your Kasboek file.",
     "pendingCancel": "Don’t move",

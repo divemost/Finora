@@ -2,7 +2,7 @@
 // twice: as cards of the Setup screen (`MoveSteps`, first start) and as dialogs over Settings (`MoveDialog`). Rust only talks to
 // `MoveState`. Steps: "how" (M1: make an export, choose the file), "open" (M2: its login details), "busy" (the move runs), "key"
 // (M3: the new recovery key) and "done" (M4). All words come from `Tx`; the old app is named only as the source.
-import { Theme, Label, Button, Field, Input, PasswordInput, CodeInput, FormDialog, Modal, PressTarget, ErrorReport, ReportLink } from "@kb-ui";
+import { Theme, Icons, Icon, Label, Button, ProgressBar, Field, Input, PasswordInput, CodeInput, FormDialog, Modal, PressTarget, ErrorReport, ReportLink } from "@kb-ui";
 import { Tx } from "tx.slint";
 import { AuthCard, LinkText, StrengthMeter, Wide, LoadingCard, RuleRow } from "parts.slint";
 import { RecoveryPanel } from "panels.slint";
@@ -54,6 +54,8 @@ export global MoveState {
     in property <bool> can-cancel: true;
     in property <string> done-body;
     in property <[string]> done-notes;
+    // Counts up when the dialog closed: the control that opened it takes the focus back.
+    in property <int> closed-seq: 0;
     // Settings, the Get started link and the lock screen open the dialog.
     callback open();
     // The file dialog; true: starting in the folder of the old app's safety copies.
@@ -102,10 +104,19 @@ component Disclosure inherits Rectangle {
     in property <string> text;
     in-out property <bool> open: false;
     property <int> lines: max(1, round(lbl.preferred-height / Theme.lh-ui));
-    height: root.lines * Theme.lh-ui;
+    height: max(root.lines * Theme.lh-ui, 24px);
+    chevron := Icon {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        source: root.open ? Icons.chevron-down : Icons.chevron-right;
+        size: 14px;
+        tint: Theme.accent;
+    }
     lbl := Label {
-        width: parent.width;
-        height: parent.height;
+        x: 20px;
+        y: (parent.height - root.lines * Theme.lh-ui) / 2;
+        width: parent.width - 20px;
+        height: root.lines * Theme.lh-ui;
         text: root.text;
         font-size: Theme.fs-ui;
         font-weight: 500;
@@ -116,6 +127,7 @@ component Disclosure inherits Rectangle {
     }
     tgt := PressTarget {
         label: root.text;
+        accessible-expandable: true;
         accessible-expanded: root.open;
         ring-radius: 8px;
         activated => {
@@ -195,6 +207,7 @@ component OpenBody inherits VerticalLayout {
             font-size: Theme.fs-ui;
             lh: Theme.lh-ui;
             color: Theme.muted;
+            wrap: word-wrap;
             accessible-role: AccessibleRole.text;
         }
     }
@@ -277,10 +290,9 @@ component OpenBody inherits VerticalLayout {
         text: MoveState.use-recovery ? Tx.tr("auth.usePasswordInstead") : Tx.tr("auth.useRecoveryInstead");
         weight: 400;
         size: Theme.fs-xs;
+        enabled: !root.busy;
         clicked => {
-            if (!root.busy) {
-                MoveState.toggle-recovery();
-            }
+            MoveState.toggle-recovery();
         }
     }
     if !MoveState.file-error && MoveState.needs-new: new-password := VerticalLayout {
@@ -296,6 +308,12 @@ component OpenBody inherits VerticalLayout {
                 label: Tx.tr("auth.newPassword");
                 eye-label: Tx.tr("auth.holdToShowPassword");
                 enabled: !root.busy;
+                // The fields appear after a refused password (the way of opening is still the password's): they get the focus.
+                init => {
+                    if (!MoveState.use-recovery) {
+                        self.focus();
+                    }
+                }
                 edited(t) => {
                     MoveState.new-password-edited(t);
                 }
@@ -444,8 +462,14 @@ export component MoveSteps inherits VerticalLayout {
                         variant: "primary";
                         text: MoveState.file-error ? Tx.tr("transfer.chooseFile") : root.legacy ? Tx.tr("move.submit") : Tx.tr("transfer.importConfirm");
                         enabled: MoveState.file-error ? !MoveState.picking : MoveState.can-submit;
+                        property <bool> unusable: MoveState.file-error;
                         init => {
                             if (MoveState.file-error) {
+                                self.focus();
+                            }
+                        }
+                        changed unusable => {
+                            if (self.unusable) {
                                 self.focus();
                             }
                         }
@@ -464,7 +488,7 @@ export component MoveSteps inherits VerticalLayout {
     if MoveState.step == "busy": LoadingCard {
         step-text: MoveState.busy-text;
         value: MoveState.busy-value;
-        cancel-text: !root.legacy ? "" : MoveState.can-cancel ? Tx.tr("settings.cancel") : Tx.tr("move.moving");
+        cancel-text: root.legacy ? Tx.tr("settings.cancel") : "";
         cancel-enabled: MoveState.can-cancel;
         cancel => {
             MoveState.cancel();
@@ -474,6 +498,7 @@ export component MoveSteps inherits VerticalLayout {
         title: Tx.tr("auth.recoveryTitle");
         body: Tx.tr("move.recoveryBody");
         RecoveryPanel {
+            focus-first: true;
             key-top: Recovery.key-top;
             key-bottom: Recovery.key-bottom;
             ok: Recovery.ok;
@@ -517,6 +542,9 @@ component HowDialog inherits FormDialog {
     busy: MoveState.picking;
     busy-label: Tx.tr("auth.working");
     error: MoveState.error;
+    init => {
+        self.focus-primary();
+    }
     close-requested => {
         MoveState.cancel();
     }
@@ -533,7 +561,15 @@ component OpenDialog inherits FormDialog {
     open: true;
     title: MoveState.format == "legacy" ? Tx.tr("move.openTitle") : Tx.tr("transfer.import");
     primary-text: MoveState.file-error ? Tx.tr("transfer.chooseFile") : MoveState.format == "legacy" ? Tx.tr("move.submit") : Tx.tr("transfer.importConfirm");
-    secondary-text: MoveState.step == "busy" && MoveState.format == "legacy" ? (MoveState.can-cancel ? Tx.tr("settings.cancel") : Tx.tr("move.moving")) : Tx.tr("settings.cancel");
+    secondary-text: Tx.tr("settings.cancel");
+    // Stopping works until the data is replaced, and only for a file of the old app (the import cannot be stopped).
+    secondary-enabled: MoveState.step != "busy" || (MoveState.format == "legacy" && MoveState.can-cancel);
+    property <bool> unusable: MoveState.file-error;
+    changed unusable => {
+        if (self.unusable) {
+            self.focus-primary();
+        }
+    }
     primary-enabled: MoveState.file-error ? !MoveState.picking : MoveState.can-submit;
     busy: MoveState.step == "busy" || MoveState.picking;
     busy-label: MoveState.step == "busy" ? MoveState.busy-text : Tx.tr("auth.working");
@@ -549,6 +585,21 @@ component OpenDialog inherits FormDialog {
             MoveState.submit();
         }
     }
+    if MoveState.step == "busy": VerticalLayout {
+        spacing: 8px;
+        Label {
+            text: MoveState.busy-text;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+            accessible-live-region: polite;
+        }
+        ProgressBar {
+            value: MoveState.busy-value;
+            label: MoveState.busy-text;
+        }
+    }
     OpenBody { }
 }
 
@@ -562,6 +613,7 @@ component KeyDialog inherits Modal {
             text: Tx.tr("move.recoveryBody");
         }
         RecoveryPanel {
+            focus-first: true;
             key-top: Recovery.key-top;
             key-bottom: Recovery.key-bottom;
             ok: Recovery.ok;
@@ -580,7 +632,10 @@ component KeyDialog inherits Modal {
 component DoneDialog inherits Modal {
     open: true;
     title: Tx.tr("move.doneTitle");
-    dismissible: false;
+    // The data is moved: Escape (or the close button) is "Open my overview". The new key step cannot be left this way.
+    close-requested => {
+        MoveState.finish();
+    }
     VerticalLayout {
         spacing: 16px;
         DoneBody { }

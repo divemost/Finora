@@ -174,6 +174,30 @@ pub fn run(args: &[String]) -> i32 {
                 _ => {}
             }
         }
+        "move-dialog" => {
+            open_page("settings", 2);
+            let st = ui.global::<MoveState>();
+            let cat = &ctl.cat;
+            st.set_replacing(true);
+            st.set_step("open".into());
+            st.set_format("legacy".into());
+            st.set_file_name(format!("export-2026-11-10_143012.{}", kb_legacy::EXTENSION).into());
+            st.set_file_info(cat.tv("move.fileInfo", &[("kind", &cat.t("transfer.kindExport")), ("date", "10 Nov 2026, 14:30")]).into());
+            st.set_old_warning(cat.tn("move.oldFile", Some(5), &[]).into());
+            st.set_two_factor(true);
+            st.set_has_password(true);
+            st.set_dialog_open(true);
+        }
+        "move-dialog-busy" => {
+            open_page("settings", 2);
+            let st = ui.global::<MoveState>();
+            st.set_replacing(true);
+            st.set_step("busy".into());
+            st.set_file_name("export.old".into());
+            st.set_busy_text(ctl.cat.t("move.checking").into());
+            st.set_busy_value(2.0 / 3.0);
+            st.set_dialog_open(true);
+        }
         "lock-move" => {
             ctl.show_lock(&ui, &status("password", None));
             ui.global::<Lock>().set_move_link(true);

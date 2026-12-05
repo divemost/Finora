@@ -331,6 +331,7 @@ export component TransferSection inherits SettingsCard {
             small: true;
             has-icon: true;
             icon: Icons.folder-input;
+            focus-seq: MoveState.closed-seq;
             text: Tx.tr("move.settingsButton");
             clicked => {
                 MoveState.open();

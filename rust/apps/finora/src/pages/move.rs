@@ -530,7 +530,10 @@ impl Ctl {
     fn move_failed(&self, ui: &App, e: &AppError, recovery: bool, two_factor: bool, legacy: bool) {
         let st = ui.global::<MoveState>();
         st.set_step(s("open"));
-        st.set_focus_first(st.get_focus_first() + 1);
+        // A refused password brings the new-password fields, which take the focus themselves.
+        if e.code != "move.weak_password" {
+            st.set_focus_first(st.get_focus_first() + 1);
+        }
         // Stopped by the person: back to the fields, nothing to say.
         if e.code == "job.cancelled" {
             self.move_fields_edited();
@@ -565,6 +568,7 @@ impl Ctl {
                 self.move_reset(&ui, dialog);
                 if dialog {
                     st.set_dialog_open(false);
+                    st.set_closed_seq(st.get_closed_seq() + 1);
                 } else {
                     ui.global::<SetupState>().set_step(s("choose"));
                 }

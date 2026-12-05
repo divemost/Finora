@@ -238,6 +238,7 @@ export component MonthNav inherits Rectangle {
             mt := PressTarget {
                 label: root.label;
                 description: UiText.month-pick;
+                accessible-expandable: true;
                 accessible-expanded: picker.is-open;
                 ring-radius: 8px;
                 activated => {

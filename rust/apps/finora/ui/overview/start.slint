@@ -354,6 +354,7 @@ export component GetStartedPage inherits Rectangle {
                 }
                 LinkText {
                     center: !root.narrow;
+                    focus-seq: MoveState.closed-seq;
                     text: Tx.tr("move.startLink");
                     size: Theme.fs-xs;
                     weight: 400;
