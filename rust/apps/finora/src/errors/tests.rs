@@ -157,3 +157,34 @@ fn a_device_check_that_did_not_confirm_points_to_the_backup_field_of_the_page() 
     let without = view_in(Ctx::Reauth { backup: false }, "auth.device_failed");
     assert_ne!(without.text, with.text);
 }
+
+#[test]
+fn an_update_failure_is_told_in_words_with_its_values_and_its_code() {
+    let msi = update_error_view(&en(), "update.msi_failed", &json!({ "version": "0.31.0", "exitCode": "1603" }));
+    assert_eq!(msi.code, "UPD-024");
+    assert!(msi.text.contains("0.31.0") && msi.text.contains("1603") && !msi.text.contains("{{"), "{}", msi.text);
+    assert!(msi.shown(&en()).ends_with("Error code: UPD-024"));
+    let http = update_error_view(&en(), "update.download_status", &json!({ "status": "404" }));
+    assert_eq!(http.code, "UPD-030");
+    assert!(http.text.contains("404"), "{}", http.text);
+    // Without values, nothing is invented; a code without a text, or an unregistered one, is the generic text.
+    assert!(update_error_view(&en(), "update.download_stopped", &json!({})).text.contains("download stopped"));
+    let generic = en().t("errors.unknown");
+    assert_eq!(update_error_view(&en(), "update.made_up", &json!(null)).text, generic);
+    assert_eq!(update_error_view(&en(), "op.failed", &json!({})).code, "GEN-001");
+}
+
+#[test]
+fn every_update_code_has_a_text_in_every_language() {
+    let codes = kb_core::error_codes::all().map(|(c, _)| c).filter(|c| c.starts_with("update.")).collect::<Vec<_>>();
+    assert!(codes.len() >= 30, "{codes:?}");
+    for lang in kb_i18n::LANGUAGES {
+        let cat = Catalog::new(lang);
+        let generic = cat.t("errors.unknown");
+        for code in &codes {
+            let v = update_error_view(&cat, code, &json!({ "version": "0.31.0", "exitCode": "1603", "status": "503" }));
+            assert_ne!(v.text, generic, "{lang} {code}");
+            assert!(v.code.starts_with("UPD-"), "{lang} {code}: {}", v.code);
+        }
+    }
+}

@@ -75,7 +75,8 @@
       "noticesHint": "The licences of the libraries Finora contains.",
       "noticesFailed": "The notices could not be opened.",
       "updateAvailable": "Version {{version}} is available.",
-      "openUpdateLog": "Open the update log folder"
+      "updateIdle": "Look for a newer version on GitHub. Nothing about your data is sent.",
+      "updateLog": "Update log"
     }
   },
   "nav": {

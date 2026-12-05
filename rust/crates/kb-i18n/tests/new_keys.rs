@@ -178,6 +178,10 @@ const KEYS: &[&str] = &[
     "move.err.tooCostly",
     "move.err.tooLarge",
     "move.err.failed",
+    "native.about.updateAvailable",
+    "native.about.updateIdle",
+    "native.about.updateLog",
+    "update.retry",
 ];
 
 /// The "Move from Kasboek" texts have to name Kasboek: it is the other app. Nothing may name this one.
@@ -281,5 +285,27 @@ fn report_this_contains_the_visible_action_word_and_nothing_mentions_copy() {
         let action = cat.t("report.action").to_lowercase();
         let this = cat.t("report.reportThis").to_lowercase();
         assert!(this.contains(&action), "{lang}: {this} lacks {action}");
+    }
+}
+
+/// The words of the Windows update window and of the update row that name the app, as the Electron files have them (with the
+/// app's own name); every language has them, the regional ones through their base language.
+#[test]
+fn the_update_texts_that_name_the_app_resolve_in_every_language() {
+    for lang in LANGUAGES {
+        let cat = Catalog::new(lang);
+        for key in [
+            "update.bridgesNote",
+            "update.helper.disconnecting",
+            "update.helper.stillWorking",
+            "update.helper.noProgress",
+            "update.helper.slow",
+            "update.helper.failedNext",
+        ] {
+            let text = cat.tv(key, &[("code", "UPD-019")]);
+            assert_ne!(text, key, "{lang} {key} is missing");
+            assert!(!text.contains("{{"), "{lang} {key}: {text}");
+        }
+        assert!(cat.tv("update.helper.failedNext", &[("code", "UPD-019")]).contains("UPD-019"), "{lang}");
     }
 }
