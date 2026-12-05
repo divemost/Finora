@@ -11,10 +11,10 @@ use kb_core::backup_tiers::{stamp, LocalZone};
 use kb_core::settings;
 use kb_crypto::aead::Sealed;
 use kb_crypto::encoding::base64_encode;
-use kb_crypto::slot::{exceeds_import_cost, make_slot_with, SlotKind};
+use kb_crypto::slot::{exceeds_import_cost, make_slot_with, Argon2Cost, SlotKind};
 use kb_crypto::transfer::{
-    encode_transfer, open_transfer, read_transfer_header, AuthMode as FileMode, Credential, TransferError, TransferHeader, TransferInput,
-    TransferKind, TRANSFER_EXTENSION,
+    encode_transfer, open_transfer, read_transfer_header, AuthMode as FileMode, Credential, TransferContents, TransferError,
+    TransferHeader, TransferInput, TransferKind, TRANSFER_EXTENSION,
 };
 use kb_db::{DbKey, OpenOptions, Queries, SqliteStore, Store, SCHEMA_VERSION};
 use kb_session::account::{AccountData, Attempts, AuthMode, Slots};
@@ -96,25 +96,41 @@ pub(super) fn remember(token: String, picked: Picked) {
     map.insert(token, picked);
 }
 
-/// The data folders where an import is running: one at a time in each.
-static IMPORTING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// The data folders where an import (or a move) is running: one at a time in each. A move also keeps the flag that cancels it.
+static IMPORTING: Mutex<Vec<(PathBuf, Option<Cancel>)>> = Mutex::new(Vec::new());
 
-struct ImportSlot(PathBuf);
+pub(super) struct ImportSlot(PathBuf);
 
 impl ImportSlot {
-    fn take(data_dir: &Path) -> Result<Self, AppError> {
+    pub(super) fn take(data_dir: &Path, cancel: Option<Cancel>) -> Result<Self, AppError> {
         let mut running = IMPORTING.lock().unwrap_or_else(|e| e.into_inner());
-        if running.iter().any(|d| d == data_dir) {
+        if running.iter().any(|(d, _)| d == data_dir) {
             return Err(AppError::new("transfer.busy", "Another import is still running. Wait for it to finish."));
         }
-        running.push(data_dir.to_owned());
+        running.push((data_dir.to_owned(), cancel));
         Ok(Self(data_dir.to_owned()))
+    }
+
+    /// The move in `data_dir` is about to replace the data: from now on `transfer.moveCancel` does nothing.
+    pub(super) fn no_more_cancel(data_dir: &Path) {
+        let mut running = IMPORTING.lock().unwrap_or_else(|e| e.into_inner());
+        for entry in running.iter_mut().filter(|(d, _)| d == data_dir) {
+            entry.1 = None;
+        }
+    }
+
+    /// Cancels the move that is running in `data_dir`, if there is one.
+    pub(super) fn cancel_move(data_dir: &Path) {
+        let running = IMPORTING.lock().unwrap_or_else(|e| e.into_inner());
+        for cancel in running.iter().filter(|(d, _)| d == data_dir).filter_map(|(_, c)| c.as_ref()) {
+            cancel.cancel();
+        }
     }
 }
 
 impl Drop for ImportSlot {
     fn drop(&mut self) {
-        IMPORTING.lock().unwrap_or_else(|e| e.into_inner()).retain(|d| *d != self.0);
+        IMPORTING.lock().unwrap_or_else(|e| e.into_inner()).retain(|(d, _)| *d != self.0);
     }
 }
 
@@ -127,7 +143,7 @@ pub(super) fn error_of(e: &TransferError) -> AppError {
     AppError::new(e.code(), e.to_string().replace('\'', "’"))
 }
 
-fn session_error(e: kb_session::SessionError) -> AppError {
+pub(super) fn session_error(e: kb_session::SessionError) -> AppError {
     AppError::new(&e.code, e.message)
 }
 
@@ -156,7 +172,7 @@ pub(super) fn refuse_when_locked(ctx: &JobCtx) -> Result<(), AppError> {
 /* ---------- Writing ---------- */
 
 /// Opens a file for writing, new, readable by its owner only on Unix.
-fn create_private(path: &Path) -> std::io::Result<fs::File> {
+pub(super) fn create_private(path: &Path) -> std::io::Result<fs::File> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -422,12 +438,12 @@ pub(super) fn read_picked(token: &str, data_dir: &Path, format: Format) -> Resul
 /* ---------- Import ---------- */
 
 /// The input of `transfer.import`, strict like its zod schema; the secrets are taken out of the JSON without a copy.
-struct ImportInput {
-    token: String,
-    password: Option<Zeroizing<String>>,
-    code: Option<Zeroizing<String>>,
-    recovery_key: Option<Zeroizing<String>>,
-    new_password: Option<Zeroizing<String>>,
+pub(super) struct ImportInput {
+    pub(super) token: String,
+    pub(super) password: Option<Zeroizing<String>>,
+    pub(super) code: Option<Zeroizing<String>>,
+    pub(super) recovery_key: Option<Zeroizing<String>>,
+    pub(super) new_password: Option<Zeroizing<String>>,
 }
 
 pub(super) fn utf16_len(s: &str) -> usize {
@@ -448,7 +464,7 @@ impl Drop for Wipe {
 }
 
 impl ImportInput {
-    fn parse(input: Value) -> Result<Self, AppError> {
+    pub(super) fn parse(input: Value) -> Result<Self, AppError> {
         let Value::Object(map) = input else { return Err(AppError::invalid_input("Invalid input: expected object")) };
         // Whatever is left in the map when this returns (an early refusal) is wiped.
         let mut map = Wipe(map);
@@ -481,7 +497,7 @@ impl ImportInput {
 }
 
 /// JavaScript truthiness of a stored setting.
-fn truthy(v: &Value) -> bool {
+pub(super) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -495,7 +511,7 @@ fn truthy(v: &Value) -> bool {
 /// made, and nothing else. The copy is opened defensively first (no writing to the schema, no unsafe functions in views and
 /// triggers), a trigger or view that does not belong is refused before a migration could run it, and the migrations run here,
 /// on the staged copy: a failing one, or a newer file, stops the import before anything is replaced.
-fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), AppError> {
+pub(super) fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), AppError> {
     use rusqlite::config::DbConfig;
     let corrupt = || AppError::new("transfer.corrupt", "The data inside this file is damaged.");
     let conn = check.connection();
@@ -532,7 +548,7 @@ fn schema_objects(store: &SqliteStore) -> Result<Vec<(String, String)>, AppError
 }
 
 /// Removes the staged copy unless it was moved into place.
-struct Staged(PathBuf);
+pub(super) struct Staged(pub(super) PathBuf);
 
 impl Drop for Staged {
     fn drop(&mut self) {
@@ -540,11 +556,71 @@ impl Drop for Staged {
     }
 }
 
+/// What this computer is like at the moment a job is about to replace the data.
+pub(super) struct Here {
+    pub(super) data_dir: PathBuf,
+    /// Whether a session is open now (a safety copy is made then).
+    pub(super) unlocked: bool,
+    /// Whether the assistant is written off in the new data (logged in, and it was not switched on here).
+    pub(super) assistant_off: bool,
+    pub(super) can_device: bool,
+    pub(super) cost: Argon2Cost,
+}
+
+pub(super) fn here(ctx: &JobCtx) -> Result<Here, AppError> {
+    ctx.with_core(|w| {
+        let unlocked = w.session().is_unlocked();
+        let assistant_on = match (unlocked, w.core().db()) {
+            (true, Ok(db)) => settings::get_settings(db).ok().and_then(|s| s.get("assistantEnabled").map(truthy)),
+            _ => None,
+        };
+        let s = w.session();
+        Here {
+            data_dir: s.paths().data_dir.clone(),
+            unlocked,
+            assistant_off: unlocked && assistant_on != Some(true),
+            can_device: s.can_use_device_mode(),
+            cost: s.argon_cost(),
+        }
+    })
+}
+
+/// Writes the database of a file from elsewhere to a staged copy in `data_dir` and checks it before anything is replaced: the
+/// key from the file's vault opens it, `before` may look at it as it came (not migrated), [`vet_staged`] runs, the integrity
+/// check passes, and what a file from elsewhere must not bring (its AI address, permissions, backup folder, assistant memory
+/// and API keys, and the sync it was part of) is dropped on the copy, so a failure leaves everything as it was. `after` looks
+/// at the checked copy. `db_file` of `contents` is emptied once it is on disk: one copy less in memory while the rest runs.
+pub(super) fn stage_and_vet<R>(
+    contents: &mut TransferContents,
+    data_dir: &Path,
+    assistant_off: bool,
+    keep_sync_key: bool,
+    before: impl FnOnce(&SqliteStore) -> Result<(), AppError>,
+    after: impl FnOnce(&SqliteStore) -> Result<R, AppError>,
+) -> Result<(Staged, Vec<&'static str>, R), AppError> {
+    let staged = Staged(data_dir.join(format!("import-{}.db", uuid())));
+    create_private(&staged.0)
+        .and_then(|mut f| f.write_all(&contents.db_file).and_then(|()| f.sync_all()))
+        .map_err(|_| AppError::failed())?;
+    drop(std::mem::take(&mut contents.db_file));
+    let key = DbKey::from_hex(&contents.vault.db_key)?;
+    let check = SqliteStore::open(&staged.0, &key, OpenOptions { migrate: false })?;
+    before(&check)?;
+    vet_staged(&check, data_dir)?;
+    if !check.integrity_ok()? {
+        return Err(AppError::new("transfer.corrupt", "The data inside this file is damaged."));
+    }
+    let reset = settings::reset_imported_settings(&check, keep_sync_key, assistant_off)?;
+    let found = after(&check)?;
+    drop(check);
+    Ok((staged, reset, found))
+}
+
 fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let input = ImportInput::parse(input)?;
     refuse_when_locked(ctx)?;
     let data_dir = ctx.with_core(|w| w.session().paths().data_dir.clone())?;
-    let _only_one = ImportSlot::take(&data_dir)?;
+    let _only_one = ImportSlot::take(&data_dir, None)?;
     let sync = super::sync::service_for(&data_dir);
     let joining = sync.is_pending_join(&input.token);
     let bytes = read_picked(&input.token, &data_dir, Format::Finora)?;
@@ -573,32 +649,9 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 
     // Check the database inside before touching anything. The file may come from anywhere: its AI address, permissions, backup
     // folder, assistant memory and API keys are dropped here, on the staged copy, so a failure leaves everything as it was.
-    let (data_dir, unlocked, assistant_on, can_device, cost) = ctx.with_core(|w| {
-        let unlocked = w.session().is_unlocked();
-        let assistant_on = match (unlocked, w.core().db()) {
-            (true, Ok(db)) => settings::get_settings(db).ok().and_then(|s| s.get("assistantEnabled").map(truthy)),
-            _ => None,
-        };
-        let s = w.session();
-        (s.paths().data_dir.clone(), unlocked, assistant_on, s.can_use_device_mode(), s.argon_cost())
-    })?;
-    let staged = Staged(data_dir.join(format!("import-{}.db", uuid())));
-    create_private(&staged.0)
-        .and_then(|mut f| f.write_all(&contents.db_file).and_then(|()| f.sync_all()))
-        .map_err(|_| AppError::failed())?;
-    // The database is in the staged file now: one copy less in memory while the rest runs.
-    drop(std::mem::take(&mut contents.db_file));
-    let assistant_off = unlocked && assistant_on != Some(true);
-    let reset = {
-        let key = DbKey::from_hex(&contents.vault.db_key)?;
-        let check = SqliteStore::open(&staged.0, &key, OpenOptions { migrate: false })?;
-        vet_staged(&check, &data_dir)?;
-        if !check.integrity_ok()? {
-            return Err(AppError::new("transfer.corrupt", "The data inside this file is damaged."));
-        }
-        // Joining a sync folder keeps the sync key; an import never does.
-        settings::reset_imported_settings(&check, joining, assistant_off)?
-    };
+    let Here { data_dir, unlocked, assistant_off, can_device, cost } = here(ctx)?;
+    // Joining a sync folder keeps the sync key; an import never does.
+    let (staged, reset, ()) = stage_and_vet(&mut contents, &data_dir, assistant_off, joining, |_| Ok(()), |_| Ok(()))?;
 
     // Build the account for this computer. The device seal is added when it is saved.
     let header = &contents.header;
@@ -726,11 +779,11 @@ mod tests {
     #[test]
     fn a_second_import_in_a_folder_is_refused_until_the_first_is_done() {
         let dir = PathBuf::from("/finora-test/import-slot");
-        let first = ImportSlot::take(&dir).unwrap();
-        assert_eq!(ImportSlot::take(&dir).err().unwrap().code, "transfer.busy");
-        assert!(ImportSlot::take(Path::new("/finora-test/other")).is_ok());
+        let first = ImportSlot::take(&dir, None).unwrap();
+        assert_eq!(ImportSlot::take(&dir, None).err().unwrap().code, "transfer.busy");
+        assert!(ImportSlot::take(Path::new("/finora-test/other"), None).is_ok());
         drop(first);
-        assert!(ImportSlot::take(&dir).is_ok());
+        assert!(ImportSlot::take(&dir, None).is_ok());
     }
 
     #[test]

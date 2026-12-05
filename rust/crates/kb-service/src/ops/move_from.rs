@@ -6,25 +6,38 @@
 //! Kasboek's data folder is only ever stat-ed (is there an account file, is there a folder of its safety copies). A file is
 //! read only after the person picked it, and what the page learns of it before the password is typed is a few typed values
 //! of its header, which nothing vouches for yet: no free text, no version, no path.
-use super::transfer::{self, file_name, no_input, open_checked, refuse_when_locked, remember_pick, Format};
-use crate::jobs::{JobCtx, ServiceTable};
-use crate::AppError;
+use super::transfer::{
+    self, audit, clear_picked, file_name, here, no_input, open_checked, read_picked, refuse_when_locked, remember_pick, session_error,
+    stage_and_vet, write_transfer, Format, Here, ImportInput, ImportSlot,
+};
+use crate::jobs::{Cancel, JobCtx, ServiceTable};
+use crate::{AppError, AppEvent};
+use kb_core::backup_tiers::stamp;
 use kb_core::input::{optional, parse_input};
+use kb_crypto::aead::Sealed;
+use kb_crypto::encoding::base64_encode;
 use kb_crypto::format::FINORA;
-use kb_crypto::transfer::{read_transfer_header, TransferHeader, TRANSFER_EXTENSION};
-use kb_db::SCHEMA_VERSION;
-use kb_legacy::Refusal;
+use kb_crypto::transfer::{read_transfer_header, AuthMode as FileMode, TransferContents, TransferHeader, TransferKind, TRANSFER_EXTENSION};
+use kb_db::{Store, SCHEMA_VERSION};
+use kb_legacy::{Refusal, Secret};
+use kb_session::account::{AccountData, Attempts, AuthMode, Slots};
+use kb_session::password::check_password;
 use kb_session::time::{iso, parse_iso};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use zeroize::Zeroizing;
 
 /// The operations of this file.
-pub(super) const OWN_OPS: [&str; 2] = ["transfer.moveStatus", "transfer.movePick"];
+pub(super) const OWN_OPS: [&str; 4] = ["transfer.moveStatus", "transfer.movePick", "transfer.move", "transfer.moveCancel"];
 
 pub(super) fn register(table: &mut ServiceTable) {
-    table.add("transfer.moveStatus", move_status).add("transfer.movePick", move_pick);
+    table
+        .add("transfer.moveStatus", move_status)
+        .add("transfer.movePick", move_pick)
+        .add("transfer.move", move_from)
+        .add("transfer.moveCancel", move_cancel);
 }
 
 /// The error of a refusal of the old file: the code of [`Refusal::code`] and its English text.
@@ -84,7 +97,7 @@ fn move_pick(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 /// Reads the header of the picked file, whichever format it is in, and hands back a token for it. Nothing here is secret,
 /// and nothing here is trusted: the date is shown only when it parses (and is written again from its value), the version of
 /// the app that made the file is not sent at all.
-fn describe_for_move(ctx: &JobCtx, file: &std::path::Path) -> Result<Value, AppError> {
+fn describe_for_move(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
     let (_, head) = open_checked(file)?;
     let (format, header): (Format, TransferHeader) = if head.bytes.starts_with(FINORA.magic) {
         (Format::Finora, read_transfer_header(&head.bytes).map_err(|e| transfer::error_of(&e))?)
@@ -106,5 +119,194 @@ fn describe_for_move(ctx: &JobCtx, file: &std::path::Path) -> Result<Value, AppE
         "twoFactor": header.two_factor,
         "hasPassword": header.slots.password.is_some(),
         "needsNewPassword": needs_new_password,
+    }))
+}
+
+/* ---------- The move ---------- */
+
+/// `transfer.moveCancel`: stops the move that is running, as long as it has not started replacing the data. When it has, the
+/// move goes on and ends with its result.
+fn move_cancel(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
+    no_input(input)?;
+    refuse_when_locked(ctx)?;
+    let data_dir = ctx.with_core(|w| w.session().paths().data_dir.clone())?;
+    ImportSlot::cancel_move(&data_dir);
+    Ok(json!({ "ok": true }))
+}
+
+/// Tells the screens which step the move is at (`opening`, `checking`, `moving`).
+fn progress(ctx: &JobCtx, step: &str) {
+    ctx.emit(AppEvent::Other(json!({ "type": "transfer.moveProgress", "step": step })));
+}
+
+/// What the checks of the staged database give the page and the error codes of the move: a damaged or a newer database is
+/// said in the words of the move, whichever way the check found it.
+fn staged_error(e: AppError) -> AppError {
+    match e.code.as_str() {
+        "transfer.corrupt" | "db.bad_key" | "db.locked" => refusal_error(&Refusal::Damaged),
+        "transfer.too_new" | "db.newer_schema" => refusal_error(&Refusal::NewerFormat),
+        _ => e,
+    }
+}
+
+/// The password this computer will have for the moved data, or `None` for a passwordless account (the device opens it).
+///
+/// - Opened with the password: that password, if it passes today's rules; else the new one, which the person is asked for
+///   (`move.weak_password` when it is missing). A new one the person chose is always used.
+/// - Opened with the recovery key: a password file needs a new password (`move.needs_new_password`); a passwordless file
+///   gets the device when there is one, else a new password (`transfer.needs_new_password`, as in the import).
+fn new_sign_in(contents: &TransferContents, input: &ImportInput, can_device: bool) -> Result<Option<Zeroizing<String>>, AppError> {
+    let chosen = input.new_password.as_ref().filter(|p| !p.is_empty());
+    match (contents.header.mode, contents.used_recovery) {
+        (FileMode::Password, false) => {
+            let old = input.password.as_ref().filter(|p| !p.is_empty()).ok_or_else(AppError::failed)?;
+            match chosen {
+                Some(new) => Ok(Some(new.clone())),
+                None if check_password(old).ok => Ok(Some(old.clone())),
+                None => Err(AppError::new(
+                    "move.weak_password",
+                    "The password of the old file doesn’t meet today’s requirements. Choose a new one.",
+                )),
+            }
+        }
+        (FileMode::Password, true) => chosen.cloned().map(Some).ok_or_else(|| {
+            AppError::new("move.needs_new_password", "The recovery key opened this file. Choose a new password for this computer.")
+        }),
+        (FileMode::Device, _) if can_device => Ok(None),
+        (FileMode::Device, _) => chosen.cloned().map(Some).ok_or_else(|| {
+            AppError::new(
+                "transfer.needs_new_password",
+                "Windows Hello and Touch ID aren’t available here. Choose a password for this computer.",
+            )
+        }),
+    }
+}
+
+/// `transfer.move`: one job from the picked Kasboek file to the moved data. Opens the file (one slot at a time, every slot
+/// cost-checked first), checks the database inside on a staged copy, seals everything again under new keys, makes the safety
+/// copy of what is here, and replaces the data. Nothing is written as a `.finora` file but that safety copy. After the data
+/// is replaced nothing may fail the call: the audit entry, the preferences and the sync leftovers are best effort.
+///
+/// `{ token, password?, code?, recoveryKey?, newPassword? }` -> `{ status, reset, recoveryKey, counts, twoFactor }`.
+fn move_from(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
+    let input = ImportInput::parse(input)?;
+    refuse_when_locked(ctx)?;
+    let data_dir = ctx.with_core(|w| w.session().paths().data_dir.clone())?;
+    let _only_one = ImportSlot::take(&data_dir, Some(ctx.cancel().clone()))?;
+    progress(ctx, "opening");
+    let bytes = read_picked(&input.token, &data_dir, Format::Legacy)?;
+    let now_ms = ctx.with_core(|w| w.now_ms())?;
+    // Every slot is cost-checked before any secret is used; a file of the newer format is refused before its password is asked.
+    let header = kb_legacy::read_header(&bytes).map_err(|r| refusal_error(&r))?;
+    if header.schema_version > SCHEMA_VERSION {
+        return Err(refusal_error(&Refusal::NewerFormat));
+    }
+    let secret = match (&input.recovery_key, &input.password) {
+        (Some(key), _) if !key.is_empty() => Secret::RecoveryKey(key),
+        (_, password) => {
+            Secret::Password { password: password.as_deref().map_or("", |p| p.as_str()), code: input.code.as_deref().map(String::as_str) }
+        }
+    };
+    // The slow part (Argon2id) runs here, on the job thread, and not on the database worker.
+    let mut contents = kb_legacy::open(&bytes, &secret, now_ms as f64 / 1000.0).map_err(|r| refusal_error(&r))?;
+    drop(bytes);
+    ctx.cancel().check()?;
+
+    progress(ctx, "checking");
+    let here = here(ctx)?;
+    let Here { unlocked, assistant_off, can_device, cost, .. } = here;
+    let password = new_sign_in(&contents, &input, can_device)?;
+    let header_schema = contents.header.schema_version;
+    let (staged, reset, counts) = stage_and_vet(
+        &mut contents,
+        &here.data_dir,
+        assistant_off,
+        false,
+        |check| {
+            // As it came, before any migration: its own schema is the one the header says.
+            let schema = check.schema_version()?;
+            if schema > SCHEMA_VERSION {
+                return Err(refusal_error(&Refusal::NewerFormat));
+            }
+            if schema != header_schema {
+                return Err(refusal_error(&Refusal::Damaged));
+            }
+            Ok(())
+        },
+        |check| {
+            let counts = check.table_counts()?;
+            let count = |table: &str| counts.iter().find(|(name, _)| name == table).map_or(0, |(_, n)| *n);
+            Ok(json!({ "transactions": count("transactions"), "accounts": count("accounts") }))
+        },
+    )
+    .map_err(staged_error)?;
+    ctx.cancel().check()?;
+
+    // Fresh keys. The verified 2FA step stays, so the code that was just used can't be used again.
+    let mut sealed = kb_legacy::reseal(&contents, password.as_ref().map(|p| p.as_str()), cost).map_err(|r| refusal_error(&r))?;
+    if let (Some(new), Some(old)) = (sealed.vault.totp.as_mut(), contents.vault.totp.as_ref()) {
+        new.last_step = old.last_step;
+    }
+    let two_factor = contents.header.two_factor;
+    let device = password.is_none().then(|| Zeroizing::new(base64_encode(&*sealed.master)));
+    let next = AccountData {
+        version: 2,
+        mode: if password.is_some() { AuthMode::Password } else { AuthMode::Device },
+        created_at: iso(now_ms),
+        two_factor,
+        slots: Slots { recovery: sealed.recovery_slot, password: sealed.password_slot, device },
+        vault: Sealed { iv: String::new(), ct: String::new() },
+        attempts: Attempts { failed: 0, last_failed_at: None },
+        remember2fa: None,
+        extra: Map::new(),
+    };
+    drop(contents);
+    ctx.cancel().check()?;
+
+    // Replacing data on this computer: keep a safety copy of what is here first.
+    if unlocked {
+        let dir = ctx.with_core(|w| w.session().paths().safety_dir.clone())?;
+        crate::paths::create_private_dir(&dir).map_err(|_| AppError::failed())?;
+        let name = format!("before-import-{}.{TRANSFER_EXTENSION}", stamp(now_ms, ctx.backups().zone()));
+        write_transfer(ctx, &dir.join(name), TransferKind::Backup)?;
+    }
+    ctx.cancel().check()?;
+
+    // From here on the cancel button does nothing: the last look at the flag is the one inside the replacement (which a lock
+    // still trips, and a cancel that came just before this refuses).
+    ImportSlot::no_more_cancel(&here.data_dir);
+    progress(ctx, "moving");
+    let own: Cancel = ctx.cancel().clone();
+    let (master, vault) = (sealed.master, sealed.vault);
+    let from = staged.0.clone();
+    ctx.with_core(move |w| {
+        w.replace_database(&own, |session| {
+            // Locked (or the job cancelled) since the checks above: the data must not be replaced behind the lock screen.
+            if own.is_cancelled() || session.is_unlocked() != unlocked {
+                return Err(kb_session::SessionError::new("job.cancelled", "The job was cancelled."));
+            }
+            // The sign-in was set just now, so it is not a recovery.
+            session.replace_with_import(&from, next, master, vault, false)
+        })?
+        .map_err(session_error)
+    })??;
+
+    // The data is moved. Nothing below may fail the call.
+    clear_picked(&here.data_dir);
+    let prefs = ctx.prefs();
+    if let Ok(prefs) = prefs {
+        prefs.set_key("movedAt", Some(Value::String(iso(now_ms))));
+        prefs.set_key("moveKeyPending", Some(Value::Bool(true)));
+    }
+    let _ = audit(ctx, "transfer.move");
+    // Whatever the file said, the sync place and the outbox of the book that was here are stale now.
+    super::sync::service_for(&here.data_dir).forget_leftovers(&here.data_dir);
+    let status = ctx.with_core(|w| serde_json::to_value(w.session().status())).ok().and_then(Result::ok).unwrap_or(Value::Null);
+    Ok(json!({
+        "status": status,
+        "reset": reset,
+        "recoveryKey": sealed.recovery_key.as_str(),
+        "counts": counts,
+        "twoFactor": two_factor,
     }))
 }

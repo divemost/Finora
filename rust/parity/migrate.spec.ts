@@ -1,7 +1,7 @@
 // The converter, end to end. The TypeScript app (the reference, which writes Kasboek's file format) exports; `finora-migrate`
 // turns the file into a Finora export with a new password and a new recovery key; kb-cli and the Rust service open and import
 // it. What arrives must equal what left: the bytes of the database, its dump, the vault (the 2FA secret too), and, through the whole
-// service, every table. Covers schema 1 and 15, a password, a password with 2FA (a fixed clock), the recovery key, a device-mode
+// service, every table. The Rust move (`transfer.movePick` / `transfer.move`) reads the same Kasboek files without the converter. Covers schema 1 and 15, a password, a password with 2FA (a fixed clock), the recovery key, a device-mode
 // file, an old scrypt slot and a backup. The refusals of the tool are tested in its own crate (rust/apps/finora-migrate).
 // All secrets are invented.
 // Needs: cargo build -p kb-cli, and cargo build -p finora-migrate --features test-clock (the binaries in rust/target/{release,debug},
@@ -153,6 +153,30 @@ describe('TypeScript exports, the converter converts, Rust imports', () => {
     })
   }
 
+  for (const v of variants) {
+    it(`the Rust move takes the Kasboek file itself ${v.name}`, async () => {
+      const ts = await tsApp({ totp: v.totp })
+      const exported = join(tmp.dir, `ts-export-${Math.random().toString(36).slice(2)}.kasboek`)
+      await tsExport(ts, exported)
+      const code = v.totp ? totpAt(v.totp, Date.parse(CLOCK) / 1000) : undefined
+      const opened = v.recovery ? { recoveryKey: v.old(ts).recoveryKey, newPassword: NEW_PW } : { password: PW, ...(code ? { code } : {}) }
+      const out = rust({
+        dialogs: [exported],
+        steps: [{ op: 'transfer.movePick' }, { op: 'transfer.move', input: { token: '$token', ...opened } }, { op: 'accounts.list' }]
+      })
+      expect(ok(out, 0)).toMatchObject({ format: 'legacy', kind: 'export', mode: 'password', hasPassword: true, twoFactor: !!v.totp, needsNewPassword: false })
+      expect(ok(out, 0)).not.toHaveProperty('appVersion')
+      const done = ok(out, 1)
+      expect(done.status).toMatchObject({ state: 'unlocked', recovered: false, twoFactor: !!v.totp })
+      expect(done.counts).toEqual({ transactions: 3, accounts: 2 })
+      expect(done.recoveryKey).toMatch(/^([A-Z2-7]{4}-){7}[A-Z2-7]{4}$/)
+      expect(done.recoveryKey).not.toBe(ts.secrets.recoveryKey)
+      expect(ok(out, 2).map((a: { name: string }) => a.name)).toEqual(['Checking', 'Savings'])
+      // What arrives is what left: every table but the ones an import resets or writes itself.
+      expect(moved(out.dump)).toEqual(moved(dump(ts.db)))
+    })
+  }
+
   it('resets what a file from elsewhere must not bring, and never switches the assistant on, the way the TypeScript import does', async () => {
     const a = await tsApp()
     state.dialogs = ['/somewhere/else']
@@ -229,20 +253,48 @@ describe('every kind of Kasboek file through the converter, opened by kb-cli', (
     { name: 'schema 15, device mode (opened with the recovery key)', schema: SCHEMA_VERSION, device: true },
     { name: 'schema 15, device mode with 2FA', schema: SCHEMA_VERSION, device: true, totp: true }
   ]
+  type Case = (typeof cases)[number]
+  /** A Kasboek file of this kind, as the TypeScript app writes it, and what opens it. */
+  async function oldFileOf(c: Case): Promise<{ old: string; created: Awaited<ReturnType<typeof createAccount>>; master: Buffer; dbFile: Buffer }> {
+    setPasswordKdfForTests({ m: 64, t: 1, p: 1 })
+    const created = await createAccount({ mode: 'password', password: PW, dbKey: KEY_HEX })
+    setPasswordKdfForTests(null)
+    let { account, vault } = created
+    const { master } = created
+    if (c.scrypt) account = { ...account, slots: { ...account.slots, password: scryptSlot(master) } }
+    if (c.totp) ({ account, vault } = setTwoFactor(account, master, vault, { secret: TOTP_SECRET, lastStep: -1 }))
+    if (c.device) account = setPasswordless(account, master)
+    const dbFile = dbFiles.get(c.schema)!
+    const old = join(tmp.dir, `old-${Math.random().toString(36).slice(2)}.kasboek`)
+    writeFileSync(old, encodeTransfer({ kind: c.kind ?? 'export', account, master, vault, dbFile, appVersion: '0.22.2', schemaVersion: c.schema }))
+    return { old, created, master, dbFile }
+  }
+
+  for (const c of cases) {
+    it(`the Rust move takes it too: ${c.name}`, async () => {
+      const { old, created, dbFile } = await oldFileOf(c)
+      const code = c.totp ? totpAt(TOTP_SECRET, NOW_MS / 1000) : undefined
+      const opened = c.device ? { recoveryKey: created.recoveryKey, newPassword: NEW_PW } : { password: PW, ...(code ? { code } : {}) }
+      const out = rust({ dialogs: [old], steps: [{ op: 'transfer.movePick' }, { op: 'transfer.move', input: { token: '$token', ...opened } }] })
+      expect(ok(out, 0)).toMatchObject({ format: 'legacy', kind: c.kind ?? 'export', mode: c.device ? 'device' : 'password', twoFactor: !!c.totp })
+      const done = ok(out, 1)
+      expect(done.status).toMatchObject({ state: 'unlocked', mode: 'password', twoFactor: !!c.totp })
+      expect(done.counts.accounts).toBeGreaterThan(0)
+      // The whole schema-15 database arrives as it left (the older one is migrated, so there only the move's own counts are checked).
+      if (c.schema === SCHEMA_VERSION) {
+        const copy = join(tmp.dir, `compare-${Math.random().toString(36).slice(2)}.db`)
+        writeFileSync(copy, dbFile)
+        const db = (await load()).openDatabase(copy, KEY_HEX, { migrate: false })
+        const expected = dump(db)
+        db.close()
+        expect(moved(out.dump)).toEqual(moved(expected))
+      }
+    })
+  }
+
   for (const c of cases) {
     it(c.name, async () => {
-      setPasswordKdfForTests({ m: 64, t: 1, p: 1 })
-      const created = await createAccount({ mode: 'password', password: PW, dbKey: KEY_HEX })
-      setPasswordKdfForTests(null)
-      let { account, vault } = created
-      const { master } = created
-      if (c.scrypt) account = { ...account, slots: { ...account.slots, password: scryptSlot(master) } }
-      if (c.totp) ({ account, vault } = setTwoFactor(account, master, vault, { secret: TOTP_SECRET, lastStep: -1 }))
-      if (c.device) account = setPasswordless(account, master)
-      const dbFile = dbFiles.get(c.schema)!
-      const old = join(tmp.dir, `old-${Math.random().toString(36).slice(2)}.kasboek`)
-      writeFileSync(old, encodeTransfer({ kind: c.kind ?? 'export', account, master, vault, dbFile, appVersion: '0.22.2', schemaVersion: c.schema }))
-
+      const { old, created, master, dbFile } = await oldFileOf(c)
       const code = c.totp ? totpAt(TOTP_SECRET, NOW_MS / 1000) : undefined
       const converted = convert(old, c.device ? { recoveryKey: created.recoveryKey } : { password: PW, ...(code ? { code } : {}) })
 
