@@ -108,6 +108,37 @@ pub struct Options {
     pub today: (i32, u32),
 }
 
+/// The sentence of a warning (`alerts.list`), as on the Overview rows and in the warning toast; `main` is the main currency.
+pub fn alert_text(cat: &Catalog, fmt: &Formats, main: &str, a: &Value) -> String {
+    let cents = |k: &str| a[k].as_i64().unwrap_or(0);
+    if a["kind"] == "budget" {
+        let pct =
+            if cents("budgetCents") > 0 { (cents("spentCents") as f64 / cents("budgetCents") as f64 * 100.0).round() as i64 } else { 0 };
+        let (name, spent, budget_text, pct) = (
+            a["name"].as_str().unwrap_or(""),
+            fmt.money(cents("spentCents"), main),
+            fmt.money(cents("budgetCents"), main),
+            pct.to_string(),
+        );
+        cat.tv(
+            if a["level"] == "over" { "alerts.budgetOver" } else { "alerts.budgetNear" },
+            &[("name", name), ("spent", &spent), ("budget", &budget_text), ("pct", &pct)],
+        )
+    } else {
+        let cur = a["currency"].as_str().unwrap_or(main);
+        let (lowest, due) = (fmt.money(cents("lowestCents"), cur), fmt.money(cents("dueCents"), cur));
+        cat.tv(
+            "alerts.balance",
+            &[
+                ("name", a["name"].as_str().unwrap_or("")),
+                ("date", &fmt.date(a["until"].as_str().unwrap_or(""))),
+                ("lowest", &lowest),
+                ("due", &due),
+            ],
+        )
+    }
+}
+
 /// Puts the data on the screen: every property of the `Ov` global.
 pub fn apply(ui: &App, cat: &Catalog, fallback: &Formats, d: &OverviewData, opts: &Options) {
     let ov = ui.global::<Ov>();
@@ -161,32 +192,7 @@ pub fn apply(ui: &App, cat: &Catalog, fallback: &Formats, d: &OverviewData, opts
         .map(|a| {
             let budget = a["kind"] == "budget";
             let near = budget && a["level"] == "near";
-            let cents = |k: &str| a[k].as_i64().unwrap_or(0);
-            let text = if budget {
-                let pct = if cents("budgetCents") > 0 {
-                    (cents("spentCents") as f64 / cents("budgetCents") as f64 * 100.0).round() as i64
-                } else {
-                    0
-                };
-                let (name, spent, budget_text, pct) =
-                    (a["name"].as_str().unwrap_or(""), money(cents("spentCents")), money(cents("budgetCents")), pct.to_string());
-                cat.tv(
-                    if a["level"] == "over" { "alerts.budgetOver" } else { "alerts.budgetNear" },
-                    &[("name", name), ("spent", &spent), ("budget", &budget_text), ("pct", &pct)],
-                )
-            } else {
-                let cur = a["currency"].as_str().unwrap_or(&main);
-                let (lowest, due) = (fmt.money(cents("lowestCents"), cur), fmt.money(cents("dueCents"), cur));
-                cat.tv(
-                    "alerts.balance",
-                    &[
-                        ("name", a["name"].as_str().unwrap_or("")),
-                        ("date", &fmt.date(a["until"].as_str().unwrap_or(""))),
-                        ("lowest", &lowest),
-                        ("due", &due),
-                    ],
-                )
-            };
+            let text = alert_text(cat, &fmt, &main, a);
             AlertRow {
                 key: a["key"].as_str().unwrap_or("").into(),
                 text: text.into(),

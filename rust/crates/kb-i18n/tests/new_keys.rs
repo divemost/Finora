@@ -109,6 +109,10 @@ const KEYS: &[&str] = &[
     "report.reportThis",
     "report.saved",
     "report.openFailed",
+    "settings.warningNotices",
+    "settings.warningNoticesHint",
+    "notices.show",
+    "notices.new",
 ];
 
 fn app_names(text: &str) -> bool {
@@ -155,6 +159,17 @@ fn done_body_has_plural_forms() {
         assert_ne!(one, many, "{lang}: no plural difference");
         assert!(one.contains('1') && one.contains("Zorg"), "{lang}: {one}");
         assert!(many.contains('5') && many.contains("Zorg"), "{lang}: {many}");
+    }
+}
+
+#[test]
+fn new_warnings_have_plural_forms() {
+    for lang in LANGUAGES {
+        let cat = Catalog::new(lang);
+        let one = cat.tn("notices.new", Some(1), &[]);
+        let many = cat.tn("notices.new", Some(3), &[]);
+        assert_ne!(one, many, "{lang}: no plural difference");
+        assert!(many.contains('3') && !many.contains("{{"), "{lang}: {many}");
     }
 }
 

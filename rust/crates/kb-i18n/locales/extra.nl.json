@@ -180,7 +180,9 @@
     "backupPasswordRemoveTitle": "Back-upwachtwoord verwijderen?",
     "backupPasswordRemoveBody": "Zonder dit wachtwoord kunnen alleen {{name}} en je herstelsleutel je gegevens openen. Als {{name}} niet meer werkt, blijft alleen de herstelsleutel over.",
     "backupPasswordCurrent": "Je back-upwachtwoord, als {{name}} niet werkt",
-    "backupPasswordRepeat": "Herhaal het back-upwachtwoord"
+    "backupPasswordRepeat": "Herhaal het back-upwachtwoord",
+    "warningNotices": "Nieuwe waarschuwingen tonen",
+    "warningNoticesHint": "Een kort bericht in dit venster als een budget bijna op is of een saldo onder nul kan gaan. Nooit een systeemmelding. De waarschuwingen blijven hoe dan ook op het overzicht staan."
   },
   "report": {
     "title": "Probleemmelding",
@@ -220,5 +222,10 @@
     "deviceFailedReauth": "{{name}} heeft het niet bevestigd. Typ hierboven je back-upwachtwoord of probeer het opnieuw.",
     "ruleMet": "voldaan",
     "ruleNotMet": "nog niet voldaan"
+  },
+  "notices": {
+    "show": "Tonen",
+    "new_one": "1 nieuwe waarschuwing",
+    "new_other": "{{count}} nieuwe waarschuwingen"
   }
 }

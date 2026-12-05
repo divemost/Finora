@@ -71,8 +71,10 @@ pub fn update_settings<S: Store>(store: &S, patch: &Map<String, Value>) -> AppRe
 }
 
 /// Settings that decide where data is sent, what the assistant may do and where files are written, plus the choice to hide
-/// account numbers on screen (a file must not switch it off) and the agreements to send tips data and CSV rows to a provider.
-const UNTRUSTED_AFTER_IMPORT: [&str; 11] = [
+/// account numbers on screen (a file must not switch it off), the agreements to send tips data and CSV rows to a provider, and
+/// which warnings were seen (`seenWarnings`, Finora's own row, see `kb-service` `notices.*`: a file must not silence the warnings of
+/// this computer).
+const UNTRUSTED_AFTER_IMPORT: [&str; 12] = [
     "aiBaseUrl",
     "aiProvider",
     "aiProviders",
@@ -84,6 +86,7 @@ const UNTRUSTED_AFTER_IMPORT: [&str; 11] = [
     "hideAccountNumbers",
     "aiInsightsConsent",
     "aiCheckConsent",
+    "seenWarnings",
 ];
 
 /// After an import or a sync join: what a file from elsewhere must not bring (its AI address, permissions, backup folder,

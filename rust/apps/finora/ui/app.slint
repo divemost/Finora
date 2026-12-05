@@ -1,6 +1,6 @@
 // The window: Lock, Setup, loading view, welcome or the shell with its pages, over the design system. The screens are bound
 // to the globals of state.slint (generated binding lists, kept in step by hand).
-import { Theme, Session, ToastHost, ToastItem, ToastActionItem, UiText, Rules, DateCheck, ErrorReport, ModalWatch } from "@kb-ui";
+import { PageFocus, Theme, Session, ToastHost, ToastItem, ToastActionItem, UiText, Rules, DateCheck, ErrorReport, ModalWatch } from "@kb-ui";
 import { Tx } from "tx.slint";
 import { LockScreen, SetupScreen, LoadingScreen } from "auth.slint";
 import { Shell } from "shell.slint";
@@ -30,7 +30,7 @@ import { MemoryState } from "pages/settings/memory.slint";
 import { AboutState } from "pages/settings/about.slint";
 import { ReportDialog, ReportState } from "report.slint";
 import { Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp } from "state.slint";
-export { Theme, Session, UiText, Rules, DateCheck, ErrorReport, ModalWatch, ReportState, Tx, ToastItem, ToastActionItem, Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp }
+export { PageFocus, Theme, Session, UiText, Rules, DateCheck, ErrorReport, ModalWatch, ReportState, Tx, ToastItem, ToastActionItem, Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp }
 // The global of every page, section and panel (each is defined in the file of its page).
 export { Sec, SettingsState, WelcomeState, AssistantPanelState, StartState, TransactionsState, BudgetsState, RecurringState, GoalsState, YearState, AccountsState, ImportState }
 export { AccountFormState, AppearanceState, FormatsState, CurrenciesState, BackupsState, TransferState, SyncState, InsightsState, AssistantSettingsState, MemoryState, AboutState }
@@ -169,6 +169,8 @@ export component App inherits Window {
         caption-inset: ShellState.caption-inset;
         sidebar-top: ShellState.sidebar-top;
         version-text: ShellState.version-text;
+        overview-label: ShellState.overview-label;
+        overview-dot: ShellState.overview-dot;
         lock => {
             ShellState.lock();
         }

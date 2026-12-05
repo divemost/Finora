@@ -180,7 +180,9 @@
     "backupPasswordRemoveTitle": "Ersatzpasswort entfernen?",
     "backupPasswordRemoveBody": "Ohne es können nur {{name}} und dein Wiederherstellungsschlüssel deine Daten öffnen. Wenn {{name}} nicht mehr funktioniert, bleibt nur der Wiederherstellungsschlüssel.",
     "backupPasswordCurrent": "Dein Ersatzpasswort, falls {{name}} nicht funktioniert",
-    "backupPasswordRepeat": "Ersatzpasswort wiederholen"
+    "backupPasswordRepeat": "Ersatzpasswort wiederholen",
+    "warningNotices": "Neue Warnungen anzeigen",
+    "warningNoticesHint": "Eine kurze Nachricht in diesem Fenster, wenn ein Budget fast aufgebraucht ist oder ein Kontostand ins Minus gehen könnte. Nie eine Systembenachrichtigung. Die Warnungen bleiben in jedem Fall auf der Übersicht."
   },
   "report": {
     "title": "Problembericht",
@@ -220,5 +222,10 @@
     "deviceFailedReauth": "{{name}} hat nicht bestätigt. Gib oben dein Ersatzpasswort ein oder versuche es noch einmal.",
     "ruleMet": "erfüllt",
     "ruleNotMet": "noch nicht erfüllt"
+  },
+  "notices": {
+    "show": "Anzeigen",
+    "new_one": "1 neue Warnung",
+    "new_other": "{{count}} neue Warnungen"
   }
 }

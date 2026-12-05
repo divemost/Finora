@@ -22,7 +22,9 @@ qrcode = { version = "0.15", default-features = false }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 serde_json.workspace = true
 zeroize = { workspace = true, optional = true }
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06"] }
+# `~1.19`: `unstable-winit-030` (the window's focus, see `track_window_focus` in main.rs) may change in a minor release; slint has no
+# public property for whether the window is active.
+slint = { version = "~1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
 
 # Windows: title bar colours (DWM), the Hello prompt and the process creation time. Not built elsewhere.
 [target.'cfg(windows)'.dependencies]

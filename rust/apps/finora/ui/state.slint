@@ -91,6 +91,9 @@ export global ShellState {
     in property <length> caption-inset;
     in property <length> sidebar-top;
     in property <string> version-text;
+    // The Overview item: its accessible name with the number of new warnings, and whether the dot shows (never with the switch off).
+    in property <string> overview-label;
+    in property <bool> overview-dot;
     callback lock();
     callback go(string);
     callback about();

@@ -91,9 +91,10 @@ pub enum AppEvent {
     #[serde(rename = "settings.changed")]
     SettingsChanged,
     #[serde(rename = "backup.completed")]
-    BackupCompleted { file: String },
+    /// `automatic`: made by the schedule, not at the person's request (no toast; Settings -> Backups just refreshes).
+    BackupCompleted { file: String, automatic: bool },
     #[serde(rename = "backup.failed")]
-    BackupFailed { message: String },
+    BackupFailed { code: String, message: String },
     #[serde(rename = "insights.updated")]
     InsightsUpdated { month: String },
     /// `app.restart` was asked: the app ends its event loop, calls `AppService::shutdown`, then [`relaunch`]es and exits.

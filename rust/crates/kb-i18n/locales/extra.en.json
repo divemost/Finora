@@ -156,7 +156,9 @@
     "backupPasswordRemoved": "Backup password removed.",
     "backupPasswordRemoveTitle": "Remove the backup password?",
     "backupPasswordRemoveBody": "Without it, only {{name}} and your recovery key can open your data. If {{name}} stops working, the recovery key is all that’s left.",
-    "backupPasswordCurrent": "Your backup password, if {{name}} doesn’t work"
+    "backupPasswordCurrent": "Your backup password, if {{name}} doesn’t work",
+    "warningNotices": "Show new warnings",
+    "warningNoticesHint": "A short message in this window when a budget is nearly spent or a balance may go below zero. Never a system notification. The warnings stay on the Overview either way."
   },
   "import": {
     "needAccount": "Add the account these transactions belong to first."
@@ -232,5 +234,10 @@
     "backupPassword": "Backup password",
     "deviceFailedPassword": "Couldn’t unlock with {{name}}. Try again, or use your password.",
     "deviceMissingPassword": "{{name}} isn’t available right now. Use your backup password instead."
+  },
+  "notices": {
+    "show": "Show",
+    "new_one": "1 new warning",
+    "new_other": "{{count}} new warnings"
   }
 }

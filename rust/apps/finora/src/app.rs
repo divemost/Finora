@@ -63,6 +63,13 @@ pub struct Ctl {
     state: RefCell<State>,
     status: RefCell<Value>,
     toasts: Rc<VecModel<crate::ToastItem>>,
+    /// What is known of the new warnings (`notices.rs`).
+    pub(crate) notices: RefCell<crate::notices::State>,
+    pub(crate) notice_timer: Timer,
+    /// Ends a request to focus the heading of a new page that no heading took.
+    pub(crate) focus_timer: Timer,
+    /// Watches for a dialog while a warning toast is on screen.
+    pub(crate) dialog_timer: Timer,
     /// The toasts with a button, and what each button does (by the id of the toast).
     action_toasts: Rc<VecModel<crate::ToastActionItem>>,
     actions: RefCell<Vec<(i32, ToastAction)>>,
@@ -134,6 +141,10 @@ impl Ctl {
             state: RefCell::new(State { month: today, ..State::default() }),
             status: RefCell::new(Value::Null),
             toasts,
+            notices: RefCell::default(),
+            notice_timer: Timer::default(),
+            focus_timer: Timer::default(),
+            dialog_timer: Timer::default(),
             action_toasts,
             actions: RefCell::new(Vec::new()),
             recovery_tail: RefCell::new(String::new()),
@@ -273,11 +284,21 @@ impl Ctl {
                 if ui.get_screen() == "shell" {
                     self.reload(None);
                     pages::on_data_changed(self, ui);
+                    self.check_notices();
                 }
             }
             AppEvent::Other(v) if v["type"] == "assistant.update" => pages::assistant::on_update(self, &v["status"]),
             AppEvent::Other(v) if v["type"] == "import.pdfProgress" => {
                 pages::import::on_pdf_progress(v["page"].as_u64().unwrap_or(0), v["pages"].as_u64().unwrap_or(0))
+            }
+            // A backup the person asked for (the first one after switching automatic backups on) says it was saved. One of the
+            // schedule is silent: Settings -> Backups shows the last one, and "Back up now" has its own toast.
+            AppEvent::BackupCompleted { file, automatic: false } => {
+                self.toast("success", self.cat.tv("settings.backupSaved", &[("file", &file)]));
+            }
+            // A failed automatic backup is an error toast with its code (and Report).
+            AppEvent::BackupFailed { code, message } => {
+                self.toast("error", self.error_shown(&AppError::new(&code, message)));
             }
             AppEvent::Locked { .. } => {
                 self.forget_session_screens(ui);
@@ -295,7 +316,8 @@ impl Ctl {
         if tone == "error" && !self.dialog_is_open() {
             if let Some(code) = kb_core::error_codes::code_in(&message).map(str::to_owned) {
                 let action = self.cat.t("report.action");
-                return self.action_toast("error", message, action, move |c| c.open_report(Some(code)));
+                self.action_toast("error", message, action, move |c| c.open_report(Some(code)));
+                return;
             }
         }
         let id = {
@@ -308,7 +330,7 @@ impl Ctl {
 
     /// A toast with a button; `act` runs when the button is pressed (the toast goes away either way). An error with a button
     /// stays until it is closed.
-    pub(crate) fn action_toast(&self, tone: &str, message: String, action: String, act: impl FnOnce(&Rc<Ctl>) + 'static) {
+    pub(crate) fn action_toast(&self, tone: &str, message: String, action: String, act: impl FnOnce(&Rc<Ctl>) + 'static) -> i32 {
         let id = {
             let mut st = self.state.borrow_mut();
             st.toast_id += 1;
@@ -323,6 +345,18 @@ impl Ctl {
             action: action.into(),
             announce: announce.into(),
         });
+        id
+    }
+
+    /// The main currency of the data on the Overview (EUR before it is loaded).
+    pub(crate) fn main_currency(&self) -> String {
+        let data = self.state.borrow().data.clone();
+        data.and_then(|d| d.settings.as_ref().ok()?["currency"].as_str().map(str::to_owned)).unwrap_or_else(|| "EUR".to_owned())
+    }
+
+    /// Whether the toast with a button and this id is still on screen.
+    pub(crate) fn action_toast_shown(&self, id: i32) -> bool {
+        self.action_toasts.iter().any(|t| t.id == id)
     }
 
     fn dismiss_toast(&self, _ui: &App, id: i32) {
@@ -333,7 +367,7 @@ impl Ctl {
     }
 
     /// Removes the toast with a button and gives its action.
-    fn take_action_toast(&self, id: i32) -> Option<ToastAction> {
+    pub(crate) fn take_action_toast(&self, id: i32) -> Option<ToastAction> {
         if let Some(i) = self.action_toasts.iter().position(|t| t.id == id) {
             self.action_toasts.remove(i);
         }
@@ -342,7 +376,7 @@ impl Ctl {
         Some(actions.remove(at).1)
     }
 
-    fn run_toast_action(self: &Rc<Self>, id: i32) {
+    pub(crate) fn run_toast_action(self: &Rc<Self>, id: i32) {
         if let Some(act) = self.take_action_toast(id) {
             act(self);
         }
@@ -811,6 +845,7 @@ impl Ctl {
         self.state.borrow_mut().data = None;
         self.action_toasts.clear();
         self.actions.borrow_mut().clear();
+        self.stop_notices(ui);
         let session = ui.global::<crate::Session>();
         session.set_hide_secrets(session.get_hide_secrets() + 1);
         self.hide_recovery(ui);
@@ -913,6 +948,7 @@ impl Ctl {
                 if let Some(data) = data {
                     self.show_overview(ui, data, tips_all);
                     ui.set_screen(s("shell"));
+                    self.start_notices();
                     log::mark("first unlocked frame");
                     log::mark(&format!("time-to-unlocked {:.0} ms", log::now_ms()));
                     log::flush();
@@ -993,6 +1029,7 @@ impl Ctl {
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<ShellState>().set_page(s(page));
             pages::show(self, &ui, page);
+            self.refresh_notices();
         }
     }
 }
