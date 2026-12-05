@@ -529,10 +529,10 @@ pub(super) fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), App
     if check.schema_version()? > SCHEMA_VERSION {
         return Err(AppError::new("transfer.too_new", "This file was made by a newer version of Finora. Update the app first."));
     }
-    let (expected, expected_columns) = {
+    let (expected, expected_columns, expected_sql) = {
         let probe = Staged(data_dir.join(format!("import-schema-{}.db", uuid())));
         let fresh = SqliteStore::open(&probe.0, &DbKey::from_bytes(&kb_crypto::random_bytes::<32>()), OpenOptions { migrate: true })?;
-        (schema_objects(&fresh)?, table_columns(&fresh)?)
+        (schema_objects(&fresh)?, table_columns(&fresh)?, table_sql(&fresh)?)
     };
     let foreign = |found: &[(String, String)], kinds: &[&str]| found.iter().any(|o| kinds.contains(&o.0.as_str()) && !expected.contains(o));
     if foreign(&schema_objects(check)?, &["trigger", "view"]) {
@@ -543,10 +543,41 @@ pub(super) fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), App
     check.drop_triggers_and_views()?;
     check.migrate()?;
     check.reinstall_triggers_and_views()?;
-    if foreign(&schema_objects(check)?, &["table", "index", "trigger", "view"]) || table_columns(check)? != expected_columns {
+    // This version has no use for the statistics of the planner or for the counters of AUTOINCREMENT (it has none): what a file
+    // brings of them is only a way to make the planner choose, or an id counter that runs out.
+    for table in ["sqlite_stat1", "sqlite_stat4", "sqlite_sequence"] {
+        let there: bool = check
+            .connection()
+            .query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)", [table], |r| r.get(0))
+            .map_err(|_| AppError::failed())?;
+        if there {
+            check.execute_script(&format!("DELETE FROM {table}"))?;
+        }
+    }
+    // Every table and index is what this version makes, down to the text of its definition (CHECK, UNIQUE, foreign keys and
+    // their actions, collations, expressions in indexes) and to the engine's own entries (an `sqlite_` name with a definition).
+    if foreign(&schema_objects(check)?, &["table", "index", "trigger", "view"])
+        || table_columns(check)? != expected_columns
+        || table_sql(check)? != expected_sql
+    {
         return Err(corrupt());
     }
     Ok(())
+}
+
+/// `(type, name, table, definition)` of every table and index, the engine's bookkeeping tables left out.
+type Definition = (String, String, String, Option<String>);
+
+fn table_sql(store: &SqliteStore) -> Result<Vec<Definition>, AppError> {
+    let mut stmt = store
+        .connection()
+        .prepare(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index')
+               AND name NOT IN ('sqlite_sequence', 'sqlite_stat1', 'sqlite_stat4') ORDER BY type, name",
+        )
+        .map_err(|_| AppError::failed())?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(|_| AppError::failed())?;
+    rows.collect::<Result<_, _>>().map_err(|_| AppError::failed())
 }
 
 /// `(type, name)` of every object in the schema except the engine's own.
@@ -733,18 +764,25 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let used_recovery = contents.used_recovery;
     let (master, vault) = (contents.master, contents.vault);
     let from = staged.0.clone();
-    ctx.with_core(move |w| {
-        w.replace_database(&own, |session| {
+    // When the data was replaced but the service could not open its own handle on it afterwards, the import has still worked:
+    // the app is locked then, and the person unlocks with the new login.
+    let (replaced, _reopen_failed) = ctx.with_core(move |w| {
+        let (replaced, reopen) = w.replace_database_keeping_result(&own, |session| {
             // Locked (or the job cancelled) since the checks above: the data must not be replaced behind the lock screen.
             if own.is_cancelled() || session.is_unlocked() != unlocked {
                 return Err(kb_session::SessionError::new("job.cancelled", "The job was cancelled."));
             }
             session.replace_with_import(&from, next, master, vault, used_recovery)
-        })?
-        .map_err(session_error)
-    })??;
+        });
+        if replaced.is_ok() && reopen.is_some() {
+            w.settle_new_account();
+        }
+        (replaced, reopen)
+    })?;
+    replaced.map_err(session_error)?;
+    // The data is replaced. Nothing below may fail the call: the audit entry can't be written to a locked app.
     clear_picked(&data_dir);
-    audit(ctx, "transfer.import")?;
+    let _ = audit(ctx, "transfer.import");
     // The staged database has sync off: the place file and the outbox next to it are stale now. A join starts syncing from its
     // place on this computer instead (a failed join is shown as the sync problem; the import itself has worked).
     if joining {
@@ -752,7 +790,12 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     } else if reset.contains(&"sync") {
         sync.forget_leftovers(&data_dir);
     }
-    let status = ctx.with_core(|w| serde_json::to_value(w.session().status()))?.map_err(|_| AppError::failed())?;
+    // A reopen that failed has locked the app and cancelled this job, so the status cannot be asked: it is "locked" then.
+    let status = ctx
+        .with_core(|w| serde_json::to_value(w.session().status()))
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_else(|| json!({ "state": "locked" }));
     Ok(json!({ "status": status, "reset": reset }))
 }
 
@@ -867,6 +910,87 @@ mod tests {
             other.execute_script(sql).unwrap();
             assert_eq!(vet_staged(&other, dir.path()).unwrap_err().code, "transfer.corrupt", "{sql}");
         }
+    }
+
+    /// A fresh database at this version with `sql` run on it, closed and opened again as a staged copy is.
+    fn staged_with(dir: &Path, name: &str, sql: &str) -> Option<SqliteStore> {
+        let path = dir.join(name);
+        let key = DbKey::from_bytes(&[9; 32]);
+        let store = SqliteStore::open(&path, &key, OpenOptions { migrate: true }).unwrap();
+        store.execute_script(sql).unwrap();
+        drop(store);
+        SqliteStore::open(&path, &key, OpenOptions { migrate: false }).ok()
+    }
+
+    #[test]
+    fn a_table_or_index_that_is_not_one_this_version_makes_is_refused_down_to_its_definition() {
+        let dir = tempfile::tempdir().unwrap();
+        let cases = [
+            ("an index of the engine's own name with a definition", "CREATE UNIQUE INDEX idx_h ON accounts(length(name));
+              PRAGMA writable_schema = ON;
+              UPDATE sqlite_master SET name = 'sqlite_autoindex_accounts_9' WHERE name = 'idx_h';
+              PRAGMA writable_schema = OFF"),
+            ("a dropped UNIQUE", "DROP INDEX idx_goals_uid"),
+            ("an index that is a new one", "CREATE UNIQUE INDEX idx_extra ON accounts(length(name))"),
+            ("a foreign key with another action", "PRAGMA writable_schema = ON;
+              UPDATE sqlite_master SET sql = replace(sql, 'category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL', 'category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE') WHERE name = 'transactions';
+              PRAGMA writable_schema = OFF"),
+            ("an index with an expression that costs", "DROP INDEX idx_tx_category; CREATE INDEX idx_tx_category ON transactions(zeroblob(1000000000))"),
+            ("a CHECK that is gone", "PRAGMA writable_schema = ON;
+              UPDATE sqlite_master SET sql = replace(sql, 'CHECK (booking_date GLOB ''[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'')', '') WHERE name = 'transactions';
+              PRAGMA writable_schema = OFF"),
+        ];
+        for (n, (what, sql)) in cases.into_iter().enumerate() {
+            // A file that does not even open is refused too.
+            let Some(staged) = staged_with(dir.path(), &format!("hostile-{n}.db"), sql) else { continue };
+            let refused = vet_staged(&staged, dir.path()).err().map(|e| e.code);
+            assert_eq!(refused.as_deref(), Some("transfer.corrupt"), "{what}");
+        }
+    }
+
+    #[test]
+    fn the_statistics_and_counters_of_a_file_are_not_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let staged = staged_with(dir.path(), "stats.db", "INSERT INTO accounts (name) VALUES ('A'); ANALYZE").unwrap();
+        let count = |sql: &str| staged.connection().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        assert!(count("SELECT count(*) FROM sqlite_stat1") > 0);
+        vet_staged(&staged, dir.path()).unwrap();
+        assert_eq!(count("SELECT count(*) FROM sqlite_stat1"), 0);
+    }
+
+    #[test]
+    fn an_import_that_replaced_the_data_is_a_success_when_the_service_cannot_open_the_new_database_and_the_lock_screen_is_the_new_one() {
+        use crate::{block_on, AppService, CoreOptions, CoreService, FakeDesktop};
+        use kb_session::seal::FileSeal;
+        use std::sync::Arc;
+        let (out, a_dir, b_dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let file = out.path().join("a.finora");
+        let service = |dir: &Path, desktop: FakeDesktop| {
+            let mut options = CoreOptions::new(dir.to_path_buf());
+            options.seal = Box::new(FileSeal::new([3; 32]));
+            options.cost = Some(Argon2Cost { m: 64, t: 1, p: 1 });
+            options.desktop = Arc::new(desktop);
+            CoreService::open(options).unwrap()
+        };
+        let (a, b) =
+            (service(a_dir.path(), FakeDesktop::new(vec![Some(file.clone())])), service(b_dir.path(), FakeDesktop::new(vec![Some(file)])));
+        let call = |s: &CoreService, op: &str, input: Value| block_on(s.invoke(op, input));
+        call(&a, "auth.setup", json!({ "mode": "password", "password": "Tulip-Harbour-Lantern-48" })).unwrap();
+        call(&a, "transfer.export", json!({})).unwrap();
+        call(&b, "auth.setup", json!({ "mode": "password", "password": "Copper-Meadow-Ribbon-41" })).unwrap();
+        // What the lock screen of the next start would show for the book that is replaced.
+        crate::update_prefs_key(
+            &b_dir.path().join("prefs.json"),
+            "lastAuth",
+            Some(json!({ "mode": "device", "attempts": { "failed": 3 } })),
+        );
+        let token = call(&b, "transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+        crate::ops::FAIL_REOPEN.lock().unwrap().push(b_dir.path().to_path_buf());
+        let done = call(&b, "transfer.import", json!({ "token": token, "password": "Tulip-Harbour-Lantern-48" })).unwrap();
+        assert_eq!(done["status"]["state"], "locked");
+        let prefs: Value = serde_json::from_slice(&std::fs::read(b_dir.path().join("prefs.json")).unwrap()).unwrap();
+        assert_eq!((&prefs["lastAuth"]["mode"], &prefs["lastAuth"]["attempts"]["failed"]), (&json!("password"), &json!(0)));
+        assert_eq!(call(&b, "auth.unlock", json!({ "password": "Tulip-Harbour-Lantern-48" })).unwrap()["state"], "unlocked");
     }
 
     #[test]

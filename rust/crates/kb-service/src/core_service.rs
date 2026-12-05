@@ -749,9 +749,7 @@ impl Worker {
                     self.listeners.emit(AppEvent::Locked { reason: "user".into() });
                 }
                 crate::ops::clear_picked(&self.session.paths().data_dir);
-                // A new account: no wrong tries yet, and the next start's Lock screen is drawn from this one.
-                self.attempts = Attempts { failed: 0, last_failed_at: None };
-                self.remember_auth();
+                self.settle_new_account();
                 (result, None)
             }
             Err(e) => {
@@ -941,6 +939,13 @@ impl Worker {
         self.core.set_store(Some(store));
         self.core.set_unlocked(true);
         Ok(())
+    }
+
+    /// A new account is in place: no wrong tries yet, and the next start's Lock screen is drawn from this one. For a caller of
+    /// [`Worker::replace_database_keeping_result`] whose replacement worked but whose reopen did not (the app is locked then).
+    pub fn settle_new_account(&mut self) {
+        self.attempts = Attempts { failed: 0, last_failed_at: None };
+        self.remember_auth();
     }
 
     /// The facts the Lock screen of the next start is drawn from (`lastAuth` in prefs.json).

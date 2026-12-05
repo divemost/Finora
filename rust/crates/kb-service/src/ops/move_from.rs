@@ -289,14 +289,18 @@ fn move_from(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     // When the data was replaced but the service could not open its own handle on it afterwards, the move has still happened:
     // the app is locked then, and the person unlocks with the password they have.
     let (replaced, _reopen_failed) = ctx.with_core(move |w| {
-        w.replace_database_keeping_result(&own, |session| {
+        let (replaced, reopen) = w.replace_database_keeping_result(&own, |session| {
             // Locked (or the job cancelled) since the checks above: the data must not be replaced behind the lock screen.
             if own.is_cancelled() || session.is_unlocked() != unlocked {
                 return Err(kb_session::SessionError::new("job.cancelled", "The job was cancelled."));
             }
             // The sign-in was set just now, so it is not a recovery.
             session.replace_with_import(&from, next, master, vault, false)
-        })
+        });
+        if replaced.is_ok() && reopen.is_some() {
+            w.settle_new_account();
+        }
+        (replaced, reopen)
     })?;
     replaced.map_err(session_error)?;
 
