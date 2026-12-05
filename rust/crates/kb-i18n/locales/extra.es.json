@@ -129,7 +129,9 @@
     "backupPasswordRemoveTitle": "¿Quitar la contraseña de respaldo?",
     "backupPasswordRemoveBody": "Sin ella, solo {{name}} y tu clave de recuperación pueden abrir tus datos. Si {{name}} deja de funcionar, solo queda la clave de recuperación.",
     "backupPasswordCurrent": "Tu contraseña de respaldo, si {{name}} no funciona",
-    "backupPasswordRepeat": "Repite la contraseña de respaldo"
+    "backupPasswordRepeat": "Repite la contraseña de respaldo",
+    "warningNotices": "Mostrar avisos nuevos",
+    "warningNoticesHint": "Un mensaje breve en esta ventana cuando un presupuesto casi se ha gastado o un saldo podría quedar en negativo. Nunca una notificación del sistema. Los avisos se quedan en el resumen en cualquier caso."
   },
   "report": {
     "title": "Informe de problema",
@@ -169,5 +171,10 @@
     "deviceFailedReauth": "{{name}} no lo confirmó. Escribe arriba tu contraseña de respaldo o inténtalo de nuevo.",
     "ruleMet": "cumplida",
     "ruleNotMet": "aún no cumplida"
+  },
+  "notices": {
+    "show": "Mostrar",
+    "new_one": "1 aviso nuevo",
+    "new_other": "{{count}} avisos nuevos"
   }
 }

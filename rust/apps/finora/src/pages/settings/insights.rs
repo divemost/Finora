@@ -1,5 +1,5 @@
 //! Settings -> Insights: the switch for the tips on the Overview (the preference `insights`) and "Show hidden tips again"
-//! (`insights.restoreDismissed`).
+//! (`insights.restoreDismissed`), and the switch for new warnings (the setting `warningNotices`, see notices.rs).
 use super::appearance::refresh_overview;
 use super::transfer::call;
 use crate::app::{s, with, Ctl};
@@ -12,6 +12,7 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
     let st = ui.global::<InsightsState>();
     st.on_toggled(|on| with(|c| c.insights_toggled(on)));
     st.on_restore(|| with(|c| c.insights_restore()));
+    st.on_warnings_toggled(|on| with(|c| c.warnings_toggled(on)));
 }
 
 /// The page is opened: the preference and the assistant setting give the switch and the hint.
@@ -24,6 +25,7 @@ pub fn show(ctl: &Ctl, _ui: &App) {
     });
     call(ctl, "settings.get", json!({}), |c, ui, res| {
         if let Ok(settings) = res {
+            ui.global::<InsightsState>().set_warnings(settings["warningNotices"].as_bool().unwrap_or(true));
             c.show_insights_hint(ui, &settings);
         }
     });
@@ -50,6 +52,16 @@ impl Ctl {
             Err(e) => {
                 c.toast("error", c.error_shown(&e));
                 ui.global::<InsightsState>().set_enabled(!on);
+            }
+        });
+    }
+
+    /// The switch changed: the setting is saved; the change event makes the dot and the toasts follow.
+    fn warnings_toggled(self: &Rc<Self>, on: bool) {
+        call(self, "settings.update", json!({ "warningNotices": on }), move |c, ui, res| {
+            if let Err(e) = res {
+                c.toast("error", c.error_shown(&e));
+                ui.global::<InsightsState>().set_warnings(!on);
             }
         });
     }

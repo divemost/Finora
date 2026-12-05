@@ -260,6 +260,7 @@ fn an_import_drops_what_a_file_from_elsewhere_must_not_bring() {
         "assistantEnabled": true,
         "permissions": { "mode": "auto", "rules": {}, "mcpAlwaysAsk": false },
         "memoryEnabled": false,
+        "seenWarnings": ["budget:2026-11:3:over"],
     }));
     export(&a, &file);
 
@@ -277,6 +278,8 @@ fn an_import_drops_what_a_file_from_elsewhere_must_not_bring() {
     assert_eq!(b.setting("hideAccountNumbers"), true);
     assert_eq!(b.setting("memoryEnabled"), true);
     assert_eq!(b.setting("permissions")["mode"], "ask");
+    // Which warnings were seen belongs to this computer: a file cannot silence them.
+    assert_eq!(b.setting("seenWarnings"), json!([]));
 
     // With it on, the value in the file stays (here: on).
     let c = rig(PASSWORD_B, vec![Some(file.clone())]);
@@ -517,7 +520,11 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     wait_for("the first backup", || b.events().iter().any(|e| matches!(e, AppEvent::BackupCompleted { .. })));
     let first = names_in(&folder);
     assert_eq!(first, ["finora-backup-2026-11-14_100000.finora"]);
-    assert!(b.events().contains(&AppEvent::BackupCompleted { file: folder.join(&first[0]).to_string_lossy().into_owned() }));
+    assert!(b.events().contains(&AppEvent::BackupCompleted {
+        file: folder.join(&first[0]).to_string_lossy().into_owned(),
+        // The person switched it on: the screens say so. The ones that follow are the schedule's.
+        automatic: false
+    }));
     // The timers of the changes made so far (choosing the folder) run out first.
     std::thread::sleep(Duration::from_millis(300));
 
@@ -526,7 +533,7 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     b.account("Checking");
     b.call("transactions.delete", json!({ "ids": [999] })).unwrap();
     let second = folder.join("finora-backup-2026-11-14_100005.finora").to_string_lossy().into_owned();
-    wait_for("the backup after a change", || b.events().contains(&AppEvent::BackupCompleted { file: second.clone() }));
+    wait_for("the backup after a change", || b.events().contains(&AppEvent::BackupCompleted { file: second.clone(), automatic: true }));
     assert_eq!(names_in(&folder).len(), 2);
 
     // A change right before the lock is saved by the lock itself, and the timer of this login ends there.
@@ -542,6 +549,11 @@ fn automatic_backups_follow_changes_tell_the_screens_and_stop_on_lock() {
     call(&b.service, "auth.unlock", json!({ "password": PASSWORD_B })).unwrap();
     assert_eq!(b.setting("lastBackupAt"), "2026-11-14T10:00:10.000Z");
     assert_eq!(b.setting("lastBackupFile"), folder.join(&after_lock[2]).to_string_lossy().as_ref());
+    // The one made by the lock is the schedule's too.
+    let last = folder.join(&after_lock[2]).to_string_lossy().into_owned();
+    wait_for("the event of the backup before the lock", || {
+        b.events().contains(&AppEvent::BackupCompleted { file: last.clone(), automatic: true })
+    });
 }
 
 #[test]
@@ -557,8 +569,12 @@ fn a_backup_that_fails_says_so_without_naming_secrets() {
     std::fs::write(&folder, b"not a folder").unwrap();
     b.account("Checking");
     wait_for("the failure", || b.events().iter().any(|e| matches!(e, AppEvent::BackupFailed { .. })));
-    let message =
-        b.events().into_iter().find_map(|e| if let AppEvent::BackupFailed { message } = e { Some(message) } else { None }).unwrap();
+    let (code, message) = b
+        .events()
+        .into_iter()
+        .find_map(|e| if let AppEvent::BackupFailed { code, message } = e { Some((code, message)) } else { None })
+        .unwrap();
+    assert!(!code.is_empty());
     assert_eq!(message, "Something went wrong. Details are in the log.");
     assert!(!message.contains(PASSWORD_B) && !message.contains(folder.to_str().unwrap()));
 }

@@ -90,13 +90,14 @@ fn a_compacted_result_is_masked_and_never_holds_what_the_assistant_must_not_know
         "currency": "EUR", "hideAccountNumbers": true, "autoBackupFolder": "/home/jan/backups", "lastBackupFile": "/home/jan/backups/x.kbk",
         "aiBaseUrl": "http://192.168.1.9:1234/v1", "aiProvider": "custom-abc", "aiProviders": { "custom-abc": { "name": "Home", "baseUrl": "http://192.168.1.9:1234/v1" } },
         "aiChatModel": "m", "permissions": { "mode": "trust", "rules": {}, "mcpAlwaysAsk": false }, "assistantEnabled": true, "mcpEnabled": true,
-        "memoryEnabled": true, "pageContextEnabled": true, "aiInsightsConsent": null, "chatModel": "claude-sonnet-5-5", "note": format!("mail {MAIL}")
+        "memoryEnabled": true, "pageContextEnabled": true, "aiInsightsConsent": null, "chatModel": "claude-sonnet-5-5", "note": format!("mail {MAIL}"),
+        "warningNotices": false, "seenWarnings": ["budget:2026-11:3:over"]
     });
     let text = compact_result("settings.get", &settings, None);
     let v: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(v.as_object().unwrap().keys().collect::<Vec<_>>(), ["currency", "hideAccountNumbers", "note"]);
     shows_nothing_private(&text);
-    for hidden in ["192.168", "custom-abc", "backups", "trust", "assistantEnabled"] {
+    for hidden in ["192.168", "custom-abc", "backups", "trust", "assistantEnabled", "warningNotices", "seenWarnings", "budget:2026"] {
         assert!(!text.contains(hidden), "{hidden}");
     }
     // Other results are masked as well.
@@ -187,6 +188,8 @@ fn the_tools_are_the_operations_offered_to_the_assistant_and_nothing_else() {
     assert!(tools.iter().all(|t| !t.op.starts_with("assistant.") && !t.op.starts_with("auth.") && !t.op.starts_with("prefs.")));
     // Tools can read the settings (cut down) but not write them.
     assert!(op_for_tool("settings_get").is_some_and(|t| !t.mutates));
+    // So `warningNotices` stays the person's own switch: nothing the assistant can call writes a setting.
+    assert!(tools.iter().all(|t| t.op != "settings.update"));
     assert_eq!(op_for_tool("rules_create").unwrap().op, "rules.create");
     assert!(op_for_tool("rules.create").is_none());
 }

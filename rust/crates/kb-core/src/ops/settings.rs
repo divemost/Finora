@@ -2,7 +2,7 @@
 use super::{json, run};
 use crate::core::{Core, Done};
 use crate::error::AppResult;
-use crate::input::{is_none, optional, Currency, Empty};
+use crate::input::{is_none, optional, Currency, Empty, LenVec, Plain};
 use crate::settings::{get_settings, update_settings};
 use kb_db::Store;
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,12 @@ struct UpdateIn {
     hide_account_numbers: Option<bool>,
     #[serde(default, deserialize_with = "optional", skip_serializing_if = "is_none")]
     assistant_enabled: Option<bool>,
+    /// Whether new warnings show as a toast and a dot (the person's switch, not an assistant's).
+    #[serde(default, deserialize_with = "optional", skip_serializing_if = "is_none")]
+    warning_notices: Option<bool>,
+    /// The warnings the person has seen (`budget:<month>:<category>:<level>`, `balance:<account>:<until>`), written by the app.
+    #[serde(default, deserialize_with = "optional", skip_serializing_if = "is_none")]
+    seen_warnings: Option<LenVec<Plain<200>, 0, 200>>,
 }
 
 pub fn update<S: Store>(core: &Core<S>, raw: Value) -> AppResult<Done> {

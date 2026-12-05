@@ -160,7 +160,7 @@ impl BackupScheduler {
                 let zone = self.0.env.zone.clone();
                 let listeners = self.0.env.listeners.clone();
                 let spawned = std::thread::Builder::new().name("kb-backup-write".into()).spawn(move || match pending.write(&*zone) {
-                    Ok(file) => listeners.emit(AppEvent::BackupCompleted { file }),
+                    Ok(file) => listeners.emit(AppEvent::BackupCompleted { file, automatic: true }),
                     Err(e) => eprintln!("[backup] before lock failed: {}", e.code),
                 });
                 if let Ok(handle) = spawned {
@@ -195,7 +195,8 @@ impl BackupScheduler {
         let this = self.clone();
         let spawned = std::thread::Builder::new().name("kb-backup".into()).spawn(move || {
             if let Ok(Some(file)) = this.run(&Action::Daily) {
-                this.0.env.listeners.emit(AppEvent::BackupCompleted { file });
+                // The person switched automatic backups on: this first one is theirs, the screens say it was saved.
+                this.0.env.listeners.emit(AppEvent::BackupCompleted { file, automatic: false });
             }
         });
         drop(spawned);
@@ -231,7 +232,7 @@ impl BackupScheduler {
                 Err(())
             }
             Err(e) => {
-                env.listeners.emit(AppEvent::BackupFailed { message: e.message });
+                env.listeners.emit(AppEvent::BackupFailed { code: e.code, message: e.message });
                 Err(())
             }
         }
@@ -285,7 +286,7 @@ impl BackupScheduler {
             if let (Ok(Some(file)), true) = (done, state.generation == generation) {
                 state.dirty = false;
                 state.last_run = Some(Instant::now());
-                self.0.env.listeners.emit(AppEvent::BackupCompleted { file });
+                self.0.env.listeners.emit(AppEvent::BackupCompleted { file, automatic: true });
             }
         }
     }

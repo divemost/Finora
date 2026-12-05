@@ -180,7 +180,9 @@
     "backupPasswordRemoveTitle": "Supprimer le mot de passe de secours ?",
     "backupPasswordRemoveBody": "Sans lui, seuls {{name}} et votre clé de récupération peuvent ouvrir vos données. Si {{name}} ne fonctionne plus, il ne reste que la clé de récupération.",
     "backupPasswordCurrent": "Votre mot de passe de secours, si {{name}} ne fonctionne pas",
-    "backupPasswordRepeat": "Répétez le mot de passe de secours"
+    "backupPasswordRepeat": "Répétez le mot de passe de secours",
+    "warningNotices": "Afficher les nouvelles alertes",
+    "warningNoticesHint": "Un court message dans cette fenêtre quand un budget est presque épuisé ou qu’un solde risque de passer sous zéro. Jamais une notification du système. Les alertes restent de toute façon sur l’aperçu."
   },
   "report": {
     "title": "Rapport de problème",
@@ -220,5 +222,10 @@
     "deviceFailedReauth": "{{name}} n’a pas confirmé. Saisissez votre mot de passe de secours ci-dessus, ou réessayez.",
     "ruleMet": "respectée",
     "ruleNotMet": "pas encore respectée"
+  },
+  "notices": {
+    "show": "Afficher",
+    "new_one": "1 nouvelle alerte",
+    "new_other": "{{count}} nouvelles alertes"
   }
 }

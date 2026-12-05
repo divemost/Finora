@@ -32,11 +32,18 @@
     "auth_no_device": "{{name}} no está disponible en esta computadora."
   },
   "settings": {
-    "logHint": "Lo que pasó hace poco en esta computadora, sin datos personales. No se envía nada."
+    "logHint": "Lo que pasó hace poco en esta computadora, sin datos personales. No se envía nada.",
+    "warningNotices": "Mostrar avisos nuevos",
+    "warningNoticesHint": "Un mensaje breve en esta ventana cuando un presupuesto está por agotarse o un saldo podría quedar en negativo. Nunca una notificación del sistema. Los avisos se quedan en el resumen en cualquier caso."
   },
   "auth": {
     "codeHintImport": "El código de 6 dígitos de tu app de autenticación, el mismo que usas en la computadora de la que proviene este archivo.",
     "codeLost": "¿Perdiste el teléfono? Usa la clave de recuperación",
     "rememberComputer": "No pedir el código en esta computadora durante 30 días"
+  },
+  "notices": {
+    "show": "Mostrar",
+    "new_one": "1 aviso nuevo",
+    "new_other": "{{count}} avisos nuevos"
   }
 }

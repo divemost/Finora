@@ -433,9 +433,11 @@ export struct ToastItem {
     message: string,
 }
 
-// A toast with a button ("Deleted 3 transactions" + Undo). It stays 8 s, long enough to reach the button.
+// A toast with a button ("Deleted 3 transactions" + Undo). It stays 8 s, long enough to reach the button; an error or a warning
+// stays until it is closed.
 export struct ToastActionItem {
     id: int,
+    // "success" | "error" | "warning"
     tone: string,
     message: string,
     // The button's text.
@@ -462,8 +464,9 @@ component ToastCard inherits Elevated {
     property <bool> button-focus: false;
     property <bool> paused: area.has-hover || root.button-hover || root.button-focus;
     property <bool> finished: false;
-    // An error with a button stays until it is closed: there may not be time to reach the button.
-    property <bool> stays: root.tone == "error" && root.action != "";
+    // A toast with a button that is not a success (an error, a warning) stays until it is closed: there may not be time to reach
+    // the button.
+    property <bool> stays: root.tone != "success" && root.action != "";
 
     level: 3;
     height: row.preferred-height + 2px;
@@ -492,9 +495,9 @@ component ToastCard inherits Elevated {
             alignment: root.action != "" ? center : start;
             padding-top: root.action != "" ? 0px : 2px;
             Icon {
-                source: root.tone == "error" ? Icons.alert-circle : Icons.check-circle-2;
+                source: root.tone == "error" ? Icons.alert-circle : root.tone == "warning" ? Icons.triangle-exclamation-point : Icons.check-circle-2;
                 size: 16px;
-                tint: root.tone == "error" ? Theme.negative : Theme.accent;
+                tint: root.tone == "error" ? Theme.negative : root.tone == "warning" ? Theme.warning : Theme.accent;
             }
         }
         VerticalLayout {

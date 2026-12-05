@@ -425,6 +425,8 @@ fn the_assistant_itself_can_change_none_of_it() {
         json!({ "assistantEnabled": false }),
         json!({ "aiProvider": "mistral" }),
         json!({ "permissions": { "mode": "trust", "rules": {}, "mcpAlwaysAsk": false } }),
+        json!({ "warningNotices": false }),
+        json!({ "seenWarnings": ["budget:2026-11:3:over"] }),
     ] {
         assert!(block_on(rig.service.invoke_as(Actor::Assistant, "settings.update", input)).is_err());
     }

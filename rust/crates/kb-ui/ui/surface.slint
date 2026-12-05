@@ -50,6 +50,14 @@ export component CardHeader inherits Rectangle {
     }
 }
 
+// Moving the focus to the heading of the page that was just opened (a toast button took the person there): the app sets `pending`,
+// the PageHeader that shows takes the focus and clears it, and `title-focused` says it has it. The app clears `pending` again
+// when no header took it (a page without one).
+export global PageFocus {
+    in-out property <bool> pending: false;
+    in-out property <bool> title-focused: false;
+}
+
 // `mb-8 flex items-end justify-between gap-4`: serif 30px title (leading-tight, tracking -0.01em), muted subtitle 4px
 // below, an optional action (children) bottom-right. The 32px gap under the header is the caller's.
 export component PageHeader inherits Rectangle {
@@ -57,20 +65,39 @@ export component PageHeader inherits Rectangle {
     in property <string> subtitle;
     height: row.preferred-height;
 
+    // A moment after the page showed (a focus request made while it is being built is lost), the heading takes the request.
+    Timer {
+        interval: 50ms;
+        running: PageFocus.pending;
+        triggered => {
+            PageFocus.pending = false;
+            title-scope.focus();
+        }
+    }
+
     row := HorizontalLayout {
         spacing: 16px;
         VerticalLayout {
             spacing: 4px;
-            Text {
-                text: root.title;
-                font-family: Theme.serif;
-                font-size: Theme.fs-title;
-                font-weight: 500;
-                letter-spacing: -0.3px;
-                color: Theme.text;
-                vertical-alignment: center;
-                line-height-factor: Theme.lhf(self.font-size, Theme.lh-title);
+            // Focusable by the app only (not a tab stop), so the heading can be where the focus lands after a page change.
+            title-scope := FocusScope {
+                focus-on-tab-navigation: false;
                 accessible-role: text;
+                accessible-label: root.title;
+                changed has-focus => {
+                    PageFocus.title-focused = self.has-focus;
+                }
+                Text {
+                    text: root.title;
+                    font-family: Theme.serif;
+                    font-size: Theme.fs-title;
+                    font-weight: 500;
+                    letter-spacing: -0.3px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    line-height-factor: Theme.lhf(self.font-size, Theme.lh-title);
+                    accessible-role: none;
+                }
             }
             if root.subtitle != "": Label {
                 text: root.subtitle;

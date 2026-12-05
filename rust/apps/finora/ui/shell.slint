@@ -9,6 +9,10 @@ component NavItem inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> active;
+    // The accessible name when it is more than the text ("Overview, 2 new warnings").
+    in property <string> label;
+    // A small dot at the right end: something new is on this page (the count is in the name, not on the screen).
+    in property <bool> dot;
     callback clicked();
     height: 36px;
     border-radius: Theme.r-lg;
@@ -34,8 +38,17 @@ component NavItem inherits Rectangle {
             lh: Theme.lh-ui + 1.5px;
         }
     }
+    if root.dot: Rectangle {
+        x: parent.width - self.width - 14px;
+        y: (parent.height - self.height) / 2;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.warning;
+        accessible-role: none;
+    }
     tgt := PressTarget {
-        label: root.text;
+        label: root.label != "" ? root.label : root.text;
         description: root.active ? Tx.tr("nav.currentPage") : "";
         ring-radius: 10px;
         activated => {
@@ -56,6 +69,9 @@ export component Shell inherits Rectangle {
     // Room above the sidebar mark for macOS traffic lights drawn into the window (0 with a standard title bar).
     in property <length> sidebar-top: 0px;
     in property <string> version-text;
+    // The Overview item's accessible name ("Overview, 2 new warnings") and whether it shows the dot.
+    in property <string> overview-label;
+    in property <bool> overview-dot;
     // The room of a page: what is left of the window beside the sidebar, under the top bar and beside the assistant panel.
     out property <length> content-width: root.width - 224px - (root.assistant-open && root.assistant-enabled ? 340px : 0px);
     out property <length> content-height: root.height - 44px;
@@ -116,6 +132,8 @@ export component Shell inherits Rectangle {
                     alignment: start;
                     NavItem {
                         text: Tx.tr("nav.overview");
+                        label: root.overview-label;
+                        dot: root.overview-dot;
                         icon: Icons.layout-dashboard;
                         active: root.page == "overview";
                         clicked => {

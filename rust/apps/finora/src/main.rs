@@ -25,6 +25,7 @@ mod errors;
 mod format;
 mod loading;
 mod log;
+mod notices;
 mod pages;
 mod prefs;
 mod report;
@@ -302,6 +303,7 @@ fn run(args: &[String]) {
             })
             .is_ok()
     };
+    track_window_focus(&ui);
     ui.show().expect("show");
     *window.lock().unwrap_or_else(|e| e.into_inner()) = device::window_id(ui.window());
     log::mark("window shown (show() returned)");
@@ -368,6 +370,25 @@ fn shutdown(service: &dyn AppService) {
 
 fn ctl_get() -> Option<Rc<app::Ctl>> {
     app::current()
+}
+
+/// Tells the controller whether the window is in front (it has the keyboard focus and is not minimised): Slint has no property
+/// for that. New warnings only pop up as a toast then (notices.rs).
+fn track_window_focus(ui: &App) {
+    use slint::winit_030::winit::event::WindowEvent;
+    use slint::winit_030::{EventResult, WinitWindowAccessor};
+    let mut focused = false;
+    ui.window().on_winit_window_event(move |window, event| {
+        match event {
+            WindowEvent::Focused(now) => focused = *now,
+            WindowEvent::Resized(_) | WindowEvent::Occluded(_) => {}
+            _ => return EventResult::Propagate,
+        }
+        if let Some(ctl) = ctl_get() {
+            ctl.window_changed(focused, window.is_minimized());
+        }
+        EventResult::Propagate
+    });
 }
 
 fn first_frame(what: &str, exit: bool) {

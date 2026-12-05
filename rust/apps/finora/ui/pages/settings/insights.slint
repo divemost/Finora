@@ -5,17 +5,19 @@ import { SettingsCard, SettingsRow } from "appearance.slint";
 
 export global InsightsState {
     in-out property <bool> enabled: true;
+    // `warningNotices`: a short message and a dot for new warnings.
+    in-out property <bool> warnings: true;
     // The hint changes with the assistant: with it on, a summary can be sent when asked.
     in property <string> hint;
     callback toggled(bool);
     callback restore();
+    callback warnings-toggled(bool);
 }
 
 export component InsightsSection inherits SettingsCard {
     SettingsRow {
         label: Tx.tr("settings.insights");
         hint: InsightsState.hint;
-        last: true;
         Button {
             small: true;
             text: Tx.tr("settings.insightsRestore");
@@ -28,6 +30,18 @@ export component InsightsSection inherits SettingsCard {
             checked <=> InsightsState.enabled;
             toggled(on) => {
                 InsightsState.toggled(on);
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("settings.warningNotices");
+        hint: Tx.tr("settings.warningNoticesHint");
+        last: true;
+        Switch {
+            label: Tx.tr("settings.warningNotices");
+            checked <=> InsightsState.warnings;
+            toggled(on) => {
+                InsightsState.warnings-toggled(on);
             }
         }
     }

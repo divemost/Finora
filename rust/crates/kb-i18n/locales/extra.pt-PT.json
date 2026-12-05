@@ -129,7 +129,9 @@
     "backupPasswordRemoveTitle": "Remover a palavra-passe de reserva?",
     "backupPasswordRemoveBody": "Sem ela, só {{name}} e a sua chave de recuperação podem abrir os seus dados. Se {{name}} deixar de funcionar, só resta a chave de recuperação.",
     "backupPasswordCurrent": "A sua palavra-passe de reserva, se {{name}} não funcionar",
-    "backupPasswordRepeat": "Repita a palavra-passe de reserva"
+    "backupPasswordRepeat": "Repita a palavra-passe de reserva",
+    "warningNotices": "Mostrar avisos novos",
+    "warningNoticesHint": "Uma mensagem breve nesta janela quando um orçamento está quase gasto ou um saldo pode ficar negativo. Nunca uma notificação do sistema. Os avisos ficam sempre no resumo."
   },
   "report": {
     "title": "Relatório de problema",
@@ -169,5 +171,10 @@
     "deviceFailedReauth": "{{name}} não confirmou. Escreva acima a sua palavra-passe de reserva ou tente novamente.",
     "ruleMet": "cumprida",
     "ruleNotMet": "ainda não cumprida"
+  },
+  "notices": {
+    "show": "Mostrar",
+    "new_one": "1 aviso novo",
+    "new_other": "{{count}} avisos novos"
   }
 }

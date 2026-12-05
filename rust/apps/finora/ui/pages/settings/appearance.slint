@@ -10,7 +10,7 @@ export component SettingsCard inherits Card {
     height: col.preferred-height + 2px;
     col := VerticalLayout {
         padding: 1px;
-        CardHeader {
+        if root.title != "": CardHeader {
             title: root.title;
             description: root.description;
         }
