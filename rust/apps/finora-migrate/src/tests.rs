@@ -1,8 +1,6 @@
 //! Tests drive `cli::run` with invented files and secrets on `Lines`. The old files are made with the Kasboek names of
 //! `legacy.rs` and a cheap Argon2 cost, so they are real exports of the old format.
 use crate::cli::{run, Failure, Options};
-use crate::convert::{self, iso, Refusal};
-use crate::legacy::KASBOEK;
 use crate::output::{self, OutputError};
 use crate::prompt::{Lines, Prompter};
 use kb_crypto::format::FINORA;
@@ -15,6 +13,7 @@ use kb_crypto::transfer::{
 };
 use kb_crypto::vault::Vault;
 use kb_db::{DbKey, OpenOptions, SqliteStore, Store};
+use kb_legacy::{convert, Refusal, KASBOEK};
 use std::path::{Path, PathBuf};
 
 const CHEAP: Argon2Cost = Argon2Cost { m: 64, t: 1, p: 1 };
@@ -353,14 +352,6 @@ fn writing_never_replaces_a_file_and_leaves_no_partial_file() {
 fn the_default_name_is_the_old_name_with_the_new_extension() {
     assert_eq!(output::default_output(Path::new("/a/b/Mijn kas.kasboek")), PathBuf::from("/a/b/Mijn kas.finora"));
     assert_eq!(output::default_output(Path::new("backup")), PathBuf::from("backup.finora"));
-}
-
-#[test]
-fn iso_matches_to_iso_string() {
-    assert_eq!(iso(0), "1970-01-01T00:00:00.000Z");
-    assert_eq!(iso(1_709_164_800_000 + 3_723_004), "2024-02-29T01:02:03.004Z");
-    assert_eq!(iso(1_767_225_599_999), "2025-12-31T23:59:59.999Z");
-    assert_eq!(iso(-1), "1969-12-31T23:59:59.999Z");
 }
 
 #[test]

@@ -1501,10 +1501,10 @@ version = "0.1.0"
 dependencies = [
  "kb-crypto",
  "kb-db",
+ "kb-legacy",
  "kb-rules",
  "rpassword",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "zeroize",
@@ -2965,6 +2965,19 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "unicode-normalization",
+]
+
+[[package]]
+name = "kb-legacy"
+version = "0.0.0"
+dependencies = [
+ "kb-crypto",
+ "kb-db",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "zeroize",
 ]
 
 [[package]]
