@@ -1,8 +1,8 @@
 //! Offscreen screenshots of the screens (software renderer, no windowing system): `finora shot <screen> <light|dark> out.png`.
 //! The same controller and data as the real window; the screens are put in place synchronously.
 use crate::{
-    app, arg, flag, pages, pick_service, prefs::Prefs, service_from, today_from, view, App, DateCheck, Kind, Lock, Rules, SettingsState,
-    SetupState,
+    app, arg, flag, pages, pick_service, prefs::Prefs, service_from, today_from, view, App, DateCheck, Kind, Lock, MoveState, Rules,
+    SettingsState, SetupState,
 };
 use kb_service::LoadStep;
 use kb_ui::shot;
@@ -132,6 +132,51 @@ pub fn run(args: &[String]) -> i32 {
                 ctl.show_recovery(&ui, "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789");
                 setup.set_step("recovery".into());
             }
+        }
+        "move-how" | "move-open" | "move-busy" | "move-key" | "move-done" => {
+            ctl.show_setup(&ui, &json!({ "device": "windows-hello", "keyProtection": "os", "deviceChecking": false }));
+            ui.global::<SetupState>().set_move_found(true);
+            ui.global::<SetupState>().set_step("move".into());
+            let st = ui.global::<MoveState>();
+            st.set_safety_folder(true);
+            let step = screen.trim_start_matches("move-");
+            st.set_step(step.into());
+            let cat = &ctl.cat;
+            match step {
+                "open" | "busy" => {
+                    st.set_file_name(format!("export-2026-11-10_143012.{}", kb_legacy::EXTENSION).into());
+                    st.set_file_info(
+                        cat.tv("move.fileInfo", &[("kind", &cat.t("transfer.kindExport")), ("date", "10 Nov 2026, 14:30")]).into(),
+                    );
+                    st.set_old_warning(cat.tn("move.oldFile", Some(5), &[]).into());
+                    st.set_two_factor(true);
+                    st.set_has_password(true);
+                    st.set_busy_text(cat.t("move.checking").into());
+                    st.set_busy_value(2.0 / 3.0);
+                }
+                "key" => ctl.show_recovery(&ui, "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789"),
+                "done" => {
+                    st.set_done_body(
+                        cat.tv(
+                            "move.doneBody",
+                            &[
+                                ("transactions", &cat.tn("move.countTransactions", Some(1284), &[])),
+                                ("accounts", &cat.tn("move.countAccounts", Some(4), &[])),
+                            ],
+                        )
+                        .into(),
+                    );
+                    let notes = [cat.t("move.doneTwoFactor"), cat.t("move.doneKasboek")];
+                    st.set_done_notes(slint::ModelRc::new(slint::VecModel::from(
+                        notes.into_iter().map(slint::SharedString::from).collect::<Vec<_>>(),
+                    )));
+                }
+                _ => {}
+            }
+        }
+        "lock-move" => {
+            ctl.show_lock(&ui, &status("password", None));
+            ui.global::<Lock>().set_move_link(true);
         }
         "setup-twofactor" => {
             ctl.show_setup(&ui, &json!({ "device": "windows-hello", "keyProtection": "os", "deviceChecking": false }));

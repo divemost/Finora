@@ -7,6 +7,7 @@ import { StrengthMeter } from "../../parts.slint";
 import { RuleRow } from "../../state.slint";
 import { SettingsCard, SettingsRow } from "appearance.slint";
 import { MemoryDialogs } from "memory.slint";
+import { MoveState, MoveDialog } from "../../move.slint";
 
 export global TransferState {
     in-out property <bool> dialog-open: false;
@@ -281,6 +282,10 @@ export component DataDialogs inherits Rectangle {
         width: parent.width;
         height: parent.height;
     }
+    if MoveState.dialog-open: MoveDialog {
+        width: parent.width;
+        height: parent.height;
+    }
     MemoryDialogs {
         width: parent.width;
         height: parent.height;
@@ -308,7 +313,6 @@ export component TransferSection inherits SettingsCard {
     SettingsRow {
         label: Tx.tr("transfer.import");
         hint: Tx.tr("transfer.importHint");
-        last: true;
         Button {
             small: true;
             has-icon: true;
@@ -316,6 +320,20 @@ export component TransferSection inherits SettingsCard {
             text: Tx.tr("transfer.importButton");
             clicked => {
                 TransferState.import-open();
+            }
+        }
+    }
+    SettingsRow {
+        label: Tx.tr("move.settingsLabel");
+        hint: Tx.tr("move.settingsHint");
+        last: true;
+        Button {
+            small: true;
+            has-icon: true;
+            icon: Icons.folder-input;
+            text: Tx.tr("move.settingsButton");
+            clicked => {
+                MoveState.open();
             }
         }
     }

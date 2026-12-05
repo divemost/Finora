@@ -17,9 +17,16 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Whether a line other than a comment line has the name.
+/// Keys of the texts that name the old app as the source of a move (their names are the spec's; the texts themselves live in
+/// the locale files, which are not scanned).
+const TEXT_KEYS: [&str; 3] = ["move.noKasboek", "move.doneKasboek", "move.err.notKasboek"];
+
+/// Whether a line other than a comment line has the name (the keys above don't count).
 fn names_the_old_app(source: &str) -> bool {
-    source.lines().any(|line| !line.trim_start().starts_with("//") && line.to_lowercase().contains("kasboek"))
+    source.lines().any(|line| {
+        let code = TEXT_KEYS.iter().fold(line.to_owned(), |l, key| l.replace(key, ""));
+        !line.trim_start().starts_with("//") && code.to_lowercase().contains("kasboek")
+    })
 }
 
 #[test]

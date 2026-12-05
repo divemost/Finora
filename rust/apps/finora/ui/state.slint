@@ -29,6 +29,10 @@ export global Lock {
     in property <bool> use-password;
     in-out property <string> password;
     in-out property <string> code;
+    // The old app is on this computer and nothing was moved yet: the lock screen offers its link.
+    in property <bool> move-link: false;
+    // The person chose to move after unlocking: the unlock card says so, and the dialog opens after the unlock.
+    in-out property <bool> move-pending: false;
     callback unlock(string, string, bool);
     // The person chose the backup password (true) or the device (false).
     callback choose-password(bool);
@@ -51,9 +55,13 @@ export global SetupState {
     in property <[RuleRow]> rules;
     in-out property <string> password-a;
     in-out property <string> password-b;
+    // The old app is on this computer: moving from it comes first.
+    in property <bool> move-found: false;
     callback password-edited(string);
     callback create-password(string);
     callback create-device();
+    callback move-clicked();
+    callback import-clicked();
     callback finished();
 }
 

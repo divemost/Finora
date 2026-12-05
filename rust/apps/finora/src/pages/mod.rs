@@ -12,6 +12,7 @@ pub mod assistant;
 pub mod budgets;
 pub mod goals;
 pub mod import;
+pub mod r#move;
 
 pub mod recurring;
 pub mod settings;
@@ -33,6 +34,7 @@ pub fn wire_all(ctl: &Rc<Ctl>, ui: &App) {
     settings::wire(ctl, ui);
     assistant::wire(ctl, ui);
     welcome::wire(ctl, ui);
+    r#move::wire(ctl, ui);
 }
 
 /// A page is opened (`ShellState.page` names it; "assistant" and "welcome" are the panel and the welcome screen). The
@@ -72,6 +74,7 @@ pub fn on_data_changed(ctl: &Rc<Ctl>, ui: &App) {
 pub fn on_lock(ctl: &Ctl, ui: &App) {
     settings::on_lock(ctl, ui);
     assistant::on_lock(ctl, ui);
+    r#move::on_lock(ctl, ui);
 }
 
 /// The heading of the placeholder of a page that is not ported yet.

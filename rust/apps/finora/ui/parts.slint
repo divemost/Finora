@@ -1,6 +1,6 @@
 // Pieces the auth screens and the shell share, built from kb-ui: AuthLayout and AuthCard (pages/auth/AuthLayout.tsx),
 // link text, the Finora mark, hold-to-show eye, choice cards, the strength meter.
-import { Theme, Icons, Icon, Label, PressTarget, Elevated, Scrollbar, FocusAt } from "@kb-ui";
+import { Theme, Icons, Icon, Label, PressTarget, Elevated, Scrollbar, FocusAt, ProgressBar, Button } from "@kb-ui";
 import { Tx } from "tx.slint";
 
 export struct RuleRow {
@@ -101,6 +101,8 @@ export component AuthLayout inherits Rectangle {
 export component AuthCard inherits Rectangle {
     in property <string> title;
     in property <string> body;
+    // The title changes with the step of a task (the loading view): a screen reader reads it out as it changes.
+    in property <bool> title-live: false;
     background: Theme.surface;
     border-radius: Theme.r-xl;
     border-width: 1px;
@@ -117,6 +119,7 @@ export component AuthCard inherits Rectangle {
             font-size: 22px;
             lh: 27.5px;
             accessible-role: AccessibleRole.text;
+            accessible-live-region: root.title-live ? polite : off;
         }
         if root.body != "": Rectangle {
             height: 6px;
@@ -136,6 +139,42 @@ export component AuthCard inherits Rectangle {
     }
 }
 
+// A button as wide as its column.
+export component Wide inherits Rectangle {
+    height: 36px;
+    @children
+}
+
+// The card of the loading view: the name of the current step and a bar that moves only when the work reports progress. With
+// `cancel-text` the task can be stopped (until `cancel-enabled` goes off, when it no longer can).
+export component LoadingCard inherits AuthCard {
+    in property <string> step-text;
+    in property <float> value;
+    in property <string> cancel-text;
+    in property <bool> cancel-enabled: true;
+    callback cancel();
+    title: root.step-text;
+    title-live: true;
+    accessible-role: none;
+    ProgressBar {
+        value: root.value;
+        label: root.step-text;
+    }
+    if root.cancel-text != "": Rectangle {
+        height: 20px;
+    }
+    if root.cancel-text != "": Wide {
+        Button {
+            width: parent.width;
+            text: root.cancel-text;
+            enabled: root.cancel-enabled;
+            clicked => {
+                root.cancel();
+            }
+        }
+    }
+}
+
 // A text button (`font-medium text-accent hover:underline`, or muted that turns red). Tab, Space/Enter and Invoke work.
 // The button is as wide as its text, at most the width of the space it is given, and wraps to more lines after that (the
 // space around it does nothing; `end` puts it at the right). Slint's Text has no underline: a hovered link gets a 1px line
@@ -147,13 +186,15 @@ export component LinkText inherits Rectangle {
     in property <int> weight: 500;
     in property <length> size: Theme.fs-ui;
     in property <bool> end: false;
+    // In the middle of the space it is given (a link under a card).
+    in property <bool> center: false;
     in property <string> simulate;
     callback clicked();
     property <int> lines: max(1, round(label.preferred-height / Theme.lh-ui));
     height: root.lines * Theme.lh-ui;
 
     box := Rectangle {
-        x: root.end ? parent.width - self.width : 0px;
+        x: root.end ? parent.width - self.width : root.center ? (parent.width - self.width) / 2 : 0px;
         width: min(label.preferred-width, parent.width);
         label := Label {
             width: parent.width;
@@ -163,6 +204,7 @@ export component LinkText inherits Rectangle {
             font-weight: root.weight;
             lh: Theme.lh-ui;
             color: tgt.hovered ? root.hover-tint : root.tint;
+            horizontal-alignment: root.center ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
             wrap: word-wrap;
             accessible-role: none;
         }
@@ -237,6 +279,8 @@ export component Choice inherits Rectangle {
     in property <string> title;
     in property <string> body;
     in property <string> note;
+    // The note is a warning (why the choice is off), or a plain hint.
+    in property <color> note-tint: Theme.warning;
     in property <bool> enabled: true;
     callback clicked();
     background: Theme.surface;
@@ -285,14 +329,14 @@ export component Choice inherits Rectangle {
                 text: root.note;
                 font-size: Theme.fs-xs;
                 lh: Theme.lh-xs;
-                color: Theme.warning;
+                color: root.note-tint;
                 wrap: word-wrap;
             }
         }
     }
     tgt := PressTarget {
         label: root.title;
-        description: root.body;
+        description: root.note != "" ? root.body + " " + root.note : root.body;
         enabled: root.enabled;
         ring-radius: 14px;
         activated => {

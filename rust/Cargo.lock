@@ -1474,6 +1474,7 @@ dependencies = [
  "kb-crypto",
  "kb-db",
  "kb-i18n",
+ "kb-legacy",
  "kb-pdf",
  "kb-rules",
  "kb-service",

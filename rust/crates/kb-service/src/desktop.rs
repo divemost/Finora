@@ -73,6 +73,11 @@ impl FakeDesktop {
         Self { answers: Mutex::new(answers.into()), calls: Mutex::new(Vec::new()) }
     }
 
+    /// Adds answers for the dialogs that follow (a test that makes its files after the service).
+    pub fn answer_next(&self, answers: Vec<Option<PathBuf>>) {
+        self.answers.lock().unwrap_or_else(|e| e.into_inner()).extend(answers);
+    }
+
     /// Every call so far, in order.
     pub fn calls(&self) -> Vec<DesktopCall> {
         self.calls.lock().unwrap_or_else(|e| e.into_inner()).clone()

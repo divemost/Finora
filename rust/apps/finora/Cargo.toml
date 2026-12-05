@@ -11,6 +11,7 @@ build = "build.rs"
 [dependencies]
 kb-assistant.workspace = true
 kb-core.workspace = true
+kb-legacy.workspace = true
 kb-i18n = { path = "../../crates/kb-i18n" }
 kb-pdf.workspace = true
 kb-rules = { path = "../../crates/kb-rules" }
@@ -21,7 +22,7 @@ qrcode = { version = "0.15", default-features = false }
 # The system's file dialogs: the XDG portal on Linux (no GTK), the native ones elsewhere. MIT.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 serde_json.workspace = true
-zeroize = { workspace = true, optional = true }
+zeroize.workspace = true
 # `~1.19`: `unstable-winit-030` (the window's focus, see `track_window_focus` in main.rs) may change in a minor release; slint has no
 # public property for whether the window is active.
 slint = { version = "~1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
@@ -45,7 +46,7 @@ slint-build = "1.19"
 # `dev-start`: the hidden development start flags (`--fake-device`, `--demo-setup`). Off in release builds; the start-up
 # test (tools/startup-test-core.sh, CI) builds with it.
 [features]
-dev-start = ["dep:zeroize"]
+dev-start = []
 
 [dev-dependencies]
 flate2.workspace = true

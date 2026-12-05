@@ -1,0 +1,621 @@
+// Move from Kasboek, and the import of a file of this app on the first screen: the steps and their state. The same steps are drawn
+// twice: as cards of the Setup screen (`MoveSteps`, first start) and as dialogs over Settings (`MoveDialog`). Rust only talks to
+// `MoveState`. Steps: "how" (M1: make an export, choose the file), "open" (M2: its login details), "busy" (the move runs), "key"
+// (M3: the new recovery key) and "done" (M4). All words come from `Tx`; the old app is named only as the source.
+import { Theme, Label, Button, Field, Input, PasswordInput, CodeInput, FormDialog, Modal, PressTarget, ErrorReport, ReportLink } from "@kb-ui";
+import { Tx } from "tx.slint";
+import { AuthCard, LinkText, StrengthMeter, Wide, LoadingCard, RuleRow } from "parts.slint";
+import { RecoveryPanel } from "panels.slint";
+import { Recovery } from "state.slint";
+
+export global MoveState {
+    // The dialog over Settings is open (the first start has no dialog: the Setup screen draws the steps).
+    in-out property <bool> dialog-open: false;
+    // "how" | "open" | "busy" | "key" | "done"
+    in property <string> step: "how";
+    // "legacy" (a file of the old app) | "finora" (a file of this app: a normal import).
+    in property <string> format: "legacy";
+    // The dialog over Settings: what is here is replaced (a first start has nothing to replace).
+    in property <bool> replacing: false;
+    // The old app left a folder of safety copies on this computer.
+    in property <bool> safety-folder: false;
+    in-out property <bool> safety-open: false;
+    // The file dialog is open.
+    in property <bool> picking: false;
+    in property <string> file-name;
+    in property <string> file-info;
+    // The file is older than a day: the warning.
+    in property <string> old-warning;
+    // The file was made without a password: only its recovery key opens it.
+    in property <bool> device-file: false;
+    in property <bool> has-password: true;
+    in property <bool> two-factor: false;
+    // A new password is asked for (the file needs one here, or the one it has is not allowed).
+    in property <bool> needs-new: false;
+    in property <string> new-note;
+    in property <bool> use-recovery: false;
+    in-out property <string> password;
+    in-out property <string> code;
+    in-out property <string> recovery-key;
+    in-out property <string> new-a;
+    in-out property <string> new-b;
+    in property <int> strength;
+    in property <string> strength-text;
+    in property <[RuleRow]> rules;
+    in property <bool> can-submit: false;
+    // The file cannot be used (not an export, damaged, too new, too costly, gone): the person chooses another one.
+    in property <bool> file-error: false;
+    in property <string> error;
+    // Counts up after an answer: the first field takes the focus.
+    in property <int> focus-first: 0;
+    in property <string> busy-text;
+    in property <float> busy-value;
+    // The move can still be stopped (until the data is replaced).
+    in property <bool> can-cancel: true;
+    in property <string> done-body;
+    in property <[string]> done-notes;
+    // Settings, the Get started link and the lock screen open the dialog.
+    callback open();
+    // The file dialog; true: starting in the folder of the old app's safety copies.
+    callback choose(bool);
+    callback fields-edited();
+    callback new-password-edited(string);
+    callback toggle-recovery();
+    callback submit();
+    // Stops the move that runs, else closes the dialog (a first start: back to the choice).
+    callback cancel();
+    // Back to the step before (a first start).
+    callback back();
+    // M4: on to the Overview.
+    callback finish();
+}
+
+// The warning of the import dialog: `rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning`.
+component Warning inherits Rectangle {
+    in property <string> text;
+    height: lbl.preferred-height + 16px;
+    border-radius: Theme.r-lg;
+    background: Theme.warning-soft;
+    lbl := Label {
+        x: 12px;
+        y: 8px;
+        width: parent.width - 24px;
+        text: root.text;
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.warning;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+component Plain inherits Label {
+    font-size: Theme.fs-ui;
+    lh: Theme.lh-ui;
+    color: Theme.muted;
+    wrap: word-wrap;
+    accessible-role: AccessibleRole.text;
+}
+
+// A line that opens and closes what is under it; a screen reader hears whether it is open.
+component Disclosure inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> open: false;
+    property <int> lines: max(1, round(lbl.preferred-height / Theme.lh-ui));
+    height: root.lines * Theme.lh-ui;
+    lbl := Label {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-size: Theme.fs-ui;
+        font-weight: 500;
+        lh: Theme.lh-ui;
+        color: tgt.hovered ? Theme.accent-hover : Theme.accent;
+        wrap: word-wrap;
+        accessible-role: none;
+    }
+    tgt := PressTarget {
+        label: root.text;
+        accessible-expanded: root.open;
+        ring-radius: 8px;
+        activated => {
+            root.open = !root.open;
+        }
+    }
+}
+
+// M1 without its title and its button: the four steps in the old app, the note, and where to look when it is gone.
+component HowBody inherits VerticalLayout {
+    spacing: 12px;
+    VerticalLayout {
+        spacing: 4px;
+        for key in ["move.step1", "move.step2", "move.step3", "move.step4"]: Label {
+            text: Tx.tr(key);
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+    Label {
+        text: Tx.tr("move.backupNote");
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    if MoveState.safety-folder: Disclosure {
+        text: Tx.tr("move.noKasboek");
+        open <=> MoveState.safety-open;
+    }
+    if MoveState.safety-folder && MoveState.safety-open: VerticalLayout {
+        spacing: 8px;
+        Label {
+            text: Tx.tr("move.safetyCopies");
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                variant: "ghost";
+                small: true;
+                text: Tx.tr("move.chooseSafety");
+                enabled: !MoveState.picking;
+                clicked => {
+                    MoveState.choose(true);
+                }
+            }
+        }
+    }
+}
+
+// M2 without its title and its button: the file, how old it is, the login details it was made with, the new password when one
+// is needed, and what the move does to what is here.
+component OpenBody inherits VerticalLayout {
+    spacing: 16px;
+    property <bool> legacy: MoveState.format == "legacy";
+    property <bool> busy: MoveState.step == "busy";
+    VerticalLayout {
+        spacing: 2px;
+        Label {
+            text: MoveState.file-name;
+            font-size: Theme.fs-ui;
+            font-weight: 500;
+            lh: Theme.lh-ui;
+            overflow: elide;
+            accessible-role: AccessibleRole.text;
+        }
+        Label {
+            text: MoveState.file-info;
+            font-size: Theme.fs-ui;
+            lh: Theme.lh-ui;
+            color: Theme.muted;
+            accessible-role: AccessibleRole.text;
+        }
+    }
+    if MoveState.old-warning != "": Label {
+        text: MoveState.old-warning;
+        font-size: Theme.fs-ui;
+        lh: Theme.lh-ui;
+        color: Theme.warning;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+        accessible-live-region: polite;
+    }
+    if !MoveState.file-error && MoveState.device-file: Plain {
+        text: Tx.tr("move.deviceFile");
+    }
+    if !MoveState.file-error && MoveState.use-recovery: Field {
+        label: root.legacy ? Tx.tr("move.recoveryKey") : Tx.tr("auth.recoveryKey");
+        Input {
+            text <=> MoveState.recovery-key;
+            label: root.legacy ? Tx.tr("move.recoveryKey") : Tx.tr("auth.recoveryKey");
+            placeholder: "XXXX-XXXX-XXXX-…";
+            numeric: true;
+            enabled: !root.busy;
+            focus-seq: MoveState.focus-first;
+            init => {
+                self.focus();
+            }
+            edited(t) => {
+                MoveState.fields-edited();
+            }
+        }
+    }
+    if !MoveState.file-error && !MoveState.use-recovery: Field {
+        label: root.legacy ? Tx.tr("move.password") : Tx.tr("auth.password");
+        PasswordInput {
+            text <=> MoveState.password;
+            label: root.legacy ? Tx.tr("move.password") : Tx.tr("auth.password");
+            eye-label: Tx.tr("auth.holdToShowPassword");
+            enabled: !root.busy;
+            focus-seq: MoveState.focus-first;
+            init => {
+                self.focus();
+            }
+            edited(t) => {
+                MoveState.fields-edited();
+            }
+            accepted(t) => {
+                if (MoveState.can-submit) {
+                    MoveState.submit();
+                }
+            }
+        }
+    }
+    if !MoveState.file-error && !MoveState.use-recovery && MoveState.two-factor: Field {
+        label: Tx.tr("auth.code");
+        CodeInput {
+            text <=> MoveState.code;
+            label: Tx.tr("auth.code");
+            description: root.legacy ? Tx.tr("move.codeHint") : Tx.tr("auth.codeHintImport");
+            enabled: !root.busy;
+            edited(t) => {
+                MoveState.fields-edited();
+            }
+            accepted(t) => {
+                if (MoveState.can-submit) {
+                    MoveState.submit();
+                }
+            }
+        }
+    }
+    if !MoveState.file-error && !MoveState.use-recovery && MoveState.two-factor: Label {
+        text: root.legacy ? Tx.tr("move.codeHint") : Tx.tr("auth.codeHintImport");
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.none;
+    }
+    if !MoveState.file-error && MoveState.has-password: LinkText {
+        text: MoveState.use-recovery ? Tx.tr("auth.usePasswordInstead") : Tx.tr("auth.useRecoveryInstead");
+        weight: 400;
+        size: Theme.fs-xs;
+        clicked => {
+            if (!root.busy) {
+                MoveState.toggle-recovery();
+            }
+        }
+    }
+    if !MoveState.file-error && MoveState.needs-new: new-password := VerticalLayout {
+        spacing: 12px;
+        property <string> mismatch: MoveState.new-b != "" && MoveState.new-a != MoveState.new-b ? Tx.tr("auth.passwordMismatch") : "";
+        if MoveState.new-note != "": Plain {
+            text: MoveState.new-note;
+        }
+        Field {
+            label: Tx.tr("auth.newPassword");
+            PasswordInput {
+                text <=> MoveState.new-a;
+                label: Tx.tr("auth.newPassword");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                enabled: !root.busy;
+                edited(t) => {
+                    MoveState.new-password-edited(t);
+                }
+            }
+        }
+        StrengthMeter {
+            strength: MoveState.strength;
+            has-text: MoveState.new-a != "";
+            text: MoveState.strength-text;
+            rules: MoveState.rules;
+        }
+        Field {
+            label: Tx.tr("auth.repeatPassword");
+            error: new-password.mismatch;
+            PasswordInput {
+                text <=> MoveState.new-b;
+                label: Tx.tr("auth.repeatPassword");
+                eye-label: Tx.tr("auth.holdToShowPassword");
+                description: new-password.mismatch;
+                invalid: new-password.mismatch != "";
+                enabled: !root.busy;
+                edited(t) => {
+                    MoveState.fields-edited();
+                }
+                accepted(t) => {
+                    if (MoveState.can-submit) {
+                        MoveState.submit();
+                    }
+                }
+            }
+        }
+    }
+    // The dialog replaces what is here and says so; the first start only says what stays the same.
+    if !MoveState.file-error && MoveState.replacing: Warning {
+        text: root.legacy ? Tx.tr("move.replaceWarning") : Tx.tr("transfer.replaceWarning");
+    }
+    if !MoveState.file-error && !MoveState.replacing && root.legacy && !MoveState.use-recovery && !MoveState.needs-new: Label {
+        text: Tx.tr("move.keepsPassword");
+        font-size: Theme.fs-xs;
+        lh: Theme.lh-xs;
+        color: Theme.muted;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+// M4 without its title and its button: what came over, and what to know now.
+component DoneBody inherits VerticalLayout {
+    spacing: 12px;
+    Plain {
+        text: MoveState.done-body;
+    }
+    for note in MoveState.done-notes: Plain {
+        text: note;
+    }
+}
+
+// The first start: the steps as cards, inside the Setup screen.
+export component MoveSteps inherits VerticalLayout {
+    // Back to the choice of how to start.
+    callback leave();
+    property <bool> legacy: MoveState.format == "legacy";
+    if MoveState.step == "how": VerticalLayout {
+        LinkText {
+            text: Tx.tr("auth.back");
+            tint: Theme.muted;
+            hover-tint: Theme.text;
+            weight: 400;
+            clicked => {
+                root.leave();
+            }
+        }
+        Rectangle {
+            height: 12px;
+        }
+        AuthCard {
+            title: Tx.tr("move.title");
+            body: Tx.tr("move.howBody");
+            VerticalLayout {
+                spacing: 16px;
+                HowBody { }
+                if MoveState.error != "": Label {
+                    text: MoveState.error;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.negative;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: assertive;
+                }
+                if ErrorReport.code-in(MoveState.error) != "": ReportLink {
+                    text: MoveState.error;
+                }
+                Wide {
+                    Button {
+                        width: parent.width;
+                        variant: "primary";
+                        text: Tx.tr("move.chooseFile");
+                        enabled: !MoveState.picking;
+                        busy: MoveState.picking;
+                        busy-label: Tx.tr("auth.working");
+                        init => {
+                            self.focus();
+                        }
+                        clicked => {
+                            MoveState.choose(false);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if MoveState.step == "open": VerticalLayout {
+        LinkText {
+            text: Tx.tr("auth.back");
+            tint: Theme.muted;
+            hover-tint: Theme.text;
+            weight: 400;
+            clicked => {
+                MoveState.back();
+            }
+        }
+        Rectangle {
+            height: 12px;
+        }
+        AuthCard {
+            title: root.legacy ? Tx.tr("move.openTitle") : Tx.tr("transfer.import");
+            VerticalLayout {
+                spacing: 16px;
+                OpenBody { }
+                if MoveState.error != "": Label {
+                    text: MoveState.error;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.negative;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: assertive;
+                }
+                if ErrorReport.code-in(MoveState.error) != "": ReportLink {
+                    text: MoveState.error;
+                }
+                Wide {
+                    Button {
+                        width: parent.width;
+                        variant: "primary";
+                        text: MoveState.file-error ? Tx.tr("transfer.chooseFile") : root.legacy ? Tx.tr("move.submit") : Tx.tr("transfer.importConfirm");
+                        enabled: MoveState.file-error ? !MoveState.picking : MoveState.can-submit;
+                        init => {
+                            if (MoveState.file-error) {
+                                self.focus();
+                            }
+                        }
+                        clicked => {
+                            if (MoveState.file-error) {
+                                MoveState.choose(false);
+                            } else {
+                                MoveState.submit();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if MoveState.step == "busy": LoadingCard {
+        step-text: MoveState.busy-text;
+        value: MoveState.busy-value;
+        cancel-text: !root.legacy ? "" : MoveState.can-cancel ? Tx.tr("settings.cancel") : Tx.tr("move.moving");
+        cancel-enabled: MoveState.can-cancel;
+        cancel => {
+            MoveState.cancel();
+        }
+    }
+    if MoveState.step == "key": AuthCard {
+        title: Tx.tr("auth.recoveryTitle");
+        body: Tx.tr("move.recoveryBody");
+        RecoveryPanel {
+            key-top: Recovery.key-top;
+            key-bottom: Recovery.key-bottom;
+            ok: Recovery.ok;
+            saved <=> Recovery.saved;
+            check <=> Recovery.check;
+            edited(saved, typed) => {
+                Recovery.edited(saved, typed);
+            }
+            done => {
+                Recovery.done();
+            }
+        }
+    }
+    if MoveState.step == "done": AuthCard {
+        title: Tx.tr("move.doneTitle");
+        VerticalLayout {
+            spacing: 20px;
+            DoneBody { }
+            Wide {
+                Button {
+                    width: parent.width;
+                    variant: "primary";
+                    text: Tx.tr("move.doneAction");
+                    init => {
+                        self.focus();
+                    }
+                    clicked => {
+                        MoveState.finish();
+                    }
+                }
+            }
+        }
+    }
+}
+
+component HowDialog inherits FormDialog {
+    open: true;
+    title: Tx.tr("move.title");
+    primary-text: Tx.tr("move.chooseFile");
+    secondary-text: Tx.tr("settings.cancel");
+    busy: MoveState.picking;
+    busy-label: Tx.tr("auth.working");
+    error: MoveState.error;
+    close-requested => {
+        MoveState.cancel();
+    }
+    submitted => {
+        MoveState.choose(false);
+    }
+    Plain {
+        text: Tx.tr("move.howBody");
+    }
+    HowBody { }
+}
+
+component OpenDialog inherits FormDialog {
+    open: true;
+    title: MoveState.format == "legacy" ? Tx.tr("move.openTitle") : Tx.tr("transfer.import");
+    primary-text: MoveState.file-error ? Tx.tr("transfer.chooseFile") : MoveState.format == "legacy" ? Tx.tr("move.submit") : Tx.tr("transfer.importConfirm");
+    secondary-text: MoveState.step == "busy" && MoveState.format == "legacy" ? (MoveState.can-cancel ? Tx.tr("settings.cancel") : Tx.tr("move.moving")) : Tx.tr("settings.cancel");
+    primary-enabled: MoveState.file-error ? !MoveState.picking : MoveState.can-submit;
+    busy: MoveState.step == "busy" || MoveState.picking;
+    busy-label: MoveState.step == "busy" ? MoveState.busy-text : Tx.tr("auth.working");
+    error: MoveState.error;
+    dirty: MoveState.step != "busy" && (MoveState.password != "" || MoveState.code != "" || MoveState.recovery-key != "" || MoveState.new-a != "" || MoveState.new-b != "");
+    close-requested => {
+        MoveState.cancel();
+    }
+    submitted => {
+        if (MoveState.file-error) {
+            MoveState.choose(false);
+        } else {
+            MoveState.submit();
+        }
+    }
+    OpenBody { }
+}
+
+component KeyDialog inherits Modal {
+    open: true;
+    title: Tx.tr("auth.recoveryTitle");
+    dismissible: false;
+    VerticalLayout {
+        spacing: 16px;
+        Plain {
+            text: Tx.tr("move.recoveryBody");
+        }
+        RecoveryPanel {
+            key-top: Recovery.key-top;
+            key-bottom: Recovery.key-bottom;
+            ok: Recovery.ok;
+            saved <=> Recovery.saved;
+            check <=> Recovery.check;
+            edited(saved, typed) => {
+                Recovery.edited(saved, typed);
+            }
+            done => {
+                Recovery.done();
+            }
+        }
+    }
+}
+
+component DoneDialog inherits Modal {
+    open: true;
+    title: Tx.tr("move.doneTitle");
+    dismissible: false;
+    VerticalLayout {
+        spacing: 16px;
+        DoneBody { }
+        HorizontalLayout {
+            alignment: end;
+            Button {
+                variant: "primary";
+                text: Tx.tr("move.doneAction");
+                init => {
+                    self.focus();
+                }
+                clicked => {
+                    MoveState.finish();
+                }
+            }
+        }
+    }
+}
+
+// Settings -> Backups & sync, the Get started link and the lock screen's link: the same steps over the whole window.
+export component MoveDialog inherits Rectangle {
+    if MoveState.step == "how": HowDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if MoveState.step == "open" || MoveState.step == "busy": OpenDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if MoveState.step == "key": KeyDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if MoveState.step == "done": DoneDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+}

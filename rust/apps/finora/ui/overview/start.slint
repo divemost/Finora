@@ -2,9 +2,10 @@
 // restoring a backup are the other two. Rust only talks to `StartState`.
 import { Theme, Icons, Icon, Label, Button, PressTarget } from "@kb-ui";
 import { Tx } from "../tx.slint";
-import { Mark } from "../parts.slint";
+import { Mark, LinkText } from "../parts.slint";
 import { AccountFormState } from "../pages/accounts/form.slint";
 import { TransferState } from "../pages/settings/transfer.slint";
+import { MoveState } from "../move.slint";
 
 export global StartState {
     in-out property <bool> visible: false;
@@ -107,7 +108,7 @@ export component GetStartedPage inherits Rectangle {
     init => {
         root.shown = true;
         // A dialog that is open (the account form, a restore) keeps the focus it has.
-        if (!AccountFormState.dialog-open && !TransferState.dialog-open) {
+        if (!AccountFormState.dialog-open && !TransferState.dialog-open && !MoveState.dialog-open) {
             title-scope.focus();
         }
         StartState.title-focused = title-scope.has-focus;
@@ -349,7 +350,21 @@ export component GetStartedPage inherits Rectangle {
                     }
                 }
                 Rectangle {
-                    height: 24px;
+                    height: 16px;
+                }
+                LinkText {
+                    center: !root.narrow;
+                    text: Tx.tr("move.startLink");
+                    size: Theme.fs-xs;
+                    weight: 400;
+                    tint: Theme.muted;
+                    hover-tint: Theme.text;
+                    clicked => {
+                        MoveState.open();
+                    }
+                }
+                Rectangle {
+                    height: 16px;
                 }
                 HorizontalLayout {
                     alignment: root.narrow ? start : center;

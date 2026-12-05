@@ -23,6 +23,7 @@ import { CurrenciesState } from "pages/settings/currencies.slint";
 import { Sec } from "pages/settings/security.slint";
 import { BackupsState } from "pages/settings/backups.slint";
 import { TransferState } from "pages/settings/transfer.slint";
+import { MoveState } from "move.slint";
 import { SyncState } from "pages/settings/sync.slint";
 import { InsightsState } from "pages/settings/insights.slint";
 import { AssistantSettingsState, AiRow, McpApp } from "pages/settings/assistant.slint";
@@ -33,7 +34,7 @@ import { Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp } from "state
 export { PageFocus, Theme, Session, UiText, Rules, DateCheck, ErrorReport, ModalWatch, ReportState, Tx, ToastItem, ToastActionItem, Lock, SetupState, Loading, ShellState, Ov, Recovery, Totp }
 // The global of every page, section and panel (each is defined in the file of its page).
 export { Sec, SettingsState, WelcomeState, AssistantPanelState, StartState, TransactionsState, BudgetsState, RecurringState, GoalsState, YearState, AccountsState, ImportState }
-export { AccountFormState, AppearanceState, FormatsState, CurrenciesState, BackupsState, TransferState, SyncState, InsightsState, AssistantSettingsState, MemoryState, AboutState }
+export { AccountFormState, AppearanceState, FormatsState, CurrenciesState, BackupsState, TransferState, MoveState, SyncState, InsightsState, AssistantSettingsState, MemoryState, AboutState }
 export { AlertRow, TipRow, AccountRow, RuleRow, QrRun } from "state.slint";
 export { ChatRow, MdBlock } from "assistant/panel.slint";
 export { AiRow, McpApp } from "pages/settings/assistant.slint";
@@ -85,6 +86,8 @@ export component App inherits Window {
         busy: Lock.busy;
         erase-word: Lock.erase-word;
         view <=> Lock.view;
+        move-link: Lock.move-link;
+        move-pending <=> Lock.move-pending;
         use-password: Lock.use-password;
         password <=> Lock.password;
         code <=> Lock.code;
@@ -122,6 +125,7 @@ export component App inherits Window {
         rules: SetupState.rules;
         password-a <=> SetupState.password-a;
         password-b <=> SetupState.password-b;
+        move-found: SetupState.move-found;
         saved <=> Recovery.saved;
         recovery-check <=> Recovery.check;
         recovery-ok: Recovery.ok;
@@ -149,6 +153,12 @@ export component App inherits Window {
         }
         create-device() => {
             SetupState.create-device();
+        }
+        move-clicked() => {
+            SetupState.move-clicked();
+        }
+        import-clicked() => {
+            SetupState.import-clicked();
         }
         finished() => {
             SetupState.finished();

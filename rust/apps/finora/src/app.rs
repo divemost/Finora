@@ -288,6 +288,9 @@ impl Ctl {
                 }
             }
             AppEvent::Other(v) if v["type"] == "assistant.update" => pages::assistant::on_update(self, &v["status"]),
+            AppEvent::Other(v) if v["type"] == "transfer.moveProgress" => {
+                pages::r#move::on_progress(self, v["step"].as_str().unwrap_or(""))
+            }
             AppEvent::Other(v) if v["type"] == "import.pdfProgress" => {
                 pages::import::on_pdf_progress(v["page"].as_u64().unwrap_or(0), v["pages"].as_u64().unwrap_or(0))
             }
@@ -449,6 +452,8 @@ impl Ctl {
         lock.set_error(s(""));
         lock.set_view(s("unlock"));
         self.start_throttle(ui, st["throttleSeconds"].as_u64().unwrap_or(0));
+        lock.set_move_pending(false);
+        self.refresh_move_status();
         ui.set_screen(s("lock"));
     }
 
@@ -482,7 +487,7 @@ impl Ctl {
         let setup = ui.global::<SetupState>();
         let kind = st["device"].as_str().unwrap_or("");
         let os_ok = st["keyProtection"].as_str().unwrap_or("os") == "os";
-        setup.set_body(s(self.cat.t("auth.welcomeBody")));
+        setup.set_body(s(self.cat.t("auth.welcomeBodyChoose")));
         setup.set_device_kind(s(kind));
         setup.set_device_title(s(if kind.is_empty() {
             self.cat.t("auth.choosePasswordless")
@@ -503,6 +508,7 @@ impl Ctl {
         }));
         setup.set_step(s("choose"));
         self.password_edited("");
+        self.refresh_move_status();
         ui.set_screen(s("setup"));
     }
 
@@ -582,10 +588,14 @@ impl Ctl {
     fn recovery_done(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade() else { return };
         self.hide_recovery(&ui);
+        if pages::r#move::key_done(self, &ui) {
+            return;
+        }
         if ui.get_screen() == "setup" {
             ui.global::<SetupState>().set_step(s("twofactor"));
             self.totp_begin();
         } else {
+            self.move_key_replaced();
             ui.global::<crate::Sec>().set_view(s("main"));
         }
     }
@@ -918,7 +928,7 @@ impl Ctl {
         });
     }
 
-    fn tick(&self, ui: &App) {
+    fn tick(self: &Rc<Self>, ui: &App) {
         let (elapsed, ready, since) = {
             let st = self.state.borrow();
             let Some(t0) = st.unlocked_at else { return };
@@ -949,6 +959,7 @@ impl Ctl {
                     self.show_overview(ui, data, tips_all);
                     ui.set_screen(s("shell"));
                     self.start_notices();
+                    self.move_after_unlock(ui);
                     log::mark("first unlocked frame");
                     log::mark(&format!("time-to-unlocked {:.0} ms", log::now_ms()));
                     log::flush();
