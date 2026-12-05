@@ -29,7 +29,7 @@ use kb_db::{DbKey, OpenOptions, SqliteStore, Store, SCHEMA_VERSION};
 use kb_mcp::McpSetup;
 use kb_session::account::{Attempts, AuthMode};
 use kb_session::device::{DeviceAuth, NoDevice};
-use kb_session::ops::{register_ops, OpHandler};
+use kb_session::ops::{register_ops, OpHandler, NATIVE_OPS};
 use kb_session::seal::{FileSeal, OsSeal, Unsupported};
 use kb_session::session::{Event, Hint, LockReason};
 use kb_session::time::{iso, Clock as SessionClock, ManualClock, OsRng, SystemClock as SessionSystemClock};
@@ -222,6 +222,7 @@ fn hint_from(prefs: &PrefsStore) -> Option<Hint> {
             failed: last["attempts"]["failed"].as_u64().unwrap_or(0),
             last_failed_at: last["attempts"]["lastFailedAt"].as_str().map(str::to_owned),
         },
+        backup_password: last["backupPassword"].as_bool().unwrap_or(false),
     })
 }
 
@@ -316,7 +317,7 @@ impl CoreService {
                     );
                     let auth = register_ops::<SqliteStore>()
                         .into_iter()
-                        .filter(|o| o.in_contract)
+                        .filter(|o| o.in_contract || NATIVE_OPS.contains(&o.name))
                         .map(|o| (o.name, (o.mutates, o.handler)))
                         .collect();
                     Worker {
@@ -849,10 +850,30 @@ impl Worker {
     fn count_attempt<T>(&mut self, op: &str, result: &Result<T, kb_session::SessionError>) {
         let clean = Attempts { failed: 0, last_failed_at: None };
         match (op, result) {
-            ("auth.unlock" | "auth.unlockRecovery", Err(e)) if e.code == "auth.failed" => {
+            (
+                "auth.unlock"
+                | "auth.unlockRecovery"
+                | "auth.setBackupPassword"
+                | "auth.removeBackupPassword"
+                | "auth.newRecoveryKey"
+                | "auth.changePassword"
+                | "auth.usePasswordless",
+                Err(e),
+            ) if e.code == "auth.failed" => {
                 self.attempts = Attempts { failed: self.attempts.failed + 1, last_failed_at: Some(iso(self.clock.now_ms())) };
             }
-            ("auth.unlock" | "auth.unlockRecovery" | "auth.setup" | "auth.erase", Ok(_)) => self.attempts = clean,
+            (
+                "auth.unlock"
+                | "auth.unlockRecovery"
+                | "auth.setup"
+                | "auth.erase"
+                | "auth.setBackupPassword"
+                | "auth.removeBackupPassword"
+                | "auth.newRecoveryKey"
+                | "auth.changePassword"
+                | "auth.usePasswordless",
+                Ok(_),
+            ) => self.attempts = clean,
             _ => {}
         }
     }
@@ -897,6 +918,7 @@ impl Worker {
                 "twoFactor": status.two_factor,
                 "rememberedUntil": status.remembered_until,
                 "attempts": { "failed": self.attempts.failed, "lastFailedAt": self.attempts.last_failed_at },
+                "backupPassword": status.backup_password,
             })
         });
         self.prefs.set_key("lastAuth", value);

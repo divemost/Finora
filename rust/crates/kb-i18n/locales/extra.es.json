@@ -70,6 +70,7 @@
     "needAccount": "Añade primero la cuenta a la que pertenecen estos movimientos."
   },
   "errors": {
+    "codeLine": "Código de error: {{code}}",
     "valuations_bank_account": "Para una cuenta bancaria, registra en su lugar el saldo que muestra tu banco: usa Comprobar saldo en la página Cuentas.",
     "balance_investment": "Una cuenta de inversión tiene un valor, no un saldo bancario: usa Actualizar valor en la página Cuentas.",
     "assistant_failed": "{{ai}} no pudo completar la solicitud. Inténtalo de nuevo.",
@@ -90,7 +91,16 @@
     "sync_failed": "Falló la sincronización. La aplicación lo intentará de nuevo.",
     "webdav_too_large": "El servidor WebDAV envió un archivo demasiado grande. Revisa la carpeta e inténtalo de nuevo.",
     "update_bad_file": "El archivo de la actualización no está donde la aplicación lo dejó, así que no se instaló. Descárgalo de nuevo.",
-    "update_checksum": "La actualización descargada no coincide con su suma de comprobación, así que no se instaló. Descárgala de nuevo."
+    "update_checksum": "La actualización descargada no coincide con su suma de comprobación, así que no se instaló. Descárgala de nuevo.",
+    "auth_device_failed": "No se pudo desbloquear con {{name}}. Inténtalo de nuevo o usa tu clave de recuperación.",
+    "auth_device_unavailable": "{{name}} no está disponible ahora mismo en este ordenador. Usa tu clave de recuperación.",
+    "auth_device_not_present": "{{name}} no está configurado en este ordenador. Configúralo primero en los ajustes del sistema.",
+    "auth_device_not_configured": "{{name}} no está configurado para tu cuenta de usuario. Configúralo primero en los ajustes del sistema.",
+    "auth_device_disabled": "{{name}} está desactivado por una directiva de este ordenador.",
+    "auth_device_busy": "{{name}} está ocupado. Inténtalo de nuevo en un momento.",
+    "auth_device_retries_exhausted": "{{name}} se detuvo tras demasiados intentos fallidos. Inténtalo más tarde.",
+    "auth_no_device": "{{name}} no está disponible en este ordenador.",
+    "auth_device_cancelled": "Se canceló la verificación con {{name}}."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -106,7 +116,20 @@
     "logFolderFailed": "No se pudo abrir la carpeta del registro.",
     "reportProblem": "Informar de un problema",
     "reportProblemHint": "Mira exactamente qué contiene un informe. Tú eliges si lo guardas o lo notificas en GitHub.",
-    "reportProblemButton": "Crear informe…"
+    "reportProblemButton": "Crear informe…",
+    "twoFactorOffBody": "Escribe el código que muestra ahora tu app de autenticación.",
+    "backupPassword": "Contraseña de respaldo",
+    "backupPasswordHint": "Para cuando {{name}} no funcione. Si está activada, también necesitarás el código de tu app de autenticación.",
+    "backupPasswordNew": "Nueva contraseña de respaldo",
+    "backupPasswordSet": "Crear una contraseña de respaldo",
+    "backupPasswordChange": "Cambiar la contraseña de respaldo",
+    "backupPasswordRemove": "Quitar la contraseña de respaldo",
+    "backupPasswordSaved": "Contraseña de respaldo guardada.",
+    "backupPasswordRemoved": "Contraseña de respaldo quitada.",
+    "backupPasswordRemoveTitle": "¿Quitar la contraseña de respaldo?",
+    "backupPasswordRemoveBody": "Sin ella, solo {{name}} y tu clave de recuperación pueden abrir tus datos. Si {{name}} deja de funcionar, solo queda la clave de recuperación.",
+    "backupPasswordCurrent": "Tu contraseña de respaldo, si {{name}} no funciona",
+    "backupPasswordRepeat": "Repite la contraseña de respaldo"
   },
   "report": {
     "title": "Informe de problema",
@@ -121,5 +144,30 @@
     "reportThis": "Informar de este problema",
     "saved": "Informe guardado. Adjúntalo a tu informe en GitHub.",
     "openFailed": "No se pudo abrir el navegador."
+  },
+  "auth": {
+    "code": "Código de tu app de autenticación",
+    "codeHint": "El código de 6 dígitos que muestra tu app de autenticación. Cambia cada 30 segundos.",
+    "codeHintImport": "El código de 6 dígitos de tu app de autenticación, el mismo que usas en el ordenador del que procede este archivo.",
+    "codeLost": "¿Has perdido el teléfono? Usa la clave de recuperación",
+    "rememberComputer": "No pedir el código en este ordenador durante 30 días",
+    "wrongPasswordOrCode": "La contraseña o el código no son correctos. El código cambia cada 30 segundos: usa el que se muestra ahora.",
+    "wrongCode": "Ese código no es correcto. Usa el que muestra ahora tu app de autenticación.",
+    "wrongCodeSetup": "Ese código no es correcto. Comprueba que la hora de tu teléfono se ajusta automáticamente e inténtalo de nuevo.",
+    "wrongPassword": "La contraseña no es correcta.",
+    "wrongRecoveryKey": "Esa clave de recuperación no es correcta.",
+    "wrongRecoveryKeyFile": "Esta clave de recuperación no corresponde a este archivo.",
+    "cantUseDevice": "¿No puedes usar {{name}}? Usa la clave de recuperación",
+    "totpStep1": "Abre una app de autenticación en tu teléfono.",
+    "usePasswordInstead": "Usar la contraseña",
+    "useDeviceInstead": "Usar {{name}}",
+    "unlockPasswordBody": "Tu contraseña de respaldo funciona cuando {{name}} no lo hace.",
+    "backupPassword": "Contraseña de respaldo",
+    "deviceFailedPassword": "No se pudo desbloquear con {{name}}. Inténtalo de nuevo o usa tu contraseña.",
+    "deviceMissingPassword": "{{name}} no está disponible ahora mismo. Usa tu contraseña de respaldo.",
+    "useBackupPasswordInstead": "Usar la contraseña de respaldo",
+    "deviceFailedReauth": "{{name}} no lo confirmó. Escribe arriba tu contraseña de respaldo o inténtalo de nuevo.",
+    "ruleMet": "cumplida",
+    "ruleNotMet": "aún no cumplida"
   }
 }

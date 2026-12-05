@@ -70,6 +70,7 @@
     "needAccount": "Adicione primeiro a conta a que estes movimentos pertencem."
   },
   "errors": {
+    "codeLine": "Código de erro: {{code}}",
     "valuations_bank_account": "Para uma conta bancária, registe antes o saldo que o seu banco mostra: use Verificar saldo na página Contas.",
     "balance_investment": "Uma conta de investimento tem um valor, não um saldo bancário: use Atualizar valor na página Contas.",
     "assistant_failed": "{{ai}} não conseguiu concluir o pedido. Tente novamente.",
@@ -90,7 +91,16 @@
     "sync_failed": "A sincronização falhou. A aplicação vai tentar de novo.",
     "webdav_too_large": "O servidor WebDAV enviou um ficheiro demasiado grande. Verifique a pasta e tente novamente.",
     "update_bad_file": "O ficheiro da atualização não está onde a aplicação o colocou, por isso não foi instalado. Descarregue-o de novo.",
-    "update_checksum": "A atualização descarregada não corresponde à sua soma de verificação, por isso não foi instalada. Descarregue-a de novo."
+    "update_checksum": "A atualização descarregada não corresponde à sua soma de verificação, por isso não foi instalada. Descarregue-a de novo.",
+    "auth_device_failed": "Não foi possível desbloquear com {{name}}. Tente novamente ou use a sua chave de recuperação.",
+    "auth_device_unavailable": "{{name}} não está disponível neste computador neste momento. Use a sua chave de recuperação.",
+    "auth_device_not_present": "{{name}} não está configurado neste computador. Configure-o primeiro nas definições do sistema.",
+    "auth_device_not_configured": "{{name}} não está configurado para a sua conta de utilizador. Configure-o primeiro nas definições do sistema.",
+    "auth_device_disabled": "{{name}} está desativado por uma política neste computador.",
+    "auth_device_busy": "{{name}} está ocupado. Tente novamente dentro de instantes.",
+    "auth_device_retries_exhausted": "{{name}} parou após demasiadas tentativas falhadas. Tente novamente mais tarde.",
+    "auth_no_device": "{{name}} não está disponível neste computador.",
+    "auth_device_cancelled": "A verificação com {{name}} foi cancelada."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -106,7 +116,20 @@
     "logFolderFailed": "Não foi possível abrir a pasta do registo.",
     "reportProblem": "Comunicar um problema",
     "reportProblemHint": "Veja exatamente o que um relatório contém. Você escolhe se o guarda ou o comunica no GitHub.",
-    "reportProblemButton": "Criar relatório…"
+    "reportProblemButton": "Criar relatório…",
+    "twoFactorOffBody": "Introduza o código que a sua aplicação de autenticação mostra agora.",
+    "backupPassword": "Palavra-passe de reserva",
+    "backupPasswordHint": "Para quando {{name}} não funciona. Se estiver ativa, também vai precisar do código da sua aplicação de autenticação.",
+    "backupPasswordNew": "Nova palavra-passe de reserva",
+    "backupPasswordSet": "Definir uma palavra-passe de reserva",
+    "backupPasswordChange": "Alterar a palavra-passe de reserva",
+    "backupPasswordRemove": "Remover a palavra-passe de reserva",
+    "backupPasswordSaved": "Palavra-passe de reserva guardada.",
+    "backupPasswordRemoved": "Palavra-passe de reserva removida.",
+    "backupPasswordRemoveTitle": "Remover a palavra-passe de reserva?",
+    "backupPasswordRemoveBody": "Sem ela, só {{name}} e a sua chave de recuperação podem abrir os seus dados. Se {{name}} deixar de funcionar, só resta a chave de recuperação.",
+    "backupPasswordCurrent": "A sua palavra-passe de reserva, se {{name}} não funcionar",
+    "backupPasswordRepeat": "Repita a palavra-passe de reserva"
   },
   "report": {
     "title": "Relatório de problema",
@@ -121,5 +144,30 @@
     "reportThis": "Comunicar este problema",
     "saved": "Relatório guardado. Anexe-o ao seu relatório no GitHub.",
     "openFailed": "Não foi possível abrir o navegador."
+  },
+  "auth": {
+    "code": "Código da sua aplicação de autenticação",
+    "codeHint": "O código de 6 dígitos que a sua aplicação de autenticação mostra. Muda a cada 30 segundos.",
+    "codeHintImport": "O código de 6 dígitos da sua aplicação de autenticação, o mesmo que usa no computador de onde vem este ficheiro.",
+    "codeLost": "Perdeu o telemóvel? Use a chave de recuperação",
+    "rememberComputer": "Não pedir o código neste computador durante 30 dias",
+    "wrongPasswordOrCode": "A palavra-passe ou o código não estão corretos. O código muda a cada 30 segundos: use o que é mostrado agora.",
+    "wrongCode": "Esse código não está correto. Use o que a sua aplicação de autenticação mostra agora.",
+    "wrongCodeSetup": "Esse código não está correto. Verifique se a hora do seu telemóvel está definida automaticamente e tente novamente.",
+    "wrongPassword": "A palavra-passe não está correta.",
+    "wrongRecoveryKey": "Essa chave de recuperação não está correta.",
+    "wrongRecoveryKeyFile": "Esta chave de recuperação não corresponde a este ficheiro.",
+    "cantUseDevice": "Não consegue usar {{name}}? Use a chave de recuperação",
+    "totpStep1": "Abra uma aplicação de autenticação no seu telemóvel.",
+    "usePasswordInstead": "Usar a palavra-passe",
+    "useDeviceInstead": "Usar {{name}}",
+    "unlockPasswordBody": "A sua palavra-passe de reserva funciona quando {{name}} não funciona.",
+    "backupPassword": "Palavra-passe de reserva",
+    "deviceFailedPassword": "Não foi possível desbloquear com {{name}}. Tente novamente ou use a sua palavra-passe.",
+    "deviceMissingPassword": "{{name}} não está disponível neste momento. Use a sua palavra-passe de reserva.",
+    "useBackupPasswordInstead": "Usar antes a palavra-passe de reserva",
+    "deviceFailedReauth": "{{name}} não confirmou. Escreva acima a sua palavra-passe de reserva ou tente novamente.",
+    "ruleMet": "cumprida",
+    "ruleNotMet": "ainda não cumprida"
   }
 }

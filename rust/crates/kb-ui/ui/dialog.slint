@@ -1,6 +1,6 @@
 // Modal, ConfirmDialog and the toast host. Put them last in the window's root so they draw over everything.
 import { Theme, Elevated } from "theme.slint";
-import { Icon, Label, FocusRing } from "base.slint";
+import { Icon, Label, FocusRing, PressFocus } from "base.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton } from "button.slint";
 import { UiText } from "texts.slint";
@@ -117,7 +117,7 @@ export component Modal inherits Rectangle {
             enabled: root.open;
             capture-key-pressed(e) => {
                 if (e.text == Key.Return && !root.showing-question && !close-btn.has-focus
-                    && (root.capture-enter || (root.capture-ctrl-enter && (e.modifiers.control || e.modifiers.meta)))) {
+                    && ((root.capture-enter && !PressFocus.on) || (root.capture-ctrl-enter && (e.modifiers.control || e.modifiers.meta)))) {
                     root.enter-pressed();
                     return accept;
                 }
@@ -276,6 +276,8 @@ export component ConfirmDialog inherits Modal {
     in property <bool> destructive: false;
     callback confirmed();
 
+    dialog-description: root.message;
+
     VerticalLayout {
         spacing: 16px;
         Label {
@@ -283,6 +285,7 @@ export component ConfirmDialog inherits Modal {
             font-size: Theme.fs-ui;
             lh: Theme.lh-ui;
             wrap: word-wrap;
+            accessible-role: text;
         }
         HorizontalLayout {
             alignment: end;

@@ -119,7 +119,9 @@ fn an_export_is_imported_again_and_replaces_the_data_after_the_login_prompt() {
         assert!(t.get_has_password() && !t.get_use_recovery() && !t.get_needs_new_password());
         assert!(!t.get_can_submit(), "nothing typed yet");
 
-        // A wrong password: the answer is an error toast, and the secret is gone from the screen. Nothing was replaced.
+        // A wrong password: the answer is an error under the fields (no toast), and the secret is gone from the screen. Nothing
+        // was replaced.
+        let toasts = h.toasts();
         t.set_password("not the password".into());
         t.invoke_fields_edited();
         t.invoke_submit();
@@ -127,10 +129,26 @@ fn an_export_is_imported_again_and_replaces_the_data_after_the_login_prompt() {
         assert_eq!(t.get_password(), "");
         assert_eq!(t.get_step(), "login");
         assert!(t.get_dialog_open());
+        let wrong = h.ctl.cat.t("errors.transfer_wrong_credentials");
+        assert!(t.get_error().starts_with(&wrong) && t.get_error().contains("EXP-010"), "{}", t.get_error());
+        assert_eq!(h.toasts(), toasts, "no toast for a wrong password");
         assert_eq!(h.account_names(), ["Holiday", "Savings"]);
+        // Typing again takes the error away.
+        t.set_password("x".into());
+        t.invoke_fields_edited();
+        assert_eq!(t.get_error(), "");
 
-        // The right one: the data is the exported data, the dialog closes and nothing secret is left.
-        h.log_in_with_password(DEMO_PASSWORD);
+        // The right one, sent with Enter in the field: the data is the exported data, the dialog closes and nothing secret is
+        // left.
+        t.set_password(DEMO_PASSWORD.into());
+        t.invoke_fields_edited();
+        let window = crate::testkit::window();
+        kb_ui::shot::open(&window, &h.ui, 1000, 800, 1.0);
+        for _ in 0..3 {
+            drop(kb_ui::shot::pixels(&window));
+        }
+        kb_ui::shot::press(&window, "Enter");
+        hook::pump();
         assert_eq!(h.account_names(), ["Savings"]);
         assert!(!t.get_dialog_open());
         assert_eq!(

@@ -6,6 +6,7 @@
 //! Not here: joining a sync folder or a WebDAV server from the dialog (Sync, `sync.pickJoin`), and the import on the first screen
 //! of a new installation (Setup).
 use crate::app::{s, with, Ctl};
+use crate::errors::Ctx;
 use crate::view::Res;
 use crate::{App, TransferState};
 use kb_service::AppEvent;
@@ -169,6 +170,7 @@ impl Ctl {
         };
         let new_password = !st.get_needs_new_password() || (st.get_strength() >= 4 && st.get_new_a() == st.get_new_b());
         st.set_can_submit(credentials && new_password);
+        st.set_error(s(""));
     }
 
     fn import_new_password_edited(&self, text: &str) {
@@ -209,6 +211,8 @@ impl Ctl {
         if st.get_needs_new_password() {
             input["newPassword"] = json!(st.get_new_a().as_str());
         }
+        // The old error goes first, so that the same one again is a change a screen reader announces.
+        st.set_error(s(""));
         st.set_busy(true);
         call(self, "transfer.import", input, |c, ui, res| {
             let st = ui.global::<TransferState>();
@@ -229,7 +233,8 @@ impl Ctl {
                 }
                 Err(e) => {
                     c.import_fields_edited();
-                    c.toast("error", c.error_shown(&e));
+                    let ctx = Ctx::Import { two_factor: st.get_two_factor(), recovery: st.get_use_recovery() };
+                    st.set_error(s(c.error_shown_in(ctx, &e)));
                 }
             }
         });
@@ -261,6 +266,7 @@ impl Ctl {
         let st = ui.global::<TransferState>();
         st.set_busy(false);
         st.set_can_submit(false);
+        st.set_error(s(""));
         st.set_notice(s(""));
         st.set_step(s("choose"));
     }

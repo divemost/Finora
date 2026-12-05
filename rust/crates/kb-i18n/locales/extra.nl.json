@@ -121,6 +121,7 @@
     "needAccount": "Voeg eerst de rekening toe waar deze verrichtingen bij horen."
   },
   "errors": {
+    "codeLine": "Foutcode: {{code}}",
     "valuations_bank_account": "Voor een bankrekening geef je in plaats daarvan het saldo in dat je bank toont: gebruik Saldo controleren op de pagina Rekeningen.",
     "balance_investment": "Een beleggingsrekening heeft een waarde, geen banksaldo: gebruik Waarde bijwerken op de pagina Rekeningen.",
     "assistant_failed": "{{ai}} kon het verzoek niet afronden. Probeer het opnieuw.",
@@ -141,7 +142,16 @@
     "sync_failed": "Synchroniseren is mislukt. De app probeert het opnieuw.",
     "webdav_too_large": "De WebDAV-server stuurde een veel te groot bestand. Controleer de map en probeer het opnieuw.",
     "update_bad_file": "Het updatebestand staat niet waar de app het neerzette, dus het is niet geïnstalleerd. Download het opnieuw.",
-    "update_checksum": "De gedownloade update komt niet overeen met de controlesom, dus hij is niet geïnstalleerd. Download hem opnieuw."
+    "update_checksum": "De gedownloade update komt niet overeen met de controlesom, dus hij is niet geïnstalleerd. Download hem opnieuw.",
+    "auth_device_failed": "Ontgrendelen met {{name}} is niet gelukt. Probeer het opnieuw of gebruik je herstelsleutel.",
+    "auth_device_unavailable": "{{name}} is op dit moment niet beschikbaar op deze computer. Gebruik je herstelsleutel.",
+    "auth_device_not_present": "{{name}} is niet ingesteld op deze computer. Stel het eerst in via de systeeminstellingen.",
+    "auth_device_not_configured": "{{name}} is niet ingesteld voor je gebruikersaccount. Stel het eerst in via de systeeminstellingen.",
+    "auth_device_disabled": "{{name}} is uitgeschakeld door een beleidsregel op deze computer.",
+    "auth_device_busy": "{{name}} is bezig. Probeer het zo meteen opnieuw.",
+    "auth_device_retries_exhausted": "{{name}} is gestopt na te veel mislukte pogingen. Probeer het later opnieuw.",
+    "auth_no_device": "{{name}} is niet beschikbaar op deze computer.",
+    "auth_device_cancelled": "De controle met {{name}} is geannuleerd."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -157,7 +167,20 @@
     "logFolderFailed": "De logmap kon niet worden geopend.",
     "reportProblem": "Een probleem melden",
     "reportProblemHint": "Zie precies wat er in een melding staat. Jij kiest of je die opslaat of op GitHub meldt.",
-    "reportProblemButton": "Melding maken…"
+    "reportProblemButton": "Melding maken…",
+    "twoFactorOffBody": "Vul de code in die je authenticator-app nu toont.",
+    "backupPassword": "Back-upwachtwoord",
+    "backupPasswordHint": "Voor als {{name}} niet werkt. Als tweestapsaanmelding aanstaat, heb je ook de code uit je authenticator-app nodig.",
+    "backupPasswordNew": "Nieuw back-upwachtwoord",
+    "backupPasswordSet": "Back-upwachtwoord instellen",
+    "backupPasswordChange": "Back-upwachtwoord wijzigen",
+    "backupPasswordRemove": "Back-upwachtwoord verwijderen",
+    "backupPasswordSaved": "Back-upwachtwoord opgeslagen.",
+    "backupPasswordRemoved": "Back-upwachtwoord verwijderd.",
+    "backupPasswordRemoveTitle": "Back-upwachtwoord verwijderen?",
+    "backupPasswordRemoveBody": "Zonder dit wachtwoord kunnen alleen {{name}} en je herstelsleutel je gegevens openen. Als {{name}} niet meer werkt, blijft alleen de herstelsleutel over.",
+    "backupPasswordCurrent": "Je back-upwachtwoord, als {{name}} niet werkt",
+    "backupPasswordRepeat": "Herhaal het back-upwachtwoord"
   },
   "report": {
     "title": "Probleemmelding",
@@ -172,5 +195,30 @@
     "reportThis": "Dit probleem melden",
     "saved": "Melding opgeslagen. Voeg die toe aan je melding op GitHub.",
     "openFailed": "De browser kon niet worden geopend."
+  },
+  "auth": {
+    "code": "Code uit je authenticator-app",
+    "codeHint": "De code van 6 cijfers die je authenticator-app toont. Hij verandert elke 30 seconden.",
+    "codeHintImport": "De code van 6 cijfers uit je authenticator-app, dezelfde die je gebruikt op de computer waar dit bestand vandaan komt.",
+    "codeLost": "Telefoon kwijt? Gebruik de herstelsleutel",
+    "rememberComputer": "Op deze computer 30 dagen niet om de code vragen",
+    "wrongPasswordOrCode": "Het wachtwoord of de code klopt niet. De code verandert elke 30 seconden: gebruik de code die nu getoond wordt.",
+    "wrongCode": "Die code klopt niet. Gebruik de code die je authenticator-app nu toont.",
+    "wrongCodeSetup": "Die code klopt niet. Controleer of de tijd op je telefoon automatisch is ingesteld en probeer het opnieuw.",
+    "wrongPassword": "Het wachtwoord klopt niet.",
+    "wrongRecoveryKey": "Die herstelsleutel klopt niet.",
+    "wrongRecoveryKeyFile": "Deze herstelsleutel past niet bij dit bestand.",
+    "cantUseDevice": "Lukt {{name}} niet? Gebruik de herstelsleutel",
+    "totpStep1": "Open een authenticator-app op je telefoon.",
+    "usePasswordInstead": "Toch het wachtwoord gebruiken",
+    "useDeviceInstead": "Gebruik {{name}}",
+    "unlockPasswordBody": "Je back-upwachtwoord werkt als {{name}} niet werkt.",
+    "backupPassword": "Back-upwachtwoord",
+    "deviceFailedPassword": "Ontgrendelen met {{name}} is niet gelukt. Probeer het opnieuw of gebruik je wachtwoord.",
+    "deviceMissingPassword": "{{name}} is op dit moment niet beschikbaar. Gebruik in plaats daarvan je back-upwachtwoord.",
+    "useBackupPasswordInstead": "Gebruik in plaats daarvan het back-upwachtwoord",
+    "deviceFailedReauth": "{{name}} heeft het niet bevestigd. Typ hierboven je back-upwachtwoord of probeer het opnieuw.",
+    "ruleMet": "voldaan",
+    "ruleNotMet": "nog niet voldaan"
   }
 }

@@ -77,14 +77,22 @@ export component App inherits Window {
         throttle: Lock.throttle;
         remembered-note: Lock.remembered-note;
         need-code: Lock.need-code;
+        backup-password: Lock.backup-password;
+        notice: Lock.notice;
+        focus-device: Lock.focus-device;
+        focus-first: Lock.focus-first;
         cant-open: Lock.cant-open;
         busy: Lock.busy;
         erase-word: Lock.erase-word;
         view <=> Lock.view;
+        use-password: Lock.use-password;
         password <=> Lock.password;
         code <=> Lock.code;
         unlock(a0, a1, a2) => {
             Lock.unlock(a0, a1, a2);
+        }
+        choose-password(a0) => {
+            Lock.choose-password(a0);
         }
         recover(a0) => {
             Lock.recover(a0);

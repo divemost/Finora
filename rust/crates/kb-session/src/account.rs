@@ -321,7 +321,8 @@ fn succeed(account: AccountData, master: Master, vault: Vault) -> Outcome {
     Outcome::Ok { unlocked: Unlocked { master, vault }, account }
 }
 
-/// Unlocks with the password (and the 2FA code if enabled).
+/// Unlocks with the password (and the 2FA code if enabled). A passwordless account may hold a backup password slot: it
+/// opens the master key from that slot only, never from the device slot.
 pub fn unlock_with_password(
     c: &Crypto,
     account: &AccountData,
@@ -332,7 +333,7 @@ pub fn unlock_with_password(
     let now = c.clock.now_ms();
     let code = code.filter(|s| !s.is_empty());
     check_throttle(account, now)?;
-    let Some(slot) = account.slots.password.as_ref().filter(|_| account.mode == AuthMode::Password) else {
+    let Some(slot) = account.slots.password.as_ref() else {
         return Err(SessionError::new("auth.wrong_mode", "This account uses Windows Hello or Touch ID."));
     };
     // The Argon2id library of the app (hash-wasm) throws on an empty password, which is not an AppError: the person sees
@@ -393,6 +394,25 @@ pub fn set_password(c: &Crypto, account: &AccountData, master: &[u8; 32], passwo
     next.mode = AuthMode::Password;
     next.slots.device = None;
     next.slots.password = Some(make_slot_with(master, password, SlotKind::Password, c.cost)?);
+    Ok(next)
+}
+
+/// A passwordless account gets a password for when the device check does not work (the device slot stays).
+pub fn set_backup_password(c: &Crypto, account: &AccountData, master: &[u8; 32], password: &str) -> SessionResult<AccountData> {
+    if account.mode != AuthMode::Device {
+        return Err(SessionError::new("auth.wrong_mode", "This account uses a password."));
+    }
+    let mut next = forget_remembered(account.clone());
+    next.slots.password = Some(make_slot_with(master, password, SlotKind::Password, c.cost)?);
+    Ok(next)
+}
+
+pub fn remove_backup_password(account: &AccountData) -> SessionResult<AccountData> {
+    if account.mode != AuthMode::Device {
+        return Err(SessionError::new("auth.wrong_mode", "This account uses a password."));
+    }
+    let mut next = account.clone();
+    next.slots.password = None;
     Ok(next)
 }
 

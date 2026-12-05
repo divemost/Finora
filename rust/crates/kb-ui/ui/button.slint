@@ -21,8 +21,13 @@ export component Button inherits Rectangle {
     in property <string> simulate;
     out property <bool> has-focus: tgt.has-focus;
     out property <bool> has-hover: tgt.hovered;
+    // A screen counts this up to give the button the focus again (after a failed device check).
+    in property <int> focus-seq: 0;
     callback clicked();
     forward-focus: tgt;
+    changed focus-seq => {
+        tgt.focus();
+    }
 
     property <bool> hover: tgt.hovered && root.enabled;
     property <bool> primary: root.variant == "primary";

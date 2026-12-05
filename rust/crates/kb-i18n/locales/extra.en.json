@@ -133,6 +133,7 @@
     "withAction": "{{message}}, {{action}}"
   },
   "settings": {
+    "backupPasswordRepeat": "Repeat backup password",
     "shownForAWhile": "Shown for 10 seconds",
     "ibanPlaceholder": "e.g. BE68 5390 0754 7034",
     "log": "Log",
@@ -143,12 +144,25 @@
     "logFolderFailed": "Couldn’t open the log folder.",
     "reportProblem": "Report a problem",
     "reportProblemHint": "See exactly what a report contains. You choose whether to save it or report it on GitHub.",
-    "reportProblemButton": "Create report…"
+    "reportProblemButton": "Create report…",
+    "twoFactorOffBody": "Enter the code your authenticator app shows now.",
+    "backupPassword": "Backup password",
+    "backupPasswordHint": "For when {{name}} doesn’t work. You’ll also need the code from your authenticator app if that’s on.",
+    "backupPasswordNew": "New backup password",
+    "backupPasswordSet": "Set a backup password",
+    "backupPasswordChange": "Change backup password",
+    "backupPasswordRemove": "Remove backup password",
+    "backupPasswordSaved": "Backup password saved.",
+    "backupPasswordRemoved": "Backup password removed.",
+    "backupPasswordRemoveTitle": "Remove the backup password?",
+    "backupPasswordRemoveBody": "Without it, only {{name}} and your recovery key can open your data. If {{name}} stops working, the recovery key is all that’s left.",
+    "backupPasswordCurrent": "Your backup password, if {{name}} doesn’t work"
   },
   "import": {
     "needAccount": "Add the account these transactions belong to first."
   },
   "errors": {
+    "codeLine": "Error code: {{code}}",
     "valuations_bank_account": "For a bank account, record the balance your bank shows instead: use Check balance on the Accounts page.",
     "balance_investment": "An investment account has a value, not a bank balance: use Update value on the Accounts page.",
     "assistant_failed": "{{ai}} could not complete the request. Try again.",
@@ -169,7 +183,16 @@
     "sync_failed": "Syncing failed. The app will try again.",
     "webdav_too_large": "The WebDAV server sent a file that is much too large. Check the folder and try again.",
     "update_bad_file": "The update file is not where the app put it, so it was not installed. Download it again.",
-    "update_checksum": "The downloaded update does not match its checksum, so it was not installed. Download it again."
+    "update_checksum": "The downloaded update does not match its checksum, so it was not installed. Download it again.",
+    "auth_device_failed": "Couldn’t unlock with {{name}}. Try again, or use your recovery key.",
+    "auth_device_unavailable": "{{name}} isn’t available on this computer right now. Use your recovery key.",
+    "auth_device_not_present": "{{name}} isn’t set up on this computer. Set it up in your system settings first.",
+    "auth_device_not_configured": "{{name}} isn’t set up for your user account. Set it up in your system settings first.",
+    "auth_device_disabled": "{{name}} is turned off by a policy on this computer.",
+    "auth_device_busy": "{{name}} is busy. Try again in a moment.",
+    "auth_device_retries_exhausted": "{{name}} stopped after too many failed attempts. Try again later.",
+    "auth_no_device": "{{name}} isn’t available on this computer.",
+    "auth_device_cancelled": "The {{name}} check was cancelled."
   },
   "report": {
     "title": "Problem report",
@@ -184,5 +207,30 @@
     "reportThis": "Report this problem",
     "saved": "Report saved. Attach it to your report on GitHub.",
     "openFailed": "Couldn’t open the browser."
+  },
+  "auth": {
+    "useBackupPasswordInstead": "Use the backup password instead",
+    "deviceFailedReauth": "{{name}} didn’t confirm. Type your backup password above, or try again.",
+    "ruleMet": "met",
+    "ruleNotMet": "not yet met",
+    "code": "Code from your authenticator app",
+    "codeHint": "The 6-digit code your authenticator app shows. It changes every 30 seconds.",
+    "codeHintImport": "The 6-digit code from your authenticator app, the same one you use on the computer this file comes from.",
+    "codeLost": "Lost your phone? Use the recovery key",
+    "rememberComputer": "Don’t ask for the code on this computer for 30 days",
+    "wrongPasswordOrCode": "The password or code is not right. The code changes every 30 seconds: use the one shown now.",
+    "wrongCode": "That code is not right. Use the one your authenticator app shows now.",
+    "wrongCodeSetup": "That code is not right. Check that the time on your phone is set automatically, then try again.",
+    "wrongPassword": "The password is not right.",
+    "wrongRecoveryKey": "That recovery key is not right.",
+    "wrongRecoveryKeyFile": "This recovery key doesn’t match this file.",
+    "cantUseDevice": "Can’t use {{name}}? Use the recovery key",
+    "totpStep1": "Open an authenticator app on your phone.",
+    "usePasswordInstead": "Use the password instead",
+    "useDeviceInstead": "Use {{name}} instead",
+    "unlockPasswordBody": "Your backup password works when {{name}} doesn’t.",
+    "backupPassword": "Backup password",
+    "deviceFailedPassword": "Couldn’t unlock with {{name}}. Try again, or use your password.",
+    "deviceMissingPassword": "{{name}} isn’t available right now. Use your backup password instead."
   }
 }

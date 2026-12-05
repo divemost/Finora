@@ -1,6 +1,7 @@
 //! Settings -> Security (minimal): change password, passwordless, a new recovery key, two-factor on and off, all through the
-//! `auth.*` operations. Success and failure come as toasts; what the person typed is wiped from the screen after each call.
+//! `auth.*` operations. Success comes as a toast, a failure under the section it belongs to; what the person typed is wiped from the screen after each call.
 use crate::app::{s, with, Ctl};
+use crate::errors::Ctx;
 use crate::{App, Sec, Totp};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -13,6 +14,9 @@ pub fn wire(_ctl: &Rc<Ctl>, ui: &App) {
     let sec = ui.global::<Sec>();
     sec.on_opened(|| with(|c| c.refresh_security_now()));
     sec.on_password_edited(|t| with(|c| c.sec_password_edited(&t)));
+    sec.on_backup_edited(|t| with(|c| c.sec_backup_edited(&t)));
+    sec.on_set_backup_password(|current, next| with(|c| c.set_backup_password(&current, &next)));
+    sec.on_remove_backup_password(|current| with(|c| c.remove_backup_password(&current)));
     sec.on_change_password(|current, next| with(|c| c.change_password(&current, &next)));
     sec.on_use_passwordless(|current| with(|c| c.use_passwordless(&current)));
     sec.on_new_recovery_key(|current| with(|c| c.new_recovery_key(&current)));
@@ -104,6 +108,10 @@ impl Ctl {
             .map(|u| cat.tv("settings.rememberedHint", &[("date", &self.fmt.borrow().date(u.get(..10).unwrap_or(u)))]))
             .unwrap_or_default()));
         let name = if kind.is_empty() { String::new() } else { self.device_name(kind) };
+        sec.set_has_backup(st["backupPassword"].as_bool().unwrap_or(false));
+        sec.set_backup_hint(s(cat.tv("settings.backupPasswordHint", &[("name", &name_of)])));
+        sec.set_backup_current_label(s(cat.tv("settings.backupPasswordCurrent", &[("name", &name_of)])));
+        sec.set_backup_remove_text(s(cat.tv("settings.backupPasswordRemoveBody", &[("name", &name_of)])));
         sec.set_device_title(s(if kind.is_empty() {
             self.cat.t("auth.choosePasswordless")
         } else {
@@ -123,6 +131,21 @@ impl Ctl {
             sec.set_strength_text(word);
             sec.set_rules(ModelRc::new(VecModel::from(rules)));
         }
+        if sec.get_backup_a().is_empty() {
+            self.show_backup_strength(&sec, "");
+        }
+    }
+
+    fn show_backup_strength(&self, sec: &Sec<'_>, text: &str) {
+        let (strength, word, rules) = self.strength_view(text);
+        sec.set_backup_strength(strength);
+        sec.set_backup_strength_text(word);
+        sec.set_backup_rules(ModelRc::new(VecModel::from(rules)));
+    }
+
+    fn sec_backup_edited(&self, text: &str) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        self.show_backup_strength(&ui.global::<Sec>(), text);
     }
 
     fn sec_password_edited(&self, text: &str) {
@@ -141,20 +164,30 @@ impl Ctl {
                 c.toast("info", c.cat.t("settings.forgotten"));
                 c.refresh_security(ui);
             }
-            Err(e) => c.toast("error", c.error_shown(&e)),
+            Err(e) => c.sec_failed(ui, "two-factor", &c.error_shown(&e)),
         });
+    }
+
+    fn sec_failed(&self, ui: &App, at: &str, text: &str) {
+        let sec = ui.global::<Sec>();
+        sec.set_error_at(s(at));
+        sec.set_error(s(text));
     }
 
     /// What was typed on the page is dropped: after a call, and when the app locks.
     pub(crate) fn clear_security(&self, ui: &App) {
         let sec = ui.global::<Sec>();
         wipe_fields(&sec);
+        sec.set_error(s(""));
         sec.set_view(s("main"));
         sec.set_busy(false);
+        sec.set_device_failed(false);
+        sec.set_backup_remove_open(false);
         let (strength, word, rules) = self.strength_view("");
         sec.set_strength(strength);
         sec.set_strength_text(word);
         sec.set_rules(ModelRc::new(VecModel::from(rules)));
+        self.show_backup_strength(&sec, "");
         let totp = ui.global::<Totp>();
         totp.set_secret(s(""));
         totp.set_code(s(""));
@@ -166,30 +199,46 @@ impl Ctl {
         op: &'static str,
         input: Value,
         done: &'static str,
+        (ctx, at): (Ctx, &'static str),
         then: impl FnOnce(&Rc<Ctl>, &App, Value) + Send + 'static,
     ) {
         let Some(ui) = self.ui.upgrade() else { return };
         ui.global::<Sec>().set_busy(true);
+        ui.global::<Sec>().set_error(s(""));
         self.run(op, input, move |c, ui, res| {
             let sec = ui.global::<Sec>();
             sec.set_busy(false);
             match res {
                 Ok(r) => {
                     wipe_fields(&sec);
+                    sec.set_device_failed(false);
                     if !done.is_empty() {
                         c.toast("info", c.cat.t(done));
                     }
                     then(c, ui, r);
                     c.refresh_security(ui);
                 }
-                Err(e) => c.toast("error", c.error_shown(&e)),
+                Err(e) => {
+                    // The device did not confirm: with a backup password the page now offers its field.
+                    if e.code.starts_with("auth.device_") {
+                        sec.set_device_failed(true);
+                    }
+                    c.sec_failed(ui, at, &c.error_shown_in(ctx, &e));
+                }
             }
         });
     }
 
+    /// The context of a change that asks for the current password: a backup password, if there is one, can stand in for the device.
+    fn reauth(&self) -> Ctx {
+        let backup = self.ui.upgrade().is_some_and(|ui| ui.global::<Sec>().get_has_backup());
+        Ctx::Reauth { backup }
+    }
+
+    /// The current password goes along when the page asked for it, or (device mode) when a backup password was typed.
     fn current_input(&self, current: &str) -> Value {
         let need = self.ui.upgrade().is_some_and(|ui| ui.global::<Sec>().get_need_current());
-        if need {
+        if need || !current.is_empty() {
             json!({ "current": current })
         } else {
             json!({})
@@ -199,24 +248,35 @@ impl Ctl {
     fn change_password(self: &Rc<Self>, current: &str, next: &str) {
         let mut input = self.current_input(current);
         input["next"] = json!(next);
-        self.change("auth.changePassword", input, "auth.passwordChanged", |_, _, _| {});
+        self.change("auth.changePassword", input, "auth.passwordChanged", (self.reauth(), "password"), |_, _, _| {});
+    }
+
+    fn set_backup_password(self: &Rc<Self>, current: &str, next: &str) {
+        let mut input = self.current_input(current);
+        input["next"] = json!(next);
+        self.change("auth.setBackupPassword", input, "settings.backupPasswordSaved", (self.reauth(), "backup"), |_, _, _| {});
+    }
+
+    fn remove_backup_password(self: &Rc<Self>, current: &str) {
+        let input = self.current_input(current);
+        self.change("auth.removeBackupPassword", input, "settings.backupPasswordRemoved", (self.reauth(), "backup"), |_, _, _| {});
     }
 
     fn use_passwordless(self: &Rc<Self>, current: &str) {
         let input = self.current_input(current);
-        self.change("auth.usePasswordless", input, "settings.passwordlessOn", |_, _, _| {});
+        self.change("auth.usePasswordless", input, "settings.passwordlessOn", (self.reauth(), "device"), |_, _, _| {});
     }
 
     fn new_recovery_key(self: &Rc<Self>, current: &str) {
         let input = self.current_input(current);
-        self.change("auth.newRecoveryKey", input, "", |c, ui, r| {
+        self.change("auth.newRecoveryKey", input, "", (self.reauth(), "recovery"), |c, ui, r| {
             c.show_recovery(ui, r["recoveryKey"].as_str().unwrap_or(""));
             ui.global::<Sec>().set_view(s("recovery"));
         });
     }
 
     fn totp_disable(self: &Rc<Self>, code: &str) {
-        self.change("auth.totpDisable", json!({ "code": code }), "settings.twoFactorDisabled", |_, _, _| {});
+        self.change("auth.totpDisable", json!({ "code": code }), "settings.twoFactorDisabled", (Ctx::TotpOff, "two-factor"), |_, _, _| {});
     }
 }
 
@@ -224,5 +284,7 @@ fn wipe_fields(sec: &Sec<'_>) {
     sec.set_current(s(""));
     sec.set_next_a(s(""));
     sec.set_next_b(s(""));
+    sec.set_backup_a(s(""));
+    sec.set_backup_b(s(""));
     sec.set_off_code(s(""));
 }
