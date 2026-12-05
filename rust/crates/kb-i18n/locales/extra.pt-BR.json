@@ -50,7 +50,14 @@
     "auth_device_disabled": "{{name}} está desativado por uma política neste computador.",
     "auth_device_busy": "{{name}} está ocupado. Tente novamente em instantes.",
     "auth_device_retries_exhausted": "{{name}} parou após muitas tentativas malsucedidas. Tente novamente mais tarde.",
-    "auth_no_device": "{{name}} não está disponível neste computador."
+    "auth_no_device": "{{name}} não está disponível neste computador.",
+    "move_not_legacy": "Este arquivo não é uma exportação nem um backup do aplicativo anterior. Escolha o arquivo que você exportou lá.",
+    "move_early": "Este arquivo foi criado por uma versão de teste inicial do aplicativo anterior e não pode ser transferido.",
+    "move_damaged": "Este arquivo está danificado ou foi alterado, por isso não pode ser transferido. Faça uma nova exportação e tente de novo.",
+    "move_newer": "Este arquivo foi criado por uma versão mais recente do que este aplicativo consegue ler. Atualize este aplicativo ou faça uma nova exportação com a versão que você tem e tente de novo.",
+    "move_too_costly": "Este arquivo exige mais memória ou tempo para abrir do que este aplicativo permite, por isso não foi aberto.",
+    "move_weak_password": "Essa senha não atende aos requisitos atuais: pelo menos 12 caracteres, três tipos de caracteres e que não seja comum nem previsível. Escolha uma nova.",
+    "move_needs_new_password": "Você abriu este arquivo com a chave de recuperação, por isso escolha uma nova senha para este computador."
   },
   "settings": {
     "log": "Registro",
@@ -114,5 +121,9 @@
     "show": "Mostrar",
     "new_one": "1 aviso novo",
     "new_other": "{{count}} avisos novos"
+  },
+  "move": {
+    "pickTitle": "Escolha seu arquivo do Kasboek",
+    "filterName": "Exportação ou backup do Kasboek"
   }
 }

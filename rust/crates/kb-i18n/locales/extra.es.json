@@ -100,7 +100,14 @@
     "auth_device_busy": "{{name}} está ocupado. Inténtalo de nuevo en un momento.",
     "auth_device_retries_exhausted": "{{name}} se detuvo tras demasiados intentos fallidos. Inténtalo más tarde.",
     "auth_no_device": "{{name}} no está disponible en este ordenador.",
-    "auth_device_cancelled": "Se canceló la verificación con {{name}}."
+    "auth_device_cancelled": "Se canceló la verificación con {{name}}.",
+    "move_not_legacy": "Este archivo no es una exportación ni una copia de seguridad de la aplicación anterior. Elige el archivo que exportaste allí.",
+    "move_early": "Este archivo lo creó una versión de prueba temprana de la aplicación anterior y no se puede traspasar.",
+    "move_damaged": "Este archivo está dañado o se ha modificado, así que no se puede traspasar. Haz una exportación nueva e inténtalo de nuevo.",
+    "move_newer": "Este archivo lo creó una versión más reciente de la que esta aplicación puede leer. Actualiza esta aplicación o haz una exportación nueva con la versión que tienes, e inténtalo de nuevo.",
+    "move_too_costly": "Este archivo pide más memoria o tiempo para abrirse de lo que esta aplicación permite, así que no se abrió.",
+    "move_weak_password": "Esa contraseña no cumple los requisitos actuales: al menos 12 caracteres, tres tipos de caracteres y que no sea una contraseña común o predecible. Elige una nueva.",
+    "move_needs_new_password": "Abriste este archivo con su clave de recuperación, así que elige una contraseña nueva para este ordenador."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
@@ -176,5 +183,9 @@
     "show": "Mostrar",
     "new_one": "1 aviso nuevo",
     "new_other": "{{count}} avisos nuevos"
+  },
+  "move": {
+    "pickTitle": "Elige tu archivo de Kasboek",
+    "filterName": "Exportación o copia de seguridad de Kasboek"
   }
 }

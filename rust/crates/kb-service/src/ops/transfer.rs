@@ -13,8 +13,8 @@ use kb_crypto::aead::Sealed;
 use kb_crypto::encoding::base64_encode;
 use kb_crypto::slot::{exceeds_import_cost, make_slot_with, SlotKind};
 use kb_crypto::transfer::{
-    encode_transfer, open_transfer, read_transfer_header, AuthMode as FileMode, Credential, TransferError, TransferInput, TransferKind,
-    TRANSFER_EXTENSION,
+    encode_transfer, open_transfer, read_transfer_header, AuthMode as FileMode, Credential, TransferError, TransferHeader, TransferInput,
+    TransferKind, TRANSFER_EXTENSION,
 };
 use kb_db::{DbKey, OpenOptions, Queries, SqliteStore, Store, SCHEMA_VERSION};
 use kb_session::account::{AccountData, Attempts, AuthMode, Slots};
@@ -34,12 +34,8 @@ const FILTER: [(&str, &[&str]); 1] = [("Finora export", &[TRANSFER_EXTENSION])];
 const WEAK_PASSWORD: &str = "This password doesn’t meet the requirements: at least 12 characters, three kinds of characters, and not a common or predictable password.";
 
 pub(super) fn register(table: &mut ServiceTable) {
-    table.add("transfer.export", export).add("transfer.pick", pick).add("transfer.import", import).add("transfer.moveStatus", move_status);
+    table.add("transfer.export", export).add("transfer.pick", pick).add("transfer.import", import);
 }
-
-/// Finora's own operations of the move from Kasboek, outside the contract (see `ops/report.rs` for the others). Each one
-/// refuses on the lock screen itself, except `transfer.moveStatus`, which the lock screen asks.
-pub(super) const OWN_OPS: [&str; 1] = ["transfer.moveStatus"];
 
 /// An export is a database and its keys: nothing bigger than this is read (a real one is megabytes).
 const MAX_IMPORT_FILE: u64 = 1024 * 1024 * 1024;
@@ -49,8 +45,25 @@ const HEAD_LEN: u64 = 12 + 64 * 1024 + 16;
 const PICK_TTL: Duration = Duration::from_secs(600);
 const MAX_PICKED: usize = 16;
 
+/// What kind of file a token is for: `transfer.import` takes only Finora's, `transfer.move` only Kasboek's.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Format {
+    Finora,
+    Legacy,
+}
+
+impl Format {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Finora => "finora",
+            Self::Legacy => "legacy",
+        }
+    }
+}
+
 /// A file the person picked, as it was then: `import` refuses it when it is not the same file any more.
-struct Picked {
+pub(super) struct Picked {
+    format: Format,
     /// The data folder it was picked in: a token is only good for the service that gave it.
     data_dir: PathBuf,
     path: PathBuf,
@@ -70,7 +83,7 @@ pub(crate) fn clear_picked(data_dir: &Path) {
 }
 
 /// Keeps a pick: the expired ones go, and when too many wait the oldest of this folder goes.
-fn remember(token: String, picked: Picked) {
+pub(super) fn remember(token: String, picked: Picked) {
     let mut map = PICKED.lock().unwrap_or_else(|e| e.into_inner());
     map.retain(|_, p| p.at.elapsed() < PICK_TTL);
     while map.values().filter(|p| p.data_dir == picked.data_dir).count() >= MAX_PICKED {
@@ -105,7 +118,7 @@ impl Drop for ImportSlot {
     }
 }
 
-fn too_large() -> AppError {
+pub(super) fn too_large() -> AppError {
     AppError::new("transfer.too_large", "This file is too large to be a Finora export.")
 }
 
@@ -296,25 +309,8 @@ fn pick(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     }
 }
 
-/// `transfer.moveStatus`: whether there is a Kasboek to move from, whether the move was done, and whether its new recovery key
-/// was never confirmed. Four booleans and nothing else: no path, and it works while locked. Kasboek's folder is only stat-ed.
-fn move_status(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
-    no_input(input)?;
-    let legacy = ctx.legacy_dir();
-    let found = |name: &str, dir: bool| {
-        legacy.is_some_and(|d| fs::metadata(d.join(name)).is_ok_and(|m| if dir { m.is_dir() } else { m.is_file() }))
-    };
-    let prefs = ctx.prefs()?.raw();
-    Ok(json!({
-        "legacyFound": found(kb_legacy::ACCOUNT_FILE, false),
-        "safetyFolder": found(kb_legacy::SAFETY_FOLDER, true),
-        "moved": prefs.get("movedAt").is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty())),
-        "keyPending": prefs.get("moveKeyPending") == Some(&Value::Bool(true)),
-    }))
-}
-
 /// `z.object({}).strict()`.
-fn no_input(input: Value) -> Result<(), AppError> {
+pub(super) fn no_input(input: Value) -> Result<(), AppError> {
     match input {
         Value::Null => Ok(()),
         Value::Object(map) if map.is_empty() => Ok(()),
@@ -324,15 +320,15 @@ fn no_input(input: Value) -> Result<(), AppError> {
 }
 
 /// What `pick` and `import` know of a file by opening it once: its size, its modification time and its first bytes.
-struct Head {
+pub(super) struct Head {
     len: u64,
     modified: Option<SystemTime>,
-    bytes: Vec<u8>,
+    pub(super) bytes: Vec<u8>,
 }
 
 /// Opens `file` (a regular file, not too large) and reads its head; the same handle gives the size, so nothing goes stale
 /// between the two.
-fn open_checked(file: &Path) -> Result<(fs::File, Head), AppError> {
+pub(super) fn open_checked(file: &Path) -> Result<(fs::File, Head), AppError> {
     let mut f = fs::File::open(file).map_err(|_| AppError::failed())?;
     let meta = f.metadata().map_err(|_| AppError::failed())?;
     if !meta.is_file() {
@@ -346,7 +342,7 @@ fn open_checked(file: &Path) -> Result<(fs::File, Head), AppError> {
     Ok((f, Head { len: meta.len(), modified: meta.modified().ok(), bytes }))
 }
 
-fn digest(bytes: &[u8]) -> [u8; 32] {
+pub(super) fn digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
@@ -355,17 +351,10 @@ fn digest(bytes: &[u8]) -> [u8; 32] {
 pub(crate) fn describe(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
     let (_, head) = open_checked(file)?;
     let header = read_transfer_header(&head.bytes).map_err(|e| error_of(&e))?;
-    let token = uuid();
-    let (data_dir, can_device) = ctx.with_core(|w| (w.session().paths().data_dir.clone(), w.session().can_use_device_mode()))?;
-    remember(
-        token.clone(),
-        Picked { data_dir, path: file.to_owned(), len: head.len, modified: head.modified, head: digest(&head.bytes), at: Instant::now() },
-    );
-    let needs_new_password = header.mode == FileMode::Device && !can_device;
-    let file_name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let (token, needs_new_password) = remember_pick(ctx, file, &head, Format::Finora, &header)?;
     Ok(json!({
         "token": token,
-        "fileName": file_name,
+        "fileName": file_name(file),
         "kind": header.kind,
         "createdAt": header.created_at,
         "appVersion": header.app_version,
@@ -376,13 +365,43 @@ pub(crate) fn describe(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
     }))
 }
 
+pub(super) fn file_name(file: &Path) -> String {
+    file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Keeps the pick under a new token; also says whether the file needs a new password here (a passwordless file on a computer
+/// without a device).
+pub(super) fn remember_pick(
+    ctx: &JobCtx,
+    file: &Path,
+    head: &Head,
+    format: Format,
+    header: &TransferHeader,
+) -> Result<(String, bool), AppError> {
+    let token = uuid();
+    let (data_dir, can_device) = ctx.with_core(|w| (w.session().paths().data_dir.clone(), w.session().can_use_device_mode()))?;
+    remember(
+        token.clone(),
+        Picked {
+            format,
+            data_dir,
+            path: file.to_owned(),
+            len: head.len,
+            modified: head.modified,
+            head: digest(&head.bytes),
+            at: Instant::now(),
+        },
+    );
+    Ok((token, header.mode == FileMode::Device && !can_device))
+}
+
 /// The file of a token, read whole, when it is still the file that was picked: same size, same modification time, same head.
-fn read_picked(token: &str, data_dir: &Path) -> Result<Zeroizing<Vec<u8>>, AppError> {
+pub(super) fn read_picked(token: &str, data_dir: &Path, format: Format) -> Result<Zeroizing<Vec<u8>>, AppError> {
     let (path, len, modified, head_hash) = {
         let mut map = PICKED.lock().unwrap_or_else(|e| e.into_inner());
         map.retain(|_, p| p.at.elapsed() < PICK_TTL);
         map.get(token)
-            .filter(|p| p.data_dir == data_dir)
+            .filter(|p| p.data_dir == data_dir && p.format == format)
             .map(|p| (p.path.clone(), p.len, p.modified, p.head))
             .ok_or_else(|| AppError::new("transfer.expired", "Choose the file again."))?
     };
@@ -411,7 +430,7 @@ struct ImportInput {
     new_password: Option<Zeroizing<String>>,
 }
 
-fn utf16_len(s: &str) -> usize {
+pub(super) fn utf16_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
@@ -528,7 +547,7 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let _only_one = ImportSlot::take(&data_dir)?;
     let sync = super::sync::service_for(&data_dir);
     let joining = sync.is_pending_join(&input.token);
-    let bytes = read_picked(&input.token, &data_dir)?;
+    let bytes = read_picked(&input.token, &data_dir, Format::Finora)?;
     let now_ms = ctx.with_core(|w| w.now_ms())?;
     let credential = match (&input.recovery_key, &input.password) {
         (Some(key), _) if !key.is_empty() => Credential::RecoveryKey(key),
@@ -664,6 +683,7 @@ mod tests {
 
     fn pick_of(dir: &Path, age: Duration) -> Picked {
         Picked {
+            format: Format::Finora,
             data_dir: dir.to_owned(),
             path: dir.join("f.finora"),
             len: 1,
@@ -685,9 +705,9 @@ mod tests {
         // Remembering the next one sweeps the expired one, and a read of an expired token says so.
         remember("fresh-a".into(), pick_of(&a, Duration::ZERO));
         assert_eq!(held(&a), 1);
-        assert_eq!(read_picked("expired", &a).unwrap_err().code, "transfer.expired");
+        assert_eq!(read_picked("expired", &a, Format::Finora).unwrap_err().code, "transfer.expired");
         // A token is no good in another folder.
-        assert_eq!(read_picked("fresh-a", &b).unwrap_err().code, "transfer.expired");
+        assert_eq!(read_picked("fresh-a", &b, Format::Finora).unwrap_err().code, "transfer.expired");
         for i in 0..(MAX_PICKED * 2) {
             remember(format!("many-{i}"), pick_of(&a, Duration::ZERO));
         }
