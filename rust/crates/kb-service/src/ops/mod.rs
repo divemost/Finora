@@ -69,3 +69,15 @@ pub(crate) fn is_own(op: &str) -> bool {
 pub(crate) fn outside_contract(op: &str) -> bool {
     is_own(op) || notices::OWN_OPS.contains(&op)
 }
+
+/// Test hook: the data folders where the core's handle must fail to open on the replaced database (once per folder).
+#[cfg(test)]
+pub(crate) static FAIL_REOPEN: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(test)]
+pub(crate) fn fail_reopen_in(dir: &std::path::Path) -> bool {
+    let mut dirs = FAIL_REOPEN.lock().unwrap_or_else(|e| e.into_inner());
+    let before = dirs.len();
+    dirs.retain(|d| d != dir);
+    dirs.len() != before
+}

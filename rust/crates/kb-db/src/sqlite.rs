@@ -26,6 +26,18 @@ impl SqliteStore {
     pub fn connection(&self) -> &Connection {
         &self.conn
     }
+
+    /// Drops every trigger and view of this database, whatever they are called.
+    pub fn drop_triggers_and_views(&self) -> DbResult<()> {
+        Ok(crate::sync_schema::drop_triggers_and_views(&self.conn)?)
+    }
+
+    /// Drops every trigger and view and makes the ones this version has (the sync triggers and the view of the summaries) from
+    /// its own code, for a migrated database that came from elsewhere.
+    pub fn reinstall_triggers_and_views(&self) -> DbResult<()> {
+        crate::sync_schema::drop_triggers_and_views(&self.conn)?;
+        Ok(crate::sync_schema::reinstall_triggers_and_views(&self.conn)?)
+    }
 }
 
 fn to_value(cell: Cell) -> Value {

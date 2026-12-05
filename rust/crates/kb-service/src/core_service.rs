@@ -724,6 +724,20 @@ impl Worker {
     /// handle on whatever the session holds afterwards. Nothing else touches the database meanwhile: this runs on the worker.
     /// `own` is the calling job's flag, which stays set.
     pub fn replace_database<R>(&mut self, own: &crate::Cancel, f: impl FnOnce(&mut Session<SqliteStore>) -> R) -> Result<R, AppError> {
+        match self.replace_database_keeping_result(own, f) {
+            (result, None) => Ok(result),
+            (_, Some(e)) => Err(e),
+        }
+    }
+
+    /// `replace_database`, but the answer of `f` is kept when the core's own handle could not be opened on the new database
+    /// afterwards (the second part): by then `f` may have replaced the data, and the caller must still hear that. The app is
+    /// locked in that case.
+    pub fn replace_database_keeping_result<R>(
+        &mut self,
+        own: &crate::Cancel,
+        f: impl FnOnce(&mut Session<SqliteStore>) -> R,
+    ) -> (R, Option<AppError>) {
         self.jobs.cancel_all_except(own);
         let was_unlocked = self.session.is_unlocked();
         self.close_core();
@@ -738,7 +752,7 @@ impl Worker {
                 // A new account: no wrong tries yet, and the next start's Lock screen is drawn from this one.
                 self.attempts = Attempts { failed: 0, last_failed_at: None };
                 self.remember_auth();
-                Ok(result)
+                (result, None)
             }
             Err(e) => {
                 // The database could not be opened a second time: do not stay unlocked half way.
@@ -748,7 +762,7 @@ impl Worker {
                     self.listeners.emit(AppEvent::Locked { reason: "user".into() });
                 }
                 crate::ops::clear_picked(&self.session.paths().data_dir);
-                Err(e)
+                (result, Some(e))
             }
         }
     }
@@ -915,6 +929,10 @@ impl Worker {
         }
         if self.core.is_unlocked() {
             return Ok(());
+        }
+        #[cfg(test)]
+        if crate::ops::fail_reopen_in(&self.session.paths().data_dir) {
+            return Err(AppError::failed());
         }
         let (_, _, vault) = self.session.secrets().map_err(|e| AppError::new(&e.code, e.message))?;
         let key = DbKey::from_hex(&vault.db_key)?;

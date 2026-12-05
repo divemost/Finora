@@ -100,7 +100,11 @@ fn move_pick(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 fn describe_for_move(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
     let (_, head) = open_checked(file)?;
     let (format, header): (Format, TransferHeader) = if head.bytes.starts_with(FINORA.magic) {
-        (Format::Finora, read_transfer_header(&head.bytes).map_err(|e| transfer::error_of(&e))?)
+        let header = read_transfer_header(&head.bytes).map_err(|e| transfer::error_of(&e))?;
+        if transfer::too_costly(&header) {
+            return Err(refusal_error(&Refusal::TooCostly));
+        }
+        (Format::Finora, header)
     } else {
         let header = kb_legacy::read_header(&head.bytes).map_err(|r| refusal_error(&r))?;
         if header.schema_version > SCHEMA_VERSION {
@@ -242,9 +246,12 @@ fn move_from(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     .map_err(staged_error)?;
     ctx.cancel().check()?;
 
-    // Fresh keys. The verified 2FA step stays, so the code that was just used can't be used again.
+    // Fresh keys, and nothing of the old vault but the database key and the 2FA secret. The 2FA step that was verified just now
+    // stays, so the code that was just used can't be used again; a recovery key verifies no step, and whatever the file says
+    // about one is not taken.
     let mut sealed = kb_legacy::reseal(&contents, password.as_ref().map(|p| p.as_str()), cost).map_err(|r| refusal_error(&r))?;
-    if let (Some(new), Some(old)) = (sealed.vault.totp.as_mut(), contents.vault.totp.as_ref()) {
+    sealed.vault.extra.clear();
+    if let (Some(new), Some(old), false) = (sealed.vault.totp.as_mut(), contents.vault.totp.as_ref(), contents.used_recovery) {
         new.last_step = old.last_step;
     }
     let two_factor = contents.header.two_factor;
@@ -279,17 +286,19 @@ fn move_from(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let own: Cancel = ctx.cancel().clone();
     let (master, vault) = (sealed.master, sealed.vault);
     let from = staged.0.clone();
-    ctx.with_core(move |w| {
-        w.replace_database(&own, |session| {
+    // When the data was replaced but the service could not open its own handle on it afterwards, the move has still happened:
+    // the app is locked then, and the person unlocks with the password they have.
+    let (replaced, _reopen_failed) = ctx.with_core(move |w| {
+        w.replace_database_keeping_result(&own, |session| {
             // Locked (or the job cancelled) since the checks above: the data must not be replaced behind the lock screen.
             if own.is_cancelled() || session.is_unlocked() != unlocked {
                 return Err(kb_session::SessionError::new("job.cancelled", "The job was cancelled."));
             }
             // The sign-in was set just now, so it is not a recovery.
             session.replace_with_import(&from, next, master, vault, false)
-        })?
-        .map_err(session_error)
-    })??;
+        })
+    })?;
+    replaced.map_err(session_error)?;
 
     // The data is moved. Nothing below may fail the call.
     clear_picked(&here.data_dir);
@@ -301,7 +310,12 @@ fn move_from(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let _ = audit(ctx, "transfer.move");
     // Whatever the file said, the sync place and the outbox of the book that was here are stale now.
     super::sync::service_for(&here.data_dir).forget_leftovers(&here.data_dir);
-    let status = ctx.with_core(|w| serde_json::to_value(w.session().status())).ok().and_then(Result::ok).unwrap_or(Value::Null);
+    // A reopen that failed has locked the app and cancelled this job, so the status cannot be asked: it is "locked" then.
+    let status = ctx
+        .with_core(|w| serde_json::to_value(w.session().status()))
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_else(|| json!({ "state": "locked" }));
     Ok(json!({
         "status": status,
         "reset": reset,
@@ -309,4 +323,76 @@ fn move_from(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         "counts": counts,
         "twoFactor": two_factor,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{block_on, AppService, CoreOptions, CoreService, FakeDesktop};
+    use kb_crypto::recovery::new_recovery_key;
+    use kb_crypto::slot::{make_slot_with_ids, Argon2Cost, SlotKind};
+    use kb_crypto::transfer::{encode_transfer_with_ids, AuthMode, TransferInput, TransferKind};
+    use kb_db::{DbKey, OpenOptions, SqliteStore, Store};
+    use kb_legacy::OLD_FORMAT;
+    use kb_session::seal::FileSeal;
+    use serde_json::json;
+    use std::sync::Arc;
+
+    const CHEAP: Argon2Cost = Argon2Cost { m: 64, t: 1, p: 1 };
+    const OLD: &str = "Maple-Quartz-Lantern-71";
+
+    /// A small Kasboek file (one account) made with an invented key.
+    fn old_file(dir: &std::path::Path) -> std::path::PathBuf {
+        let db = dir.join("old.db");
+        let store = SqliteStore::open(&db, &DbKey::from_bytes(&[7; 32]), OpenOptions { migrate: true }).unwrap();
+        store.execute_script("INSERT INTO accounts (name) VALUES ('Invented')").unwrap();
+        drop(store);
+        let db_file = std::fs::read(&db).unwrap();
+        let master = [0x42; 32];
+        let recovery = new_recovery_key();
+        let vault = serde_json::from_str(&format!(r#"{{"dbKey":"{}"}}"#, "07".repeat(32))).unwrap();
+        let bytes = encode_transfer_with_ids(
+            &OLD_FORMAT,
+            &TransferInput {
+                kind: TransferKind::Export,
+                created_at: "2026-01-02T03:04:05.678Z".into(),
+                app_version: "0.22.2".into(),
+                schema_version: kb_db::SCHEMA_VERSION,
+                mode: AuthMode::Password,
+                two_factor: false,
+                password_slot: Some(make_slot_with_ids(&OLD_FORMAT, &master, OLD, SlotKind::Password, CHEAP).unwrap()),
+                recovery_slot: make_slot_with_ids(&OLD_FORMAT, &master, &recovery, SlotKind::Recovery, CHEAP).unwrap(),
+                master: &master,
+                vault: &vault,
+                db_file: &db_file,
+            },
+        )
+        .unwrap();
+        let file = dir.join("old-file");
+        std::fs::write(&file, bytes).unwrap();
+        file
+    }
+
+    #[test]
+    fn a_move_that_replaced_the_data_is_a_success_even_when_the_service_cannot_open_the_new_database_itself() {
+        let (data, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let file = old_file(out.path());
+        let mut options = CoreOptions::new(data.path().to_path_buf());
+        options.seal = Box::new(FileSeal::new([3; 32]));
+        options.cost = Some(CHEAP);
+        options.desktop = Arc::new(FakeDesktop::new(vec![Some(file)]));
+        let service = CoreService::open(options).unwrap();
+        let call = |op: &str, input: serde_json::Value| block_on(service.invoke(op, input));
+        call("auth.setup", json!({ "mode": "password", "password": "Tulip-Harbour-Lantern-48" })).unwrap();
+        let token = call("transfer.movePick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+        crate::ops::FAIL_REOPEN.lock().unwrap().push(data.path().to_path_buf());
+        let done = call("transfer.move", json!({ "token": token, "password": OLD })).unwrap();
+        assert_eq!(done["status"]["state"], "locked");
+        assert_eq!(done["recoveryKey"].as_str().unwrap().split('-').count(), 8);
+        assert_eq!(done["counts"]["accounts"], 1);
+        // The preferences say it happened, and the new password opens the moved data.
+        let prefs: serde_json::Value = serde_json::from_slice(&std::fs::read(data.path().join("prefs.json")).unwrap()).unwrap();
+        assert_eq!((prefs["movedAt"].is_string(), &prefs["moveKeyPending"]), (true, &json!(true)));
+        assert_eq!(call("auth.unlock", json!({ "password": OLD })).unwrap()["state"], "unlocked");
+        assert_eq!(call("accounts.list", json!({})).unwrap()[0]["name"], "Invented");
+    }
 }

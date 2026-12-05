@@ -118,8 +118,12 @@ fn m09_bank_text_iban_rules(conn: &Connection) -> rusqlite::Result<()> {
     create_sync_triggers(conn, spec("rules"))
 }
 
+/// The view that summaries count from (made by migration 10; [`crate::SqliteStore::reinstall_triggers_and_views`] makes it again).
+pub(crate) const TX_LINES_VIEW: &str = include_str!("migrations/tx_lines_view.sql");
+
 fn m10_transfers_splits_goals(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(include_str!("migrations/m10.sql"))?;
+    conn.execute_batch(TX_LINES_VIEW)?;
     create_sync_triggers(conn, spec("transaction_splits"))?;
     create_sync_triggers(conn, spec("goals"))
 }

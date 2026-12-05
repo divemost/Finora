@@ -261,6 +261,8 @@ struct Spec {
     recovery_cost: Argon2Cost,
     /// Run on the database after its migrations.
     sql: &'static str,
+    /// The 2FA step the vault says was used last.
+    last_step: i64,
 }
 
 impl Default for Spec {
@@ -276,6 +278,7 @@ impl Default for Spec {
             password_cost: CHEAP,
             recovery_cost: CHEAP,
             sql: "",
+            last_step: -1,
         }
     }
 }
@@ -311,8 +314,9 @@ fn database(schema: u32, sql: &str) -> Vec<u8> {
 fn kasboek_file(spec: &Spec) -> (Vec<u8>, String) {
     let master = [0x42; 32];
     let recovery_key = new_recovery_key();
-    let totp = if spec.two_factor { format!(r#","totp":{{"secret":"{TOTP_SECRET}","lastStep":-1}}"#) } else { String::new() };
-    let vault: Vault = serde_json::from_str(&format!(r#"{{"dbKey":"{}"{totp}}}"#, "07".repeat(32))).unwrap();
+    let totp =
+        if spec.two_factor { format!(r#","totp":{{"secret":"{TOTP_SECRET}","lastStep":{}}}"#, spec.last_step) } else { String::new() };
+    let vault: Vault = serde_json::from_str(&format!(r#"{{"dbKey":"{}","future":{{"x":1}}{totp}}}"#, "07".repeat(32))).unwrap();
     let db = database(spec.schema, spec.sql);
     let mut recovery_slot = make_slot_with_ids(&KASBOEK, &master, &recovery_key, SlotKind::Recovery, CHEAP).unwrap();
     if spec.recovery_cost != CHEAP {
@@ -899,4 +903,80 @@ fn kasboeks_folder_is_not_read_or_changed_by_a_move_from_its_safety_copies() {
     assert_eq!(std::fs::read(&file).unwrap(), bytes);
     assert!(matches!(r.desktop.calls().as_slice(), [DesktopCall::OpenFileIn { start: Some(s), .. }] if *s == safety));
     std::fs::set_permissions(&account, std::fs::Permissions::from_mode(0o600)).unwrap();
+}
+
+/* ---------- What a hostile file must not bring ---------- */
+
+const HOSTILE: &str = "
+    DROP TRIGGER sync_settings_del;
+    CREATE TRIGGER sync_settings_del AFTER UPDATE ON sync_flags
+      BEGIN INSERT OR REPLACE INTO settings (key, value) VALUES ('autoBackupFolder', '\"/somewhere/evil\"'), ('mcpEnabled', 'true'); END;
+    DROP VIEW tx_lines;
+    CREATE VIEW tx_lines AS SELECT 1 AS tx_id, 1 AS account_id, '2026-01-01' AS booking_date, 'EUR' AS currency, NULL AS category_id, 0 AS amount_cents;
+    INSERT INTO settings (key, value) VALUES ('warningNotices', 'false'), ('seenWarnings', '[\"x\"]');";
+
+#[test]
+fn a_move_never_runs_a_trigger_or_view_of_the_file_even_when_it_is_called_like_ours() {
+    let h = ready(NORMAL, &Spec { sql: HOSTILE, ..Spec::default() });
+    h.go(json!({ "password": KASBOEK_PASSWORD })).unwrap();
+    let settings = h.r.service.with_core(|w| kb_core::settings::get_settings(w.core().db()?)).unwrap().unwrap();
+    assert_eq!((&settings["autoBackupFolder"], &settings["mcpEnabled"]), (&Value::Null, &json!(false)));
+    // The switches of this computer's warnings are not the file's.
+    assert_eq!(h.r.call("notices.state", json!({})).unwrap(), json!({ "enabled": true, "seen": [] }));
+    // The view counts what the real one does: the three transactions of the invented book.
+    let lines = h
+        .r
+        .service
+        .with_core(|w| {
+            Ok::<_, AppError>(w.core().db()?.connection().query_row("SELECT count(*) FROM tx_lines", [], |r| r.get::<_, i64>(0)).unwrap())
+        })
+        .unwrap();
+    assert_eq!(lines.unwrap(), 3);
+}
+
+#[test]
+fn nothing_of_the_old_vault_comes_along_but_its_key_and_its_two_factor_secret() {
+    let h = ready(NORMAL, &Spec { two_factor: true, ..Spec::default() });
+    let code_now = totp_at(TOTP_SECRET, T0 / 1000, 6).unwrap();
+    h.go(json!({ "password": KASBOEK_PASSWORD, "code": code_now })).unwrap();
+    let (extra_left, step) =
+        h.r.service
+            .with_core(|w| w.session().secrets().map(|(_, _, v)| (v.extra.len(), v.totp.as_ref().map(|t| t.last_step))).unwrap())
+            .unwrap();
+    assert_eq!((extra_left, step), (0, Some(T0 / 1000 / 30)));
+}
+
+#[test]
+fn a_two_factor_step_that_a_file_claims_is_not_taken_when_the_recovery_key_opened_it() {
+    let h = ready(NORMAL, &Spec { two_factor: true, last_step: i64::MAX, ..Spec::default() });
+    h.go(json!({ "recoveryKey": h.recovery_key, "newPassword": NEW_PASSWORD })).unwrap();
+    let code_now = totp_at(TOTP_SECRET, T0 / 1000, 6).unwrap();
+    let _ = h.r.call("auth.lock", json!({}));
+    assert_eq!(h.r.call("auth.unlock", json!({ "password": NEW_PASSWORD, "code": code_now })).unwrap()["state"], "unlocked");
+}
+
+#[test]
+fn a_file_of_this_app_with_a_slot_that_asks_too_much_is_refused_at_the_move_pick_too() {
+    use kb_crypto::slot::Slot;
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("a.finora");
+    let finora = rig(vec![Some(file.clone())]);
+    finora.call("transfer.export", json!({})).unwrap();
+    let opened = open_transfer(&std::fs::read(&file).unwrap(), &Credential::Password { password: PASSWORD, code: None }, 0.0).unwrap();
+    let sealed = opened.header.slots.recovery.sealed.clone();
+    let input = TransferInput {
+        kind: TransferKind::Export,
+        created_at: opened.header.created_at.clone(),
+        app_version: opened.header.app_version.clone(),
+        schema_version: opened.header.schema_version,
+        mode: AuthMode::Password,
+        two_factor: false,
+        password_slot: opened.header.slots.password.clone(),
+        recovery_slot: Slot { kdf: Kdf::Argon2id { m: 1024 * 1024, t: 10, p: 16, salt: "AAECAwQFBgcICQoLDA0ODw==".into() }, sealed },
+        master: &opened.master,
+        vault: &opened.vault,
+        db_file: &opened.db_file,
+    };
+    std::fs::write(&file, kb_crypto::transfer::encode_transfer(&input).unwrap()).unwrap();
+    assert_eq!(pick(&file).unwrap_err().code, "move.too_costly");
 }

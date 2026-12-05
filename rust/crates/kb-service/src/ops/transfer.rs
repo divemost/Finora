@@ -367,6 +367,9 @@ pub(super) fn digest(bytes: &[u8]) -> [u8; 32] {
 pub(crate) fn describe(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
     let (_, head) = open_checked(file)?;
     let header = read_transfer_header(&head.bytes).map_err(|e| error_of(&e))?;
+    if too_costly(&header) {
+        return Err(error_of(&TransferError::Unsupported));
+    }
     let (token, needs_new_password) = remember_pick(ctx, file, &head, Format::Finora, &header)?;
     Ok(json!({
         "token": token,
@@ -379,6 +382,11 @@ pub(crate) fn describe(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
         "hasPassword": header.slots.password.is_some(),
         "needsNewPassword": needs_new_password,
     }))
+}
+
+/// Whether opening any slot of the file would cost more than a file from elsewhere may ask of this computer.
+pub(super) fn too_costly(header: &TransferHeader) -> bool {
+    header.slots.password.iter().chain(std::iter::once(&header.slots.recovery)).any(|slot| exceeds_import_cost(&slot.kdf))
 }
 
 pub(super) fn file_name(file: &Path) -> String {
@@ -521,17 +529,21 @@ pub(super) fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), App
     if check.schema_version()? > SCHEMA_VERSION {
         return Err(AppError::new("transfer.too_new", "This file was made by a newer version of Finora. Update the app first."));
     }
-    let expected = {
+    let (expected, expected_columns) = {
         let probe = Staged(data_dir.join(format!("import-schema-{}.db", uuid())));
         let fresh = SqliteStore::open(&probe.0, &DbKey::from_bytes(&kb_crypto::random_bytes::<32>()), OpenOptions { migrate: true })?;
-        schema_objects(&fresh)?
+        (schema_objects(&fresh)?, table_columns(&fresh)?)
     };
     let foreign = |found: &[(String, String)], kinds: &[&str]| found.iter().any(|o| kinds.contains(&o.0.as_str()) && !expected.contains(o));
     if foreign(&schema_objects(check)?, &["trigger", "view"]) {
         return Err(corrupt());
     }
+    // No trigger or view of the file runs, not even one that is called like ours: they all go before the migrations, and what
+    // this version has (the sync triggers, the view of the summaries) is made again from its own code afterwards.
+    check.drop_triggers_and_views()?;
     check.migrate()?;
-    if foreign(&schema_objects(check)?, &["table", "index", "trigger", "view"]) {
+    check.reinstall_triggers_and_views()?;
+    if foreign(&schema_objects(check)?, &["table", "index", "trigger", "view"]) || table_columns(check)? != expected_columns {
         return Err(corrupt());
     }
     Ok(())
@@ -544,6 +556,22 @@ fn schema_objects(store: &SqliteStore) -> Result<Vec<(String, String)>, AppError
         .prepare("SELECT type, name FROM sqlite_master WHERE substr(name, 1, 7) <> 'sqlite_'")
         .map_err(|_| AppError::failed())?;
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(|_| AppError::failed())?;
+    rows.collect::<Result<_, _>>().map_err(|_| AppError::failed())
+}
+
+/// Every column of every table (name, type, not null, default, primary key, and whether it is hidden or generated), in order:
+/// a table of a file from elsewhere has exactly the columns of one this version made.
+fn table_columns(store: &SqliteStore) -> Result<Vec<String>, AppError> {
+    let mut stmt = store
+        .connection()
+        .prepare(
+            "SELECT m.name || '.' || x.cid || ':' || x.name || ':' || x.type || ':' || x.\"notnull\" || ':' || ifnull(x.dflt_value, '-') || ':'
+                    || x.pk || ':' || x.hidden
+             FROM sqlite_master m, pragma_table_xinfo(m.name) x
+             WHERE m.type = 'table' AND substr(m.name, 1, 7) <> 'sqlite_' ORDER BY m.name, x.cid",
+        )
+        .map_err(|_| AppError::failed())?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(|_| AppError::failed())?;
     rows.collect::<Result<_, _>>().map_err(|_| AppError::failed())
 }
 
@@ -632,12 +660,10 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
             code: input.code.as_deref().map(String::as_str),
         },
     };
-    // A file from elsewhere does not get to choose how much work this computer does for its password.
-    if let (Credential::Password { .. }, Some(slot)) = (&credential, read_transfer_header(&bytes).map_err(|e| error_of(&e))?.slots.password)
-    {
-        if exceeds_import_cost(&slot.kdf) {
-            return Err(error_of(&TransferError::Unsupported));
-        }
+    // A file from elsewhere does not get to choose how much work this computer does for its secrets: every slot is judged,
+    // the recovery slot too, before any key is derived.
+    if too_costly(&read_transfer_header(&bytes).map_err(|e| error_of(&e))?) {
+        return Err(error_of(&TransferError::Unsupported));
     }
     // The slow part (Argon2id) runs here, on the job thread, and not on the database worker.
     let mut contents = open_transfer(&bytes, &credential, now_ms as f64 / 1000.0).map_err(|e| error_of(&e))?;
@@ -802,6 +828,45 @@ mod tests {
         assert!(bytes.len() == 64 && bytes.iter().all(|b| *b == bytes[0]), "whole, never mixed");
         let names: Vec<String> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         assert_eq!(names.iter().filter(|n| n.ends_with(".partial")).count(), 1, "{names:?}");
+    }
+
+    /// `(type, name, sql)` of every trigger and view of a database.
+    fn derived(store: &SqliteStore) -> Vec<(String, String, String)> {
+        let mut stmt = store
+            .connection()
+            .prepare("SELECT type, name, sql FROM sqlite_master WHERE type IN ('trigger', 'view') ORDER BY type, name")
+            .unwrap();
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<Result<_, _>>().unwrap()
+    }
+
+    #[test]
+    fn a_trigger_or_view_called_like_ours_is_replaced_by_ours_and_a_hidden_or_extra_column_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let open =
+            |name: &str| SqliteStore::open(&dir.path().join(name), &DbKey::from_bytes(&[9; 32]), OpenOptions { migrate: true }).unwrap();
+        let fresh = open("fresh.db");
+        let hostile = open("hostile.db");
+        hostile
+            .execute_script(
+                "DROP TRIGGER sync_settings_del;
+                 CREATE TRIGGER sync_settings_del AFTER UPDATE ON sync_flags
+                   BEGIN INSERT OR REPLACE INTO settings (key, value) VALUES ('autoBackupFolder', '\"/evil\"'); END;
+                 DROP VIEW tx_lines;
+                 CREATE VIEW tx_lines AS SELECT 1 AS tx_id, 1 AS account_id, 'x' AS booking_date, 'EUR' AS currency, NULL AS category_id, 0 AS amount_cents",
+            )
+            .unwrap();
+        assert_ne!(derived(&hostile), derived(&fresh));
+        vet_staged(&hostile, dir.path()).unwrap();
+        assert_eq!(derived(&hostile), derived(&fresh));
+        // A column that this version does not have, plain or generated, is not a database of this version.
+        for sql in [
+            "ALTER TABLE accounts ADD COLUMN extra TEXT",
+            "ALTER TABLE accounts ADD COLUMN gen TEXT GENERATED ALWAYS AS (name || 'x') VIRTUAL",
+        ] {
+            let other = open(&format!("other-{}.db", sql.len()));
+            other.execute_script(sql).unwrap();
+            assert_eq!(vet_staged(&other, dir.path()).unwrap_err().code, "transfer.corrupt", "{sql}");
+        }
     }
 
     #[test]
