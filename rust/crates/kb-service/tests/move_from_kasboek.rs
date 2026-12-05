@@ -152,7 +152,8 @@ fn tree(dir: &Path) -> Vec<String> {
     fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
-            out.push(path.strip_prefix(base).unwrap().to_string_lossy().into_owned());
+            // Always with `/`, so that the asserts read the same on Windows.
+            out.push(path.strip_prefix(base).unwrap().to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"));
             if path.is_dir() {
                 walk(base, &path, out);
             }
