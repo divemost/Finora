@@ -158,8 +158,22 @@ pub fn build_update_plan(i: PlanInput<'_>) -> Result<UpdatePlan, String> {
 /// A per-machine install (under Program Files) can't be updated by Finora: the installer needs administrator rights, which the
 /// silent update doesn't ask for. Any other folder is allowed. Paths are Windows paths (case and separators don't matter);
 /// `program_files` are `%ProgramFiles%`, `%ProgramFiles(x86)%` and `%ProgramW6432%`, where set.
+/// `exe` should be the resolved path (`std::fs::canonicalize`: 8.3 names, junctions and links resolved), which Windows writes with
+/// a `\\?\` prefix; that prefix is read as what it stands for.
 pub fn is_per_machine_install(exe: &str, program_files: &[Option<String>]) -> bool {
-    program_files.iter().flatten().any(|dir| !dir.is_empty() && inside_folder(dir, exe, true))
+    let exe = without_verbatim(exe);
+    program_files.iter().flatten().any(|dir| !dir.is_empty() && inside_folder(&without_verbatim(dir), &exe, true))
+}
+
+/// `\\?\C:\x` is `C:\x`, `\\?\UNC\server\share` is `\\server\share`.
+fn without_verbatim(path: &str) -> String {
+    match path.strip_prefix("\\\\?\\") {
+        Some(rest) => match rest.strip_prefix("UNC\\") {
+            Some(unc) => format!("\\\\{unc}"),
+            None => rest.to_owned(),
+        },
+        None => path.to_owned(),
+    }
 }
 
 #[cfg(test)]
@@ -301,6 +315,10 @@ mod tests {
         ] {
             assert!(!is_per_machine_install(exe, &files), "{exe}");
         }
+        // A resolved path has Windows' verbatim prefix.
+        assert!(is_per_machine_install("\\\\?\\C:\\Program Files\\Finora\\Finora.exe", &files));
+        assert!(!is_per_machine_install("\\\\?\\C:\\Users\\a\\Finora\\Finora.exe", &files));
+        assert!(is_per_machine_install("\\\\?\\UNC\\srv\\share\\Finora.exe", &[Some("\\\\srv\\share".into())]));
         // No Program Files folder known (not Windows): nothing is per-machine.
         assert!(!is_per_machine_install("C:\\Program Files\\Finora\\Finora.exe", &[None, None, None]));
     }

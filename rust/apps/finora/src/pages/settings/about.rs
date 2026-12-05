@@ -20,7 +20,7 @@ use std::sync::Arc;
 /// The notices of the libraries, as the release packages carry them next to the program.
 const NOTICES_FILE: &str = "THIRD-PARTY-NOTICES.txt";
 /// Where they are read when the file is not there (a build that is not a release package).
-const NOTICES_URL: &str = "https://github.com/divemost/finora/blob/main/THIRD_PARTY_NOTICES.md";
+const NOTICES_URL: &str = "https://github.com/divemost/Finora/blob/main/THIRD_PARTY_NOTICES.md";
 
 thread_local! {
     /// What opens the notices (a test stands in for the system).
@@ -305,11 +305,11 @@ mod tests {
         use crate::pages::assistant::tests::Harness;
         use kb_service::Recorded;
         crate::testkit::run(|| {
-            let api = "https://api.github.com/repos/divemost/finora/releases/latest";
+            let api = "https://api.github.com/repos/divemost/Finora/releases/latest";
             let name = if cfg!(target_arch = "aarch64") { "finora_0.31.0_arm64.deb" } else { "finora_0.31.0_amd64.deb" };
             let release = json!({
-                "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/finora/releases/tag/v0.31.0", "body": "", "draft": false,
-                "prerelease": false, "assets": [{ "name": name, "size": 5_000_000, "browser_download_url": format!("https://github.com/divemost/finora/releases/download/v0.31.0/{name}") }]
+                "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/Finora/releases/tag/v0.31.0", "body": "", "draft": false,
+                "prerelease": false, "assets": [{ "name": name, "size": 5_000_000, "browser_download_url": format!("https://github.com/divemost/Finora/releases/download/v0.31.0/{name}") }]
             });
             let h = Harness::new(vec![Recorded::new(api, 503, ""), Recorded::new(api, 200, &release.to_string())], "light", "en");
             h.ui.global::<crate::ShellState>().set_page("settings".into());

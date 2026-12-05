@@ -128,3 +128,39 @@ func TestHelperLogHidesHomeFolderAndFolderOfFiles(t *testing.T) {
 		t.Fatalf("log %q", raw)
 	}
 }
+
+func TestHelperLogHidesAppDataFoldersTheUpdatesFolderAndEveryJoinedError(t *testing.T) {
+	useHelperLog(t)
+	home := filepath.Join(t.TempDir(), "Jan Jansen")
+	roaming := filepath.Join(home, "AppData", "Roaming")
+	local := filepath.Join(home, "AppData", "Local")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", roaming)
+	t.Setenv("LOCALAPPDATA", local)
+	dir := filepath.Join(roaming, "Finora", "updates")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	first := &fs.PathError{Op: "open", Path: filepath.Join(local, "Programs", "Finora", "a.dll"), Err: errors.New("access denied")}
+	second := &fs.PathError{Op: "rename", Path: filepath.Join(dir, "x.msi"), Err: errors.New("in use")}
+	err := applyAndLog(filepath.Join(dir, "apply.json"), func(string) error {
+		return fmt.Errorf("update: %w", errors.Join(first, fmt.Errorf("then: %w", second)))
+	})
+	if err == nil {
+		t.Fatal("the error was lost")
+	}
+	appendHelperLog("copying " + filepath.Join(dir, "x.msi") + " from " + filepath.Join(local, "Temp") + " and " + filepath.Join(home, "AppData", "Other"))
+	raw, _ := os.ReadFile(filepath.Join(dir, "helper.log"))
+	text := string(raw)
+	for _, secret := range []string{"Jansen", "AppData", "Roaming", "Local" + string(filepath.Separator)} {
+		if strings.Contains(text, secret) {
+			t.Fatalf("%q in the log: %q", secret, text)
+		}
+	}
+	for _, want := range []string{"open a.dll: access denied", "rename x.msi: in use", "<updates>", "<localappdata>"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("%q missing from the log: %q", want, text)
+		}
+	}
+}

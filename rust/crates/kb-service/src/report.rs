@@ -142,12 +142,17 @@ fn sections(redactor: &Redactor, data_dir: &Path, all: bool) -> [Section; 3] {
         .flat_map(|f| read_lines(f))
         .map(|l| raw_line(redactor, &l))
         .collect();
-    let helper: Vec<String> = read_lines(&data_dir.join("updates").join("helper.log")).iter().map(|l| raw_line(redactor, l)).collect();
+    // The log of the try that is going on; none yet (or cleaned up): the kept log of the last update.
+    let mut helper_lines = read_lines(&data_dir.join("updates").join("helper.log"));
+    if helper_lines.is_empty() {
+        helper_lines = read_lines(&data_dir.join("updates-last").join("helper.log"));
+    }
+    let helper: Vec<String> = helper_lines.iter().map(|l| raw_line(redactor, l)).collect();
     [
         Section { title: "App log (app.1.log, app.log)", lines: last(&app, count(APP_LOG_LINES)) },
         Section { title: "Startup log (startup.prev.log, startup.log)", lines: last(&startup, count(STARTUP_LOG_LINES)) },
         // The update helper's log is short and always limited, in a saved log too.
-        Section { title: "Update helper log (updates/helper.log)", lines: last(&helper, HELPER_LOG_LINES) },
+        Section { title: "Update helper log (updates/helper.log, else updates-last/helper.log)", lines: last(&helper, HELPER_LOG_LINES) },
     ]
 }
 

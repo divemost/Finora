@@ -4,13 +4,13 @@ package main
 // goes wrong is written to a small file next to apply.json, where Finora's error message points.
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"time"
 )
@@ -35,37 +35,78 @@ func helperLogPath(planPath string) string {
 	return filepath.Join(dir, helperLogName)
 }
 
-// describeErr is err's text with the folders of any file it names left out (only the file's name stays):
-// helper.log is a file people attach to a problem report.
+// walkErrors calls visit for err and every error inside it, through single wraps and errors.Join alike.
+func walkErrors(err error, visit func(error)) {
+	if err == nil {
+		return
+	}
+	visit(err)
+	switch e := err.(type) {
+	case interface{ Unwrap() []error }:
+		for _, inner := range e.Unwrap() {
+			walkErrors(inner, visit)
+		}
+	case interface{ Unwrap() error }:
+		walkErrors(e.Unwrap(), visit)
+	}
+}
+
+// describeErr is err's text with the folders of any file it names left out (only the file's name stays), for every error inside
+// it, joined ones too: helper.log is a file people attach to a problem report.
 func describeErr(err error) string {
 	text := err.Error()
-	var pathErr *fs.PathError
-	var linkErr *os.LinkError
-	var execErr *exec.Error
-	switch {
-	case errors.As(err, &pathErr):
-		text = strings.Replace(text, pathErr.Error(), fmt.Sprintf("%s %s: %v", pathErr.Op, baseName(pathErr.Path), pathErr.Err), 1)
-	case errors.As(err, &linkErr):
-		text = strings.Replace(text, linkErr.Error(), fmt.Sprintf("%s %s %s: %v", linkErr.Op, baseName(linkErr.Old), baseName(linkErr.New), linkErr.Err), 1)
-	case errors.As(err, &execErr):
-		text = strings.Replace(text, execErr.Error(), fmt.Sprintf("%s: %v", baseName(execErr.Name), execErr.Err), 1)
-	}
+	walkErrors(err, func(e error) {
+		switch e := e.(type) {
+		case *fs.PathError:
+			text = strings.ReplaceAll(text, e.Error(), fmt.Sprintf("%s %s: %v", e.Op, baseName(e.Path), e.Err))
+		case *os.LinkError:
+			text = strings.ReplaceAll(text, e.Error(), fmt.Sprintf("%s %s %s: %v", e.Op, baseName(e.Old), baseName(e.New), e.Err))
+		case *exec.Error:
+			text = strings.ReplaceAll(text, e.Error(), fmt.Sprintf("%s: %v", baseName(e.Name), e.Err))
+		}
+	})
 	return text
 }
 
-// hideHome writes the user's home folder as ~ (a user name is in it).
-func hideHome(msg string) string {
+// hiddenFolder is a folder that helper.log writes as a placeholder.
+type hiddenFolder struct{ path, name string }
+
+// hiddenFolders: the folders helper.log must not spell out, the longest first so a folder inside another one is named by its own
+// placeholder: the updates folder (the folder of the log), the application-data folders and their parents, the user's home.
+func hiddenFolders() []hiddenFolder {
+	var list []hiddenFolder
+	add := func(path, name string) {
+		path = strings.TrimRight(path, `/\`)
+		if len(path) >= 4 {
+			list = append(list, hiddenFolder{path, name})
+		}
+	}
+	if helperLogFile != "" {
+		add(filepath.Dir(helperLogFile), "<updates>")
+	}
+	for _, v := range []struct{ env, name string }{{"APPDATA", "<appdata>"}, {"LOCALAPPDATA", "<localappdata>"}} {
+		if dir := os.Getenv(v.env); dir != "" {
+			add(dir, v.name)
+			add(filepath.Dir(strings.ReplaceAll(dir, `\`, "/")), "<appdata-parent>")
+		}
+	}
 	homes := []string{os.Getenv("USERPROFILE"), os.Getenv("HOME")}
 	if home, err := os.UserHomeDir(); err == nil {
 		homes = append(homes, home)
 	}
 	for _, home := range homes {
-		if len(strings.TrimRight(home, `/\`)) < 4 {
-			continue
-		}
-		home = strings.TrimRight(home, `/\`)
-		for _, variant := range []string{home, strings.ReplaceAll(home, `\`, "/"), strings.ReplaceAll(home, "/", `\`)} {
-			msg = strings.ReplaceAll(msg, variant, "~")
+		add(home, "~")
+	}
+	sort.SliceStable(list, func(i, j int) bool { return len(list[i].path) > len(list[j].path) })
+	return list
+}
+
+// hideHome writes the user's folders (the home, the application-data folders and the updates folder) as placeholders: a user
+// name is in them.
+func hideHome(msg string) string {
+	for _, f := range hiddenFolders() {
+		for _, variant := range []string{f.path, strings.ReplaceAll(f.path, `\`, "/"), strings.ReplaceAll(f.path, "/", `\`)} {
+			msg = strings.ReplaceAll(msg, variant, f.name)
 		}
 	}
 	return msg

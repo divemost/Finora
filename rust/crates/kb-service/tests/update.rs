@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const T0: i64 = 1_794_650_400_000; // 2026-11-14T10:00:00Z
-const API: &str = "https://api.github.com/repos/divemost/finora/releases/latest";
-const BASE: &str = "https://github.com/divemost/finora/releases/download/v0.31.0";
+const API: &str = "https://api.github.com/repos/divemost/Finora/releases/latest";
+const BASE: &str = "https://github.com/divemost/Finora/releases/download/v0.31.0";
 
 fn sha(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -47,7 +47,7 @@ impl Github {
             .map(|n| json!({ "name": n, "browser_download_url": format!("{BASE}/{n}"), "size": body.len(), "digest": format!("sha256:{}", sha(body)) }))
             .collect();
         let release = json!({
-            "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/finora/releases/tag/v0.31.0",
+            "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/Finora/releases/tag/v0.31.0",
             "body": "notes", "draft": false, "prerelease": false, "assets": assets
         });
         Self {
@@ -363,18 +363,18 @@ fn the_release_page_opens_only_for_this_project() {
     r.call("update.check").unwrap();
     r.call("update.openPage").unwrap();
     let hostile = Github::new("linux", b"x");
-    hostile.release.lock().unwrap()["html_url"] = json!("https://evil.example/divemost/finora/");
+    hostile.release.lock().unwrap()["html_url"] = json!("https://evil.example/divemost/Finora/");
     let r2 = rig_with("linux", false, hostile, Vec::new());
     r2.call("update.check").unwrap();
     r2.call("update.openPage").unwrap();
     assert_eq!(
         r.desktop.calls(),
         [
-            DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/latest".into()),
-            DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/tag/v0.31.0".into())
+            DesktopCall::OpenUrl("https://github.com/divemost/Finora/releases/latest".into()),
+            DesktopCall::OpenUrl("https://github.com/divemost/Finora/releases/tag/v0.31.0".into())
         ]
     );
-    assert_eq!(r2.desktop.calls(), [DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/latest".into())]);
+    assert_eq!(r2.desktop.calls(), [DesktopCall::OpenUrl("https://github.com/divemost/Finora/releases/latest".into())]);
 }
 
 #[test]

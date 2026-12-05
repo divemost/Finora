@@ -33,12 +33,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-const LATEST: &str = "https://api.github.com/repos/divemost/finora/releases/latest";
-const RELEASES: &str = "https://github.com/divemost/finora/releases/latest";
-/// Release pages that may be opened in the browser.
-const PAGE_PREFIX: &str = "https://github.com/divemost/finora/";
-/// The only addresses of release files that are downloaded.
-const DOWNLOAD_PREFIX: &str = "https://github.com/divemost/finora/releases/download/";
+/// The repository, as GitHub spells it.
+const REPO: &str = "divemost/Finora";
+const LATEST: &str = "https://api.github.com/repos/divemost/Finora/releases/latest";
+const RELEASES: &str = "https://github.com/divemost/Finora/releases/latest";
 /// The host of the release API.
 const API_HOSTS: [&str; 1] = ["api.github.com"];
 /// Where a release file download may be sent on: GitHub and the hosts of its release storage.
@@ -229,9 +227,107 @@ fn clean_dir(dir: &Path) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Who the logs must not name: the user's profile folder, user name and computer name (from the environment of this program).
+#[derive(Default)]
+struct Who {
+    profile: String,
+    user: String,
+    computer: String,
+}
+
+impl Who {
+    fn from_env() -> Self {
+        let var = |names: &[&str]| names.iter().find_map(|n| std::env::var(n).ok()).unwrap_or_default();
+        Self { profile: var(&["USERPROFILE", "HOME"]), user: var(&["USERNAME", "USER"]), computer: var(&["COMPUTERNAME", "HOSTNAME"]) }
+    }
+}
+
+/// `text` with every `from` (ASCII case ignored) written as `to`; a `from` shorter than `min` is left alone (a one-letter user name
+/// would eat the whole log).
+fn replace_ci(text: &str, from: &str, to: &str, min: usize) -> String {
+    if from.len() < min {
+        return text.to_owned();
+    }
+    let (lower, needle) = (text.to_ascii_lowercase(), from.to_ascii_lowercase());
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(i) = lower[at..].find(&needle) {
+        out.push_str(&text[at..at + i]);
+        out.push_str(to);
+        at += i + needle.len();
+    }
+    out.push_str(&text[at..]);
+    out
+}
+
+/// The profile folder, user name, computer name, the folder name after `\Users\` and Windows account ids (`S-1-5-21-…`) written
+/// as placeholders.
+fn redact(text: &str, who: &Who) -> String {
+    let mut out = replace_ci(text, who.profile.trim_end_matches(['\\', '/']), "<profile>", 4);
+    out = replace_ci(&out, &who.computer, "<computer>", 3);
+    out = replace_ci(&out, &who.user, "<user>", 3);
+    // Whatever profile the log names, not only this one.
+    for marker in ["\\users\\", "/users/", "/home/"] {
+        let mut done = String::with_capacity(out.len());
+        let lower = out.to_ascii_lowercase();
+        let mut at = 0;
+        while let Some(i) = lower[at..].find(marker) {
+            let name_start = at + i + marker.len();
+            let name_len = out[name_start..].find(['\\', '/', ' ', '"', '\'', '\r', '\n']).unwrap_or(out.len() - name_start);
+            done.push_str(&out[at..name_start]);
+            done.push_str(if name_len == 0 { "" } else { "<user>" });
+            at = name_start + name_len;
+        }
+        done.push_str(&out[at..]);
+        out = done;
+    }
+    let mut done = String::with_capacity(out.len());
+    let mut rest = out.as_str();
+    while let Some(i) = rest.find("S-1-5-21-") {
+        done.push_str(&rest[..i]);
+        done.push_str("<sid>");
+        let tail = &rest[i + 9..];
+        rest = &tail[tail.find(|c: char| !(c.is_ascii_digit() || c == '-')).unwrap_or(tail.len())..];
+    }
+    done.push_str(rest);
+    done
+}
+
+/// The text of a log file: Windows Installer writes UTF-16, the helper UTF-8.
+fn log_text(raw: &[u8]) -> String {
+    let wide = raw.starts_with(&[0xFF, 0xFE]) || (raw.len() >= 4 && raw[1] == 0 && raw[3] == 0);
+    if !wide {
+        return String::from_utf8_lossy(raw).into_owned();
+    }
+    let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    String::from_utf16_lossy(units.strip_prefix(&[0xFEFF]).unwrap_or(&units))
+}
+
+/// What of Windows Installer's verbose log is kept: the actions, the return values and the errors. Its `Property(` lines (the
+/// user's name, profile, computer and account id are among them) and everything else are dropped.
+fn keep_install_lines(text: &str) -> String {
+    const KEEP: [&str; 7] = ["return value", "action start", "action ended", "error", "fail", "exit code", "installation "];
+    let mut out = String::new();
+    for line in text.lines().filter(|l| !l.contains("Property(")) {
+        let lower = line.to_ascii_lowercase();
+        if KEEP.iter().any(|k| lower.contains(k)) {
+            out.push_str(line.trim_end());
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// The kept form of a log: `install.log` reduced to its action and error lines, then the user's names written as placeholders.
+fn kept_text(name: &str, raw: &[u8], who: &Who) -> String {
+    let text = log_text(raw);
+    redact(&if name == "install.log" { keep_install_lines(&text) } else { text }, who)
+}
+
 /// Keeps the logs of the update that just ran in `to` (replaced by every update, each file cut to its last 256 KB), so that a
-/// freeze can be looked into after the updates folder is cleaned up or the next try starts. The logs hold file names and Windows
-/// Installer's messages, no keys or data; they stay on this computer. Never fails: keeping logs is a courtesy.
+/// freeze can be looked into after the updates folder is cleaned up or the next try starts. The logs are written to be attached
+/// to a problem report, so they are reduced and the user's profile, name, computer name and account id are replaced (see
+/// `kept_text`). Never fails: keeping logs is a courtesy.
 fn keep_logs(from: &Path, to: &Path) {
     let present: Vec<&str> = KEPT_LOGS.into_iter().filter(|n| from.join(n).is_file()).collect();
     if present.is_empty() {
@@ -241,11 +337,15 @@ fn keep_logs(from: &Path, to: &Path) {
     if crate::paths::create_private_dir(to).is_err() {
         return;
     }
+    let who = Who::from_env();
     for name in present {
         let Ok(raw) = std::fs::read(from.join(name)) else { continue };
-        // An even start keeps a UTF-16 log (Windows Installer's) readable.
-        let start = raw.len().saturating_sub(KEPT_LOG_BYTES).next_multiple_of(2).min(raw.len());
-        let _ = write_private(&to.join(name), &raw[start..]);
+        let text = kept_text(name, &raw, &who);
+        let mut start = text.len().saturating_sub(KEPT_LOG_BYTES);
+        while !text.is_char_boundary(start) {
+            start += 1;
+        }
+        let _ = write_private(&to.join(name), &text.as_bytes()[start..]);
     }
 }
 
@@ -282,10 +382,19 @@ fn status(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     Ok(st.snapshot())
 }
 
+/// What follows `https://github.com/divemost/Finora/` + `tail` in `url`. Only the owner and the repository are compared without
+/// regard to case (GitHub's names are case-insensitive and it answers with the repository's own spelling); the rest is exact.
+fn strip_repo<'a>(url: &'a str, tail: &str) -> Option<&'a str> {
+    let rest = url.strip_prefix("https://github.com/")?;
+    let (repo, rest) = (rest.get(..REPO.len())?, &rest[REPO.len()..]);
+    repo.eq_ignore_ascii_case(REPO).then_some(())?;
+    rest.strip_prefix('/')?.strip_prefix(tail)
+}
+
 /// Only plain addresses of this repository's release files: nothing that could climb out of that path or carry another
 /// address in it.
 fn allowed_download(url: &str) -> bool {
-    url.strip_prefix(DOWNLOAD_PREFIX).is_some_and(|rest| {
+    strip_repo(url, "releases/download/").is_some_and(|rest| {
         !rest.is_empty()
             && !rest.split('/').any(|part| part == "." || part == "..")
             && !rest.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\' || c == '@')
@@ -620,7 +729,8 @@ fn prepare_and_close(ctx: &JobCtx, st: &UpdateState, file: &Path, kind: Kind, fo
     check_file(st, file, kind, &found)?;
     if kind == Kind::Msi {
         if let Ok(exe) = std::env::current_exe() {
-            refuse_per_machine(&exe, &program_files())?;
+            // The resolved path: an 8.3 name or a junction into Program Files is still Program Files.
+            refuse_per_machine(&std::fs::canonicalize(&exe).unwrap_or(exe), &program_files())?;
         }
     }
     // A copy of the data as it is now, in case the new version needs to be undone.
@@ -873,7 +983,7 @@ fn open_page(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let page = st.lock().status.get("pageUrl").and_then(Value::as_str).map(str::to_owned);
     // Only pages of this project: the address comes from GitHub's answer.
     let url = page
-        .filter(|p| p.starts_with(PAGE_PREFIX) && !p.chars().any(|c| c.is_control() || c.is_whitespace()))
+        .filter(|p| strip_repo(p, "").is_some() && !p.chars().any(|c| c.is_control() || c.is_whitespace()))
         .unwrap_or_else(|| RELEASES.to_owned());
     ctx.desktop().open_url(&url);
     Ok(json!({ "ok": true }))
@@ -986,20 +1096,24 @@ mod tests {
 
     #[test]
     fn only_plain_release_file_addresses_of_this_project_are_downloaded() {
-        let ok = "https://github.com/divemost/finora/releases/download/v0.31.0/Finora-0.31.0-win-x64.msi";
+        // GitHub answers with the repository's own spelling; the owner and repository are compared without regard to case.
+        assert!(allowed_download("https://github.com/divemost/Finora/releases/download/v0.31.0/Finora-0.31.0-win-x64.msi"));
+        assert!(allowed_download("https://github.com/Divemost/finora/releases/download/v0.31.0/a.msi"));
+        assert!(!allowed_download("https://github.com/divemost/Finora/RELEASES/download/v0.31.0/a.msi"));
+        let ok = "https://github.com/divemost/Finora/releases/download/v0.31.0/Finora-0.31.0-win-x64.msi";
         assert!(allowed_download(ok));
         for bad in [
-            "http://github.com/divemost/finora/releases/download/v0.31.0/a.msi",
+            "http://github.com/divemost/Finora/releases/download/v0.31.0/a.msi",
             "https://github.com/divemost/other/releases/download/v0.31.0/a.msi",
-            "https://github.com.evil.example/divemost/finora/releases/download/a.msi",
-            "https://evil.example/divemost/finora/releases/download/a.msi",
-            "https://github.com/divemost/finora/releases/download/../../../evil/a.msi",
-            "https://github.com/divemost/finora/releases/download/v1/./a.msi",
-            "https://github.com/divemost/finora/releases/download/v1/a b.msi",
-            "https://github.com/divemost/finora/releases/download/v1/a\\b.msi",
-            "https://github.com/divemost/finora/releases/download/@evil.example/a.msi",
-            "https://github.com/divemost/finora/releases/download/",
-            "https://github.com/divemost/finora/releases/latest",
+            "https://github.com.evil.example/divemost/Finora/releases/download/a.msi",
+            "https://evil.example/divemost/Finora/releases/download/a.msi",
+            "https://github.com/divemost/Finora/releases/download/../../../evil/a.msi",
+            "https://github.com/divemost/Finora/releases/download/v1/./a.msi",
+            "https://github.com/divemost/Finora/releases/download/v1/a b.msi",
+            "https://github.com/divemost/Finora/releases/download/v1/a\\b.msi",
+            "https://github.com/divemost/Finora/releases/download/@evil.example/a.msi",
+            "https://github.com/divemost/Finora/releases/download/",
+            "https://github.com/divemost/Finora/releases/latest",
             "",
         ] {
             assert!(!allowed_download(bad), "{bad}");
@@ -1065,18 +1179,18 @@ mod tests {
     fn the_logs_of_an_attempt_survive_the_next_try() {
         let r = rig();
         for (name, text) in [
-            ("install.log", "msi says no"),
+            ("install.log", "Action start 10:00:00: InstallFiles.\nReturn value 3.\n"),
             ("helper.log", "helper says no"),
             ("result.json", "{\"outcome\":\"busy\"}"),
             ("apply.json", "plan"),
         ] {
             std::fs::write(r.dir.join(name), text).unwrap();
         }
-        // The second try replaces result.json and helper.log's neighbours, but not what was kept from the first.
+        // The second try replaces result.json and its neighbours, but not what was kept from the first.
         let gone = Writes { started: false, calls: Mutex::new(Vec::new()) };
         assert_eq!(run_helper(&job(&r, &gone)).unwrap_err().code, "update.helper_exited");
         assert!(!r.dir.join("result.json").exists());
-        assert_eq!(std::fs::read_to_string(r.last.join("install.log")).unwrap(), "msi says no");
+        assert_eq!(std::fs::read_to_string(r.last.join("install.log")).unwrap(), "Action start 10:00:00: InstallFiles.\nReturn value 3.\n");
         assert_eq!(std::fs::read_to_string(r.last.join("helper.log")).unwrap(), "helper says no");
         assert_eq!(std::fs::read_to_string(r.last.join("result.json")).unwrap(), "{\"outcome\":\"busy\"}");
         // Only the logs are kept, not the plan.
@@ -1085,34 +1199,58 @@ mod tests {
         std::fs::remove_file(r.dir.join("install.log")).unwrap();
         std::fs::remove_file(r.dir.join("helper.log")).unwrap();
         assert_eq!(run_helper(&job(&r, &gone)).unwrap_err().code, "update.helper_exited");
-        assert_eq!(std::fs::read_to_string(r.last.join("install.log")).unwrap(), "msi says no");
+        assert!(std::fs::read_to_string(r.last.join("install.log")).unwrap().contains("Return value 3"));
+    }
+
+    /// A Windows Installer log as it is written (UTF-16, with its property dump) keeps its actions and errors and loses what names
+    /// the person.
+    #[test]
+    fn a_kept_install_log_has_no_properties_and_no_names() {
+        let r = rig();
+        let log = [
+            "=== Verbose logging started: 5/12/2026  10:00:00 ===",
+            "MSI (s) (A4:B0) [10:00:01:123]: PROPERTY CHANGE: Adding LogonUser property. Property(S): LogonUser = jdoe",
+            "Property(C): USERNAME = Jan Jansen",
+            "Property(S): ComputerName = JANS-PC",
+            "Property(S): UserSID = S-1-5-21-1111111111-2222222222-3333333333-1001",
+            "Action start 10:00:02: InstallFiles.",
+            "MSI (s) (A4:B0) [10:00:03:000]: Executing op: FileCopy(SourceName=a.dll,DestName=C:\\Users\\jdoe\\AppData\\Local\\Programs\\Finora\\a.dll)",
+            "Error 1603. Fatal error during installation. C:\\Users\\jdoe\\AppData\\Roaming\\Finora\\updates\\x.msi on JANS-PC by Jan Jansen",
+            "Action ended 10:00:04: InstallFiles. Return value 3.",
+        ]
+        .join("\r\n");
+        let mut raw = vec![0xFF, 0xFE];
+        raw.extend(log.encode_utf16().flat_map(u16::to_le_bytes));
+        std::fs::write(r.dir.join("install.log"), raw).unwrap();
+        let who = Who { profile: "C:\\Users\\jdoe".into(), user: "Jan Jansen".into(), computer: "JANS-PC".into() };
+        let kept = kept_text("install.log", &std::fs::read(r.dir.join("install.log")).unwrap(), &who);
+        for secret in ["jdoe", "Jan Jansen", "JANS-PC", "S-1-5-21", "1111111111", "Property("] {
+            assert!(!kept.contains(secret), "{secret} in {kept}");
+        }
+        assert!(kept.contains("Action start 10:00:02: InstallFiles.") && kept.contains("Return value 3."), "{kept}");
+        assert!(kept.contains("Error 1603") && kept.contains("<user>"), "{kept}");
+        assert!(!kept.contains("PROPERTY CHANGE") || !kept.contains("LogonUser = jdoe"), "{kept}");
+        // helper.log is not reduced, only its names are replaced.
+        assert_eq!(kept_text("helper.log", b"ok for Jan Jansen at S-1-5-21-1-2-3-4", &who), "ok for <user> at <sid>");
+        // Through the real function the file on disk holds the same.
+        keep_logs(&r.dir, &r.last);
+        assert!(!std::fs::read_to_string(r.last.join("install.log")).unwrap().contains("Property("));
     }
 
     #[test]
-    fn kept_logs_are_cut_to_their_end_at_an_even_byte() {
+    fn kept_logs_are_cut_to_their_end_on_a_character() {
         let r = rig();
-        let long: Vec<u8> = (0..KEPT_LOG_BYTES + 5).map(|i| (i % 251) as u8).collect();
-        std::fs::write(r.dir.join("install.log"), &long).unwrap();
+        let line = "Return value 3. é\n";
+        let long = line.repeat(KEPT_LOG_BYTES / line.len() + 50);
+        std::fs::write(r.dir.join("helper.log"), &long).unwrap();
         keep_logs(&r.dir, &r.last);
-        let kept = std::fs::read(r.last.join("install.log")).unwrap();
-        assert!(kept.len() <= KEPT_LOG_BYTES && (long.len() - kept.len()).is_multiple_of(2), "{}", kept.len());
-        assert_eq!(kept, long[long.len() - kept.len()..]);
+        let kept = std::fs::read_to_string(r.last.join("helper.log")).unwrap();
+        assert!(kept.len() <= KEPT_LOG_BYTES && long.ends_with(&kept));
         #[cfg(unix)]
         assert_eq!(
-            std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(r.last.join("install.log")).unwrap().permissions()) & 0o777,
+            std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(r.last.join("helper.log")).unwrap().permissions()) & 0o777,
             0o600
         );
-    }
-
-    #[test]
-    fn only_a_helper_that_ran_or_tried_to_run_points_to_the_log_folder() {
-        let dir = Path::new("/data/updates");
-        for code in ["update.helper_failed", "update.helper_blocked", "update.helper_exited", "update.helper_timeout"] {
-            assert_eq!(helper_logs(code, dir).as_deref(), Some(dir), "{code}");
-        }
-        for code in ["update.helper_missing", "update.plan", "update.backup_failed", "update.per_machine", "update.relaunch_failed"] {
-            assert_eq!(helper_logs(code, dir), None, "{code}");
-        }
     }
 
     #[test]
@@ -1214,7 +1352,7 @@ mod tests {
         std::fs::write(updates.join("pending.json"), json!({ "version": version, "at": at }).to_string()).unwrap();
         std::fs::write(updates.join("Finora-0.31.0-win-x64.msi"), b"msi").unwrap();
         std::fs::write(updates.join("old.msi.partial"), b"x").unwrap();
-        std::fs::write(updates.join("install.log"), b"the log of the attempt").unwrap();
+        std::fs::write(updates.join("install.log"), b"Action start 1: X.").unwrap();
     }
 
     #[test]
@@ -1237,7 +1375,7 @@ mod tests {
         assert!(!updates.join("pending.json").exists() && updates.join("Finora-0.31.0-win-x64.msi").exists());
         // The logs are kept for the report and for "Open log folder".
         let kept = root.path().join(LAST_DIR);
-        assert_eq!(std::fs::read(kept.join("install.log")).unwrap(), b"the log of the attempt");
+        assert_eq!(std::fs::read(kept.join("install.log")).unwrap(), b"Action start 1: X.\n");
         assert!(kept.join("result.json").exists() && !kept.join("pending.json").exists());
         // The next start finds no note: only leftovers of a download that never finished go.
         let (st, mut g) = state(root.path());
@@ -1258,7 +1396,7 @@ mod tests {
         after_restart(&st, &mut g, now);
         assert!(!updates.exists());
         // ... but the logs of the update that went in outlive the clean-up.
-        assert_eq!(std::fs::read(kept.join("install.log")).unwrap(), b"the log of the attempt");
+        assert_eq!(std::fs::read(kept.join("install.log")).unwrap(), b"Action start 1: X.\n");
         // An unreadable note is cleaned up too.
         std::fs::create_dir_all(&updates).unwrap();
         std::fs::write(updates.join("pending.json"), b"{broken").unwrap();

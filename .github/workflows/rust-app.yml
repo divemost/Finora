@@ -166,6 +166,8 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/helper"
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$GITHUB_WORKSPACE/helper/finora-mcp$ext" .
           "$GITHUB_WORKSPACE/helper/finora-mcp$ext" --version
+          # Known vulnerabilities in the Go standard library and modules the helper uses, for this target (pinned version).
+          go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
       # Slint needs fontconfig to build (and at run time); xvfb gives the start-up test a display; libxkbcommon-x11 is loaded at run time.
       - name: Linux packages

@@ -42,7 +42,7 @@ const (
 	movingCycle     = 1800 * time.Millisecond
 	movingShare     = 0.35 // the moving piece's share of the bar
 	// releaseURL is where the person can get the installer by hand.
-	releaseURL = "https://github.com/divemost/finora/releases/latest"
+	releaseURL = "https://github.com/divemost/Finora/releases/latest"
 )
 
 // progressAt is how far the bar is in a step, `elapsed` after the step began. It is honest about

@@ -6,7 +6,7 @@
   "exec": [],
   "http": [
     {
-      "url": "https://api.github.com/repos/divemost/finora/releases/latest",
+      "url": "https://api.github.com/repos/divemost/Finora/releases/latest",
       "status": 404,
       "body": "{\"message\": \"Not Found\"}"
     }
