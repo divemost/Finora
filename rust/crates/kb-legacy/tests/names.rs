@@ -1,5 +1,6 @@
 //! Kasboek's names stay in one place: the sources of the crates and of the app (Rust and Slint) don't spell them, except
-//! this crate and two places that have a reason (below). Everything else goes through `kb-legacy`.
+//! this crate and two places that have a reason (below). Everything else goes through `kb-legacy`. Comment lines may name the
+//! old app (they explain); code and strings may not.
 use std::path::{Path, PathBuf};
 
 /// Not scanned: a list of file extensions the log redaction recognises, and a test that no text names an app.
@@ -14,6 +15,11 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(path);
         }
     }
+}
+
+/// Whether a line other than a comment line has the name.
+fn names_the_old_app(source: &str) -> bool {
+    source.lines().any(|line| !line.trim_start().starts_with("//") && line.to_lowercase().contains("kasboek"))
 }
 
 #[test]
@@ -34,7 +40,7 @@ fn the_old_names_are_spelled_in_kb_legacy_only() {
     for file in files {
         let relative = file.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
         let allowed = relative.starts_with("crates/kb-legacy/src/") || ALLOWED.contains(&relative.as_str());
-        if !allowed && std::fs::read_to_string(&file).unwrap().to_lowercase().contains("kasboek") {
+        if !allowed && names_the_old_app(&std::fs::read_to_string(&file).unwrap()) {
             found.push(file.display().to_string());
         }
     }

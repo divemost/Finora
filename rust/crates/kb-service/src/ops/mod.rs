@@ -24,7 +24,6 @@ mod update;
 pub use backup::OsZone;
 pub(crate) use backup::{run_auto_backup_if_due, run_auto_backup_sync};
 pub(crate) use pdf::PdfReader;
-pub(crate) use report::OWN_OPS;
 pub(crate) use sync::run_round as run_sync_round;
 pub(crate) use transfer::clear_picked;
 pub(crate) use update::UpdateState;
@@ -57,12 +56,13 @@ pub static SERVICE_OPS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
     ["app.info", "app.ready", "app.milestone", "app.restart"].into_iter().chain(table().names().filter(|n| !outside_contract(n))).collect()
 });
 
-/// Whether `op` is one of Finora's own operations, which are outside the contract (and work while the app is locked).
+/// Whether `op` is one of Finora's own operations, which are outside the contract. The service does not refuse them on the
+/// lock screen itself: each one decides, because the error screens and the lock screen need some of them.
 pub(crate) fn is_own(op: &str) -> bool {
-    OWN_OPS.contains(&op)
+    report::OWN_OPS.contains(&op) || transfer::OWN_OPS.contains(&op)
 }
 
-/// Whether `op` is outside the contract: Finora's own operations of the report and log (`is_own`) and of the new warnings, which
+/// Whether `op` is outside the contract: Finora's own operations that work on the lock screen too (`is_own`: the report and log, the move) and of the new warnings, which
 /// need the unlocked data.
 pub(crate) fn outside_contract(op: &str) -> bool {
     is_own(op) || notices::OWN_OPS.contains(&op)

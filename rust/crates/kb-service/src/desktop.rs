@@ -12,6 +12,10 @@ pub trait Desktop: Send + Sync {
     fn save_file(&self, title: &str, default_name: &str, filters: &[Filter<'_>]) -> Option<PathBuf>;
     /// The "open file" dialog; `None` when the person cancelled.
     fn open_file(&self, title: &str, filters: &[Filter<'_>]) -> Option<PathBuf>;
+    /// `open_file` with the dialog starting in `start` (a folder). Dialogs that can't be told where to start ignore it.
+    fn open_file_in(&self, title: &str, filters: &[Filter<'_>], _start: Option<&Path>) -> Option<PathBuf> {
+        self.open_file(title, filters)
+    }
     /// The folder picker; `None` when the person cancelled.
     fn pick_folder(&self, title: &str) -> Option<PathBuf>;
     /// Opens a file or folder with the system's default program (`shell.openPath`); `true` when it worked.
@@ -50,6 +54,7 @@ impl Desktop for NoDesktop {
 pub enum DesktopCall {
     SaveFile { title: String, default_name: String },
     OpenFile { title: String },
+    OpenFileIn { title: String, start: Option<PathBuf> },
     PickFolder { title: String },
     OpenPath(PathBuf),
     OpenUrl(String),
@@ -86,6 +91,10 @@ impl Desktop for FakeDesktop {
 
     fn open_file(&self, title: &str, _filters: &[Filter<'_>]) -> Option<PathBuf> {
         self.dialog(DesktopCall::OpenFile { title: title.to_owned() })
+    }
+
+    fn open_file_in(&self, title: &str, _filters: &[Filter<'_>], start: Option<&Path>) -> Option<PathBuf> {
+        self.dialog(DesktopCall::OpenFileIn { title: title.to_owned(), start: start.map(Path::to_owned) })
     }
 
     fn pick_folder(&self, title: &str) -> Option<PathBuf> {

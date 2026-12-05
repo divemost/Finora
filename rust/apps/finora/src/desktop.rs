@@ -15,6 +15,10 @@ type MainThread = Arc<dyn Fn(Box<dyn FnOnce() + Send>) -> bool + Send + Sync>;
 trait Dialogs: Send + Sync {
     fn save_file(&self, title: &str, default_name: &str, filters: &[(String, Vec<String>)]) -> Option<PathBuf>;
     fn open_file(&self, title: &str, filters: &[(String, Vec<String>)]) -> Option<PathBuf>;
+    /// `open_file` starting in a folder; dialogs that can't be told where to start use `open_file`.
+    fn open_file_in(&self, title: &str, filters: &[(String, Vec<String>)], _start: &Path) -> Option<PathBuf> {
+        self.open_file(title, filters)
+    }
     fn pick_folder(&self, title: &str) -> Option<PathBuf>;
 }
 
@@ -35,6 +39,10 @@ impl Dialogs for Rfd {
 
     fn open_file(&self, title: &str, filters: &[(String, Vec<String>)]) -> Option<PathBuf> {
         filtered(rfd::FileDialog::new(), title, filters).pick_file()
+    }
+
+    fn open_file_in(&self, title: &str, filters: &[(String, Vec<String>)], start: &Path) -> Option<PathBuf> {
+        filtered(rfd::FileDialog::new(), title, filters).set_directory(start).pick_file()
     }
 
     fn pick_folder(&self, title: &str) -> Option<PathBuf> {
@@ -82,6 +90,12 @@ impl Desktop for SystemDesktop {
     fn open_file(&self, title: &str, filters: &[Filter<'_>]) -> Option<PathBuf> {
         let (title, filters) = (title.to_owned(), owned(filters));
         self.ask(move |d| d.open_file(&title, &filters))
+    }
+
+    fn open_file_in(&self, title: &str, filters: &[Filter<'_>], start: Option<&Path>) -> Option<PathBuf> {
+        let Some(start) = start.map(Path::to_owned) else { return self.open_file(title, filters) };
+        let (title, filters) = (title.to_owned(), owned(filters));
+        self.ask(move |d| d.open_file_in(&title, &filters, &start))
     }
 
     fn pick_folder(&self, title: &str) -> Option<PathBuf> {
@@ -177,6 +191,15 @@ mod tests {
         assert_eq!(folder, Some(PathBuf::from("/tmp/dir")));
         assert_eq!(*dialogs.asked_on.lock().unwrap(), [std::thread::current().id()]);
         assert_ne!(caller_id, std::thread::current().id());
+    }
+
+    #[test]
+    fn a_dialog_that_starts_in_a_folder_is_shown_where_dialogs_are_shown_and_without_a_folder_is_the_plain_one() {
+        let dialogs = fake(Some("/tmp/a.export"));
+        let desktop = SystemDesktop { dialogs: dialogs.clone(), main_thread: None };
+        assert_eq!(desktop.open_file_in("Open", &[], Some(Path::new("/tmp"))), Some(PathBuf::from("/tmp/a.export")));
+        assert_eq!(desktop.open_file_in("Open", &[], None), Some(PathBuf::from("/tmp/a.export")));
+        assert_eq!(dialogs.asked_on.lock().unwrap().len(), 2);
     }
 
     #[test]

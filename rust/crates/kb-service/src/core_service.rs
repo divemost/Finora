@@ -134,6 +134,8 @@ pub struct CoreOptions {
     pub mcp: Arc<McpSetup>,
     /// Told about every operation that answers with an error (the app writes its log there); nothing by default.
     pub op_log: Arc<dyn OpLog>,
+    /// Where Kasboek keeps its data on this computer. Only `native` looks it up, so that a test never sees a real one.
+    pub legacy_dir: Option<PathBuf>,
     /// The version of the program: only the app knows it (this crate's own is not it). It is the version of `app.info`, the
     /// updater, the files the app exports and the problem report.
     pub version: &'static str,
@@ -146,6 +148,7 @@ impl CoreOptions {
         options.seal = kb_oseal::select_os_seal_for(&options.data_dir);
         options.http = Arc::new(UreqHttp::new());
         options.mcp = Arc::new(McpSetup::real(options.data_dir.clone()));
+        options.legacy_dir = crate::paths::legacy_dir();
         options
     }
 
@@ -154,6 +157,7 @@ impl CoreOptions {
             mcp: Arc::new(McpSetup::isolated(data_dir.clone())),
             op_log: Arc::new(NoOpLog),
             version: env!("CARGO_PKG_VERSION"),
+            legacy_dir: None,
             data_dir,
             seal: Box::new(Unsupported),
             device: Box::new(NoDevice),
@@ -190,6 +194,7 @@ pub struct CoreService {
     http: Arc<dyn Http>,
     mcp: Arc<McpSetup>,
     op_log: Arc<dyn OpLog>,
+    legacy_dir: Option<PathBuf>,
     worker: Mutex<Option<JoinHandle<()>>>,
     // Dropping this stops the idle timer thread (`shutdown` drops it too).
     ticker: Mutex<Option<Sender<()>>>,
@@ -249,6 +254,7 @@ impl CoreService {
             pdf_reader,
             mcp,
             op_log,
+            legacy_dir,
             version,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
@@ -378,6 +384,7 @@ impl CoreService {
             http,
             mcp,
             op_log,
+            legacy_dir,
             worker: Mutex::new(Some(worker)),
             ticker: Mutex::new(Some(stop_tx)),
             _temp: temp,
@@ -488,7 +495,9 @@ impl CoreService {
                 .with_update(self.update.clone())
                 .with_chat(self.chat.clone())
                 .with_jobs(self.jobs.clone())
-                .with_mcp(self.mcp.clone());
+                .with_mcp(self.mcp.clone())
+                .with_prefs(self.prefs.clone())
+                .with_legacy(self.legacy_dir.clone());
         let (reply, answer) = channel();
         let name = op.to_owned();
         let listeners = self.listeners.clone();

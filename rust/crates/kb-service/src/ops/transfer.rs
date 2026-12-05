@@ -34,8 +34,12 @@ const FILTER: [(&str, &[&str]); 1] = [("Finora export", &[TRANSFER_EXTENSION])];
 const WEAK_PASSWORD: &str = "This password doesn’t meet the requirements: at least 12 characters, three kinds of characters, and not a common or predictable password.";
 
 pub(super) fn register(table: &mut ServiceTable) {
-    table.add("transfer.export", export).add("transfer.pick", pick).add("transfer.import", import);
+    table.add("transfer.export", export).add("transfer.pick", pick).add("transfer.import", import).add("transfer.moveStatus", move_status);
 }
+
+/// Finora's own operations of the move from Kasboek, outside the contract (see `ops/report.rs` for the others). Each one
+/// refuses on the lock screen itself, except `transfer.moveStatus`, which the lock screen asks.
+pub(super) const OWN_OPS: [&str; 1] = ["transfer.moveStatus"];
 
 /// An export is a database and its keys: nothing bigger than this is read (a real one is megabytes).
 const MAX_IMPORT_FILE: u64 = 1024 * 1024 * 1024;
@@ -290,6 +294,23 @@ fn pick(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         Some(file) => describe(ctx, &file),
         None => Ok(Value::Null),
     }
+}
+
+/// `transfer.moveStatus`: whether there is a Kasboek to move from, whether the move was done, and whether its new recovery key
+/// was never confirmed. Four booleans and nothing else: no path, and it works while locked. Kasboek's folder is only stat-ed.
+fn move_status(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
+    no_input(input)?;
+    let legacy = ctx.legacy_dir();
+    let found = |name: &str, dir: bool| {
+        legacy.is_some_and(|d| fs::metadata(d.join(name)).is_ok_and(|m| if dir { m.is_dir() } else { m.is_file() }))
+    };
+    let prefs = ctx.prefs()?.raw();
+    Ok(json!({
+        "legacyFound": found(kb_legacy::ACCOUNT_FILE, false),
+        "safetyFolder": found(kb_legacy::SAFETY_FOLDER, true),
+        "moved": prefs.get("movedAt").is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty())),
+        "keyPending": prefs.get("moveKeyPending") == Some(&Value::Bool(true)),
+    }))
 }
 
 /// `z.object({}).strict()`.
@@ -675,6 +696,11 @@ mod tests {
         clear_picked(&a);
         assert_eq!((held(&a), held(&b)), (0, 1));
         clear_picked(&b);
+    }
+
+    #[test]
+    fn the_size_limit_of_the_move_is_the_one_of_the_import() {
+        assert_eq!(kb_legacy::MAX_INPUT, MAX_IMPORT_FILE);
     }
 
     #[test]
