@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 
 	"finora.app/finora-mcp/updsig"
@@ -96,6 +97,9 @@ func keygen(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(stdout, "key id:     %s\npublic key: %s\nprivate key written to %s (keep it secret and back it up offline)\n", id, pub.Format(), *out)
+	if runtime.GOOS == "windows" {
+		fmt.Fprintln(stdout, "warning: on Windows the file mode 0600 is not applied; make sure only you can read the private key file, or run keygen on Linux or macOS")
+	}
 	return nil
 }
 

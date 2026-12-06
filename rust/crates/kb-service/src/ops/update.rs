@@ -80,6 +80,8 @@ struct Found {
     /// The signed manifest and its signature, as the release has them: the Windows helper checks them again (plan v2).
     manifest: String,
     signature: String,
+    /// The version the signed manifest names: the one that gets installed.
+    version: String,
 }
 
 #[derive(Default)]
@@ -513,7 +515,7 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     parse_input::<Empty>(input)?;
     let st = ctx.update()?;
     begin(ctx, st)?;
-    let (supported, failed_install) = {
+    let (supported, failed_install, ready_file) = {
         let mut g = st.lock();
         let supported = g.status.get("supported").and_then(Value::as_bool).unwrap_or(false);
         let state = g.status.get("state").and_then(Value::as_str).unwrap_or_default();
@@ -523,7 +525,8 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         if supported {
             g.checking = true;
         }
-        (supported, g.failed_install.clone())
+        let ready_file = if g.status.get("state") == Some(&json!("ready")) { g.file.clone() } else { None };
+        (supported, g.failed_install.clone(), ready_file)
     };
     if !supported {
         return Ok(set(ctx, st, json!({ "state": "idle", "supported": false })));
@@ -537,12 +540,17 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let _done = Done(st);
     let kept = failure_fields(failed_install.as_ref(), Some(&st.last_dir()));
     set(ctx, st, merged(json!({ "state": "checking" }), kept));
-    match run_check(ctx, st, failed_install) {
+    match run_check(ctx, st, failed_install, ready_file) {
         Ok(status) => Ok(status),
         Err(Stopped::Say(failure)) => {
             let now = ctx.with_core(|w| w.now_ms()).unwrap_or_default();
-            let patch = merged(json!({ "state": "error", "lastCheckedAt": iso(now) }), failure_fields(Some(&failure), None));
-            Ok(set(ctx, st, patch))
+            // Whatever an earlier check found is forgotten: nothing that is not verified now can be downloaded or installed.
+            st.lock().found = None;
+            let forgotten = json!({
+                "latest": null, "notes": null, "pageUrl": null, "kind": null, "sizeBytes": null, "progress": 0,
+                "state": "error", "lastCheckedAt": iso(now)
+            });
+            Ok(set(ctx, st, merged(forgotten, failure_fields(Some(&failure), None))))
         }
         Err(Stopped::Cancelled(e)) => {
             set(ctx, st, json!({ "state": "idle" }));
@@ -551,7 +559,8 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     }
 }
 
-fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailure>) -> Result<Value, Stopped> {
+/// `ready_file` is the file of an earlier download that was ready (not yet installed), if there is one.
+fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailure>, ready_file: Option<PathBuf>) -> Result<Value, Stopped> {
     let json = latest_release(ctx)?;
     let release = json.as_ref().map(parse_release);
     let last_checked = iso(ctx.with_core(|w| w.now_ms()).map_err(cancelled)?);
@@ -577,19 +586,25 @@ fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailur
                 sha256: entry.sha256.clone(),
                 manifest: signed.text.clone(),
                 signature: signed.signature.clone(),
+                version: signed.manifest.version.clone(),
             })
         }
         None => None,
     };
-    // Downloaded before (e.g. "Later" after the download): ready again.
-    let have = {
-        let mut g = st.lock();
-        let have = found.as_ref().is_some_and(|f| st.dir().join(&f.name).exists())
-            && g.status.get("state") == Some(&json!("ready"))
-            && g.file.is_some();
-        g.found = found.clone();
-        have
-    };
+    // Downloaded before (e.g. "Later" after the download) and still the file of this verified manifest: ready again, no new
+    // download. The file is hashed against the manifest of this check, so a changed file is not taken for ready.
+    let have = found.as_ref().is_some_and(|f| {
+        let path = st.dir().join(&f.name);
+        ready_file.as_deref() == Some(path.as_path()) && verify_file(&path, &f.sha256).is_ok()
+    });
+    // A file that is not the one of this manifest (another name or hash) is dropped, so that it is never taken for ready.
+    if !have {
+        if let Some(old) = &ready_file {
+            let _ = std::fs::remove_file(old);
+            st.lock().file = None;
+        }
+    }
+    st.lock().found = found.clone();
     let patch = json!({
         "state": if have { "ready" } else { "available" },
         "latest": r.version(),
@@ -805,12 +820,14 @@ fn prepare_and_close(ctx: &JobCtx, st: &UpdateState, file: &Path, kind: Kind, fo
         return Ok(set(ctx, st, json!({ "state": "opened" })));
     }
     // The note lets the next start tell whether the update went in.
-    let (latest, now) = (st.lock().status.get("latest").cloned().unwrap_or(Value::Null), ctx.with_core(|w| w.now_ms())?);
+    // The version of the signed manifest, not the status's text, is what is installed and what the note says.
+    let latest = found.version.clone();
+    let now = ctx.with_core(|w| w.now_ms())?;
     let pending = st.dir().join("pending.json");
-    write_private(&pending, json!({ "version": latest, "at": iso(now) }).to_string().as_bytes())
+    write_private(&pending, json!({ "version": &latest, "at": iso(now) }).to_string().as_bytes())
         .map_err(|_| error("update.start_failed", "The update could not be started: the note about it could not be written."))?;
     let started = check_file(st, file, kind, &found).and_then(|()| match kind {
-        Kind::Msi => start_helper(ctx, st, file, &found, latest.as_str().unwrap_or_default()),
+        Kind::Msi => start_helper(ctx, st, file, &found, &latest),
         _ => install_appimage(ctx.mcp()?.exec(), file),
     });
     if let Err(e) = started {

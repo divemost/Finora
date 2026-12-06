@@ -30,9 +30,9 @@
     "auth_device_busy": "{{name}} está ocupado. Inténtalo de nuevo en un momento.",
     "auth_device_retries_exhausted": "{{name}} se detuvo tras demasiados intentos fallidos. Inténtalo más tarde.",
     "auth_no_device": "{{name}} no está disponible en esta computadora.",
-    "update_signature_missing": "This release has no signed update information, so it can’t be checked and won’t be offered. Download it from the releases page instead.",
-    "update_signature_invalid": "The update could not be verified, so it won’t be offered. Try again later.",
-    "update_signature_mismatch": "The update does not match the release it was published with, so it could not be verified and won’t be offered. Try again later."
+    "update_signature_missing": "A new version was found, but it came without proof that it is genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_invalid": "A new version was found, but it could not be confirmed as genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_mismatch": "A new version was found, but its parts do not match each other, so it could not be confirmed as genuine. It was not downloaded and nothing was changed. Try again later."
   },
   "settings": {
     "logHint": "Lo que pasó hace poco en esta computadora, sin datos personales. No se envía nada.",

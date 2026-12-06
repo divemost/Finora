@@ -30,7 +30,7 @@ The app refuses an update unless the signature verifies, the manifest's version 
 
 ## Owner checklist (once)
 
-1. On your own machine, run `go run ./cmd/finora-sign keygen -out primary.key` and again with `-out backup.key` (from `tools/finora-mcp`). Each writes a private key file (mode 0600) and a `.pub` file, and prints the key id and the public key line (`RW...`).
+1. On your own machine (Linux or macOS: on Windows the file mode 0600 is not applied, so protect the file yourself), run `go run ./cmd/finora-sign keygen -out primary.key` and again with `-out backup.key` (from `tools/finora-mcp`). Each writes a private key file (mode 0600) and a `.pub` file, and prints the key id and the public key line (`RW...`).
 2. Back up both private key files offline: a password manager entry, plus a USB stick or a paper copy. Write down both key ids. Then `shred -u primary.key backup.key` on the machine. Never put a private key in the repository, a chat or an issue.
 3. Put the two public key lines (primary first, then backup) into `tools/finora-mcp/updsig/keys.txt` after the comments, in one commit (the agents never need a private key). `go test ./...` in `tools/finora-mcp` and `cargo test -p kb-update` must pass.
 4. GitHub, Finora repository, Settings, Environments: create `release`, add yourself as required reviewer, allow deployments from tags `v*` only. Add the secret `FINORA_UPDATE_SIGNING_KEY` to that environment, with the content of `primary.key` only (not the backup).
@@ -58,16 +58,16 @@ With `finora-sign` (from `tools/finora-mcp`, built or `go run ./cmd/finora-sign`
 finora-sign verify -manifest finora-update.txt -sig finora-update.txt.minisig -dir .
 ```
 
-It prints `ok` only if the signature verifies against `keys.txt` as built into that `finora-sign`, and every file the manifest lists is there with the listed size and SHA-256. For another key list, pass `-pub <file>` with the public key lines.
+`SHA256SUMS.txt` is not signed: the app does not use it and you should not trust it. Check files against the signed manifest only. It prints `ok` only if the signature verifies against `keys.txt` as built into that `finora-sign`, and every file the manifest lists is there with the listed size and SHA-256. For another key list, pass `-pub <file>` with the public key lines.
 
 With stock `minisign` (the signature is in the legacy format it still reads), put the primary public key line in `finora.pub` (a file with the line `untrusted comment: finora` and then the `RW...` line) and run:
 
 ```
 minisign -V -p finora.pub -m finora-update.txt -x finora-update.txt.minisig
-sha256sum -c SHA256SUMS.txt
+awk '$1=="file"{print $2"  "$4}' finora-update.txt | sha256sum -c
 ```
 
-Compare the key id it prints with the one you wrote down. `sha256sum -c` alone proves nothing about who made the files; only the signature does.
+Compare the key id it prints with the one you wrote down. The second command checks the files against the hashes of the manifest that was just verified; do not use `SHA256SUMS.txt` for this, since anyone who can upload release files can change it. A hash check alone proves nothing about who made the files; only the signature does.
 
 ## Limits
 

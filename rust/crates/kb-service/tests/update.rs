@@ -15,6 +15,7 @@ use kb_update::signing::PrivateKey;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 const T0: i64 = 1_794_650_400_000; // 2026-11-14T10:00:00Z
@@ -47,6 +48,10 @@ struct Github {
     whole: bool,
     /// What the release API answers instead of the release: a status, or `None` for a connection that fails.
     api_down: Mutex<Option<Option<u16>>>,
+    /// The connection fails for every piece after the first of a file.
+    break_later_pieces: AtomicBool,
+    /// The storage serves other bytes than the release's (of the same length) for the installers.
+    tamper: AtomicBool,
     seen: Mutex<Vec<HttpRequest>>,
 }
 
@@ -76,7 +81,15 @@ impl Github {
             "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/Finora/releases/tag/v0.31.0",
             "body": "notes", "draft": false, "prerelease": false, "assets": assets
         });
-        Self { files, release: Mutex::new(release), whole: false, api_down: Mutex::new(None), seen: Mutex::new(Vec::new()) }
+        Self {
+            files,
+            release: Mutex::new(release),
+            whole: false,
+            api_down: Mutex::new(None),
+            break_later_pieces: AtomicBool::new(false),
+            tamper: AtomicBool::new(false),
+            seen: Mutex::new(Vec::new()),
+        }
     }
 
     /// Replaces the content of a release file (the address stays).
@@ -116,12 +129,16 @@ impl Http for Github {
             return reply(200, Vec::new(), self.release.lock().unwrap().to_string().into_bytes());
         }
         let Some((_, data)) = self.files.iter().find(|(url, _)| *url == req.url) else { return reply(404, Vec::new(), Vec::new()) };
+        let data = &if self.tamper.load(Ordering::SeqCst) && req.url.ends_with(".deb") { vec![b'!'; data.len()] } else { data.clone() };
         let range = req.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("range")).and_then(|(_, v)| v.strip_prefix("bytes="));
         let Some((from, to)) =
             range.and_then(|r| r.split_once('-')).and_then(|(a, b)| Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?)))
         else {
             return reply(200, Vec::new(), data.clone());
         };
+        if from > 0 && self.break_later_pieces.load(Ordering::SeqCst) {
+            return Err(HttpError::Network("connection lost".into()));
+        }
         if self.whole {
             return reply(200, Vec::new(), data.clone());
         }
@@ -663,10 +680,95 @@ fn a_file_from_elsewhere_is_not_taken_even_when_the_manifest_lists_its_name() {
 }
 
 #[test]
-fn a_check_after_the_download_checks_the_manifest_again_and_keeps_the_file() {
+fn a_failed_check_forgets_what_an_earlier_check_found() {
     let r = rig(b"genuine");
-    let file = r.downloaded(deb());
-    r.call("update.check").unwrap();
-    assert!(file.exists());
-    assert_eq!(r.github.requests().iter().filter(|q| q.url.ends_with(MANIFEST)).count(), 2);
+    let status = r.call("update.check").unwrap();
+    assert_eq!((status["state"].as_str(), status["latest"].as_str()), (Some("available"), Some("0.31.0")));
+    assert!(status["pageUrl"].is_string() && status["kind"].is_string() && status["sizeBytes"].is_number());
+    // The same release now comes without a signature, and (below) the network fails.
+    let mut broken = r.github.release.lock().unwrap().clone();
+    broken["assets"].as_array_mut().unwrap().retain(|a| a["name"] != SIGNATURE);
+    *r.github.release.lock().unwrap() = broken;
+    for expected in ["update.signature_missing", "update.check_failed"] {
+        if expected == "update.check_failed" {
+            *r.github.api_down.lock().unwrap() = Some(None);
+        }
+        let status = r.call("update.check").unwrap();
+        assert_eq!((status["state"].as_str(), status["errorCode"].as_str()), (Some("error"), Some(expected)));
+        for field in ["latest", "notes", "pageUrl", "kind", "sizeBytes"] {
+            assert_eq!(status[field], Value::Null, "{expected}: {field}");
+        }
+        assert_eq!(r.call("update.download").unwrap_err().code, "update.none");
+        assert_eq!(r.call("update.install").unwrap_err().code, "update.not_ready");
+    }
+    assert!(r.names().is_empty());
+}
+
+#[test]
+fn a_ready_download_stays_ready_after_a_check_that_verifies_again_but_not_when_the_check_fails_or_the_file_changed() {
+    let r = rig(b"genuine");
+    r.downloaded(deb());
+    let status = r.call("update.check").unwrap();
+    assert_eq!((status["state"].as_str(), status["progress"].as_i64()), (Some("ready"), Some(1)));
+    assert_eq!(r.github.requests().iter().filter(|q| q.url.ends_with(MANIFEST)).count(), 2, "the manifest was verified again");
+    assert_eq!(r.call("update.install").unwrap()["state"], "opened");
+    // A file that no longer has the manifest's hash is not taken for ready: it has to be downloaded again.
+    let r = rig(b"genuine");
+    let file2 = r.downloaded(deb());
+    std::fs::write(&file2, b"changed").unwrap();
+    assert_eq!(r.call("update.check").unwrap()["state"], "available");
+    assert!(!file2.exists(), "the file that is not the manifest's is dropped");
+    assert_eq!(r.call("update.download").unwrap()["state"], "ready");
+    assert_eq!(std::fs::read(&file2).unwrap(), b"genuine");
+    // A failed check drops ready: the person cannot install on the strength of an older check.
+    let r = rig(b"genuine");
+    r.downloaded(deb());
+    r.github.release.lock().unwrap()["assets"].as_array_mut().unwrap().retain(|a| a["name"] != MANIFEST);
+    assert_eq!(r.call("update.check").unwrap()["errorCode"], "update.signature_missing");
+    assert_eq!(r.call("update.install").unwrap_err().code, "update.not_ready");
+}
+
+#[test]
+fn a_file_name_with_a_space_is_never_taken() {
+    let g = Github::new("linux", b"x");
+    for a in g.release.lock().unwrap()["assets"].as_array_mut().unwrap() {
+        if a["name"] == DEB || a["name"] == DEB_ARM {
+            let name = a["name"].as_str().unwrap().replace("finora_0.31.0", "finora_0.31.0 x");
+            a["name"] = json!(name);
+        }
+    }
+    let r = rig_with("linux", false, g, Vec::new());
+    let status = r.call("update.check").unwrap();
+    assert_eq!((status["state"].as_str(), status["kind"].clone()), (Some("available"), Value::Null));
+    assert_eq!(r.call("update.download").unwrap_err().code, "update.none");
+}
+
+#[test]
+fn a_download_that_does_not_match_can_be_retried_and_then_succeeds() {
+    let g = Github::new("linux", b"genuine");
+    g.tamper.store(true, Ordering::SeqCst);
+    let r = rig_with("linux", false, g, Vec::new());
+    assert_eq!(r.call("update.check").unwrap()["state"], "available");
+    assert_eq!(r.call("update.download").unwrap()["errorCode"], "update.download_checksum");
+    assert!(r.names().is_empty());
+    r.github.tamper.store(false, Ordering::SeqCst);
+    assert_eq!(r.call("update.check").unwrap()["state"], "available");
+    assert_eq!(r.call("update.download").unwrap()["state"], "ready");
+    assert_eq!(std::fs::read(r.updates().join(deb())).unwrap(), b"genuine");
+}
+
+#[test]
+fn a_connection_lost_part_way_through_a_download_leaves_nothing_and_can_be_retried() {
+    let body = vec![7u8; 9 * 1024 * 1024];
+    let g = Github::new("linux", &body);
+    g.break_later_pieces.store(true, Ordering::SeqCst);
+    let r = rig_with("linux", false, g, Vec::new());
+    assert_eq!(r.call("update.check").unwrap()["state"], "available");
+    let status = r.call("update.download").unwrap();
+    assert_eq!((status["state"].as_str(), status["errorCode"].as_str()), (Some("error"), Some("update.download_stopped")));
+    assert!(r.names().is_empty(), "{:?}", r.names());
+    r.github.break_later_pieces.store(false, Ordering::SeqCst);
+    assert_eq!(r.call("update.check").unwrap()["state"], "available");
+    assert_eq!(r.call("update.download").unwrap()["state"], "ready");
+    assert_eq!(std::fs::read(r.updates().join(deb())).unwrap(), body);
 }

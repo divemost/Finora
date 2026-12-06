@@ -202,9 +202,15 @@ jobs:
         shell: bash
         working-directory: rust
         run: |
-          if FINORA_DIST=1 cargo build --release --locked -p finora --features dev-start; then
+          # The build must fail for this reason: the update keys check of the same build script also fails a FINORA_DIST build, so the
+          # message of the dev-start guard is required, not just a failure.
+          if FINORA_DIST=1 cargo build --release --locked -p finora --features dev-start >dist.log 2>&1; then
             echo "::error::dev-start was built although FINORA_DIST is set"; exit 1
           fi
+          cat dist.log
+          grep -q "the cargo feature .dev-start. (fake device, demo setup) must not be combined with FINORA_DIST" dist.log || {
+            echo "::error::the build failed, but not with the dev-start guard"; exit 1
+          }
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

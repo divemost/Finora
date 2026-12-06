@@ -3,6 +3,8 @@ use std::path::PathBuf;
 
 /// The public keys of `keys.txt` that the update check trusts (one minisign key per line, `#` lines are comments).
 const KEYS_TXT: &str = "../../../tools/finora-mcp/updsig/keys.txt";
+/// The public half of the TEST-ONLY key; it must never be a built-in key.
+const TEST_PUB: &str = "../../../tools/finora-mcp/updsig/testdata/TEST-ONLY.pub";
 
 /// A distribution build must carry exactly two valid, different update keys (the primary and the backup): without them every
 /// update check ends in "no trusted key", so a release could never update itself. kb-update parses the same file at run time.
@@ -10,8 +12,21 @@ fn check_update_keys() {
     use base64::engine::general_purpose::STANDARD;
     use base64::Engine;
     println!("cargo::rerun-if-changed={KEYS_TXT}");
+    println!("cargo::rerun-if-changed={TEST_PUB}");
     let text = std::fs::read_to_string(KEYS_TXT).unwrap_or_else(|e| panic!("FINORA_DIST needs {KEYS_TXT}: {e}"));
-    let keys: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    // The same lines kb-update reads: blank lines, `#` comments and minisign's `untrusted comment:` lines are skipped.
+    let keys_in = |text: &str| -> Vec<String> {
+        text.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("untrusted comment:"))
+            .map(str::to_owned)
+            .collect()
+    };
+    let keys = keys_in(&text);
+    let test_key = std::fs::read_to_string(TEST_PUB).unwrap_or_else(|e| panic!("FINORA_DIST needs {TEST_PUB}: {e}"));
+    if keys.iter().any(|k| keys_in(&test_key).contains(k)) {
+        panic!("{KEYS_TXT} lists the TEST-ONLY key ({TEST_PUB}); a distribution build must carry the real keys only");
+    }
     let ids: Vec<Vec<u8>> = keys
         .iter()
         .map(|line| match STANDARD.decode(line) {
