@@ -1,0 +1,4 @@
+# gofmt -l (CI) reports CRLF files, so Go sources are checked out with LF on Windows too.
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf

@@ -1,6 +1,6 @@
 // Settings -> Appearance (AppearanceSection.tsx): theme, language, tray, hidden account numbers, graphics. Also the
 // card and the row the other sections of this tab are built from (`Row.tsx`): label and hint at the left, the control at the right.
-import { Theme, Icons, Label, Card, CardHeader, Segmented, SegmentOption, Select, Switch, Button } from "@kb-ui";
+import { Theme, Icons, Label, Card, CardHeader, Segmented, SegmentOption, Select, Switch, Button, ProgressBar } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 
 // `Card` + `CardHeader` + rows. The rows are the children.
@@ -28,6 +28,8 @@ export component SettingsRow inherits Rectangle {
     // A setting that belongs to the row above it (the effort of a model): its label is set in a little, in the muted colour.
     in property <bool> sub: false;
     in property <bool> last: false;
+    // A bar under the texts for something that is going on (0..1); negative: none.
+    in property <float> progress: -1;
     height: row.preferred-height;
     row := HorizontalLayout {
         padding-left: 20px;
@@ -64,6 +66,10 @@ export component SettingsRow inherits Rectangle {
                 color: Theme.warning;
                 wrap: word-wrap;
                 accessible-role: AccessibleRole.text;
+            }
+            if root.progress >= 0: ProgressBar {
+                value: root.progress;
+                label: root.hint;
             }
         }
         HorizontalLayout {

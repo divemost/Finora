@@ -107,6 +107,18 @@ fn the_report_works_while_the_app_is_locked_and_then_knows_less() {
 }
 
 #[test]
+fn the_kept_helper_log_of_the_last_update_is_read_when_the_updates_folder_has_none() {
+    let h = harness(vec![]);
+    h.seed();
+    let kept = h.data().join("updates-last");
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::rename(h.data().join("updates").join("helper.log"), kept.join("helper.log")).unwrap();
+    let text = text_of(&h.call("report.build", json!({ "errorCode": "AUTH-003" })).unwrap());
+    assert!(text.contains("2026-11-29T10:02:00Z"), "{text}");
+    assert_clean(&text);
+}
+
+#[test]
 fn the_folder_listing_names_only_files_the_app_made_itself() {
     let h = harness(vec![]);
     let safety = h.data().join("safety-backups");

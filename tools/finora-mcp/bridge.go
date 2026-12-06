@@ -10,7 +10,7 @@ import (
 )
 
 // The running app writes mcp-bridge.json (readable only by this user) while MCP access is on and
-// Kasboek is unlocked: where to connect, and the token for this session.
+// Finora is unlocked: where to connect, and the token for this session.
 type discovery struct {
 	Socket string `json:"socket"`
 	Token  string `json:"token"`
@@ -34,7 +34,7 @@ type bridge struct {
 	dataDir string
 	nextID  atomic.Int64
 	// The connecting app's name from MCP initialize ("claude-ai" for Claude Desktop, "claude-code"),
-	// passed on so Kasboek can show which app is connected.
+	// passed on so Finora can show which app is connected.
 	client atomic.Value
 }
 
@@ -42,7 +42,7 @@ func (b *bridge) setClient(name string) {
 	b.client.Store(name)
 }
 
-var errNotRunning = errors.New("Kasboek is locked, not running, or its Claude connection is off. Ask the person to unlock Kasboek " +
+var errNotRunning = errors.New("Finora is locked, not running, or its Claude connection is off. Ask the person to unlock Finora " +
 	"(its icon in the tray or menu bar opens it) and to turn on \"Claude Desktop & Claude Code (MCP)\" in Settings → Assistant.")
 
 func (b *bridge) request(call, name string, input json.RawMessage) (json.RawMessage, error) {
@@ -76,11 +76,11 @@ func (b *bridge) request(call, name string, input json.RawMessage) (json.RawMess
 	}
 	line, err := bufio.NewReaderSize(conn, 1<<20).ReadBytes('\n')
 	if err != nil {
-		return nil, errors.New("Kasboek closed the connection.")
+		return nil, errors.New("Finora closed the connection.")
 	}
 	var res bridgeResponse
 	if err := json.Unmarshal(line, &res); err != nil {
-		return nil, errors.New("unexpected answer from Kasboek")
+		return nil, errors.New("unexpected answer from Finora")
 	}
 	if !res.OK {
 		return nil, errors.New(res.Error)
@@ -95,7 +95,7 @@ func (b *bridge) list() ([]toolInfo, error) {
 	}
 	var tools []toolInfo
 	if err := json.Unmarshal(raw, &tools); err != nil {
-		return nil, errors.New("unexpected tool list from Kasboek")
+		return nil, errors.New("unexpected tool list from Finora")
 	}
 	return tools, nil
 }

@@ -1,7 +1,7 @@
 package main
 
-// Uninstall cleanup, run by the Windows installer while Kasboek is removed (kasboek-mcp
-// --uninstall-cleanup [--remove-data]). It takes Kasboek out of the Claude apps' settings (only
+// Uninstall cleanup, run by the Windows installer while Finora is removed (finora-mcp
+// --uninstall-cleanup [--remove-data]). It takes Finora out of the Claude apps' settings (only
 // entries that start this helper, so another installation's entry stays), deletes caches and
 // temporary files in the data folder, and the data itself only when the person asked for that.
 // It never fails the uninstall: every step is best effort.
@@ -16,9 +16,9 @@ import (
 	"time"
 )
 
-// Folders in Kasboek's data folder that hold nothing of the person's: browser caches, logs and
+// Folders in Finora's data folder that hold nothing of the person's: browser caches, logs and
 // downloaded updates. The database, account, settings and safety backups are elsewhere in it.
-var cacheDirs = []string{"Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "Shared Dictionary", "blob_storage", "Crashpad", "logs", "updates"}
+var cacheDirs = []string{"Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "Shared Dictionary", "blob_storage", "Crashpad", "logs", "updates", "updates-last"}
 
 func samePath(a, b string) bool {
 	a, b = filepath.Clean(a), filepath.Clean(b)
@@ -28,7 +28,7 @@ func samePath(a, b string) bool {
 	return a == b
 }
 
-// desktopConfigs lists Claude Desktop's settings files that exist (same places as Kasboek looks).
+// desktopConfigs lists Claude Desktop's settings files that exist (same places as Finora looks).
 func desktopConfigs() []string {
 	var out []string
 	add := func(p string) {
@@ -65,7 +65,7 @@ func desktopConfigs() []string {
 	return out
 }
 
-// removeFromDesktopConfig drops mcpServers.kasboek from one file when it starts `self`. A copy of the
+// removeFromDesktopConfig drops mcpServers.finora from one file when it starts `self`. A copy of the
 // file is kept next to it first. Returns whether the file changed.
 func removeFromDesktopConfig(path, self string) bool {
 	raw, err := os.ReadFile(path)
@@ -83,17 +83,17 @@ func removeFromDesktopConfig(path, self string) bool {
 	var entry struct {
 		Command string `json:"command"`
 	}
-	if json.Unmarshal(servers["kasboek"], &entry) != nil || !samePath(entry.Command, self) {
+	if json.Unmarshal(servers["finora"], &entry) != nil || !samePath(entry.Command, self) {
 		return false
 	}
-	delete(servers, "kasboek")
+	delete(servers, "finora")
 	s, _ := json.Marshal(servers)
 	cfg["mcpServers"] = s
 	out, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return false
 	}
-	_ = os.WriteFile(path+".before-kasboek-uninstall", raw, 0o600)
+	_ = os.WriteFile(path+".before-finora-uninstall", raw, 0o600)
 	return os.WriteFile(path, append(out, '\n'), 0o600) == nil
 }
 
@@ -116,7 +116,7 @@ func findClaudeCode() string {
 	return ""
 }
 
-// removeFromClaudeCode removes Claude Code's "kasboek" server when it starts `self`.
+// removeFromClaudeCode removes Claude Code's "finora" server when it starts `self`.
 func removeFromClaudeCode(self string) {
 	exe := findClaudeCode()
 	if exe == "" {
@@ -141,18 +141,18 @@ func removeFromClaudeCode(self string) {
 			return "", os.ErrDeadlineExceeded
 		}
 	}
-	out, err := run("mcp", "get", "kasboek")
+	out, err := run("mcp", "get", "finora")
 	norm := func(s string) string { return strings.ToLower(strings.ReplaceAll(s, "\\", "/")) }
 	if err != nil || !strings.Contains(norm(out), norm(self)) {
 		return
 	}
-	_, _ = run("mcp", "remove", "--scope", "user", "kasboek")
+	_, _ = run("mcp", "remove", "--scope", "user", "finora")
 }
 
 // cleanDataDir deletes caches and temporary files, or (removeData) the whole data folder. The
-// folder must be called Kasboek, so a wrong --data-dir can never delete anything else.
+// folder must be called Finora, so a wrong --data-dir can never delete anything else.
 func cleanDataDir(dataDir string, removeData bool) {
-	if dataDir == "" || !strings.EqualFold(filepath.Base(filepath.Clean(dataDir)), "Kasboek") {
+	if dataDir == "" || !strings.EqualFold(filepath.Base(filepath.Clean(dataDir)), "Finora") {
 		return
 	}
 	if removeData {

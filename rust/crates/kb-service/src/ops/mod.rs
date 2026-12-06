@@ -64,10 +64,10 @@ pub(crate) fn is_own(op: &str) -> bool {
     report::OWN_OPS.contains(&op) || move_from::OWN_OPS.contains(&op)
 }
 
-/// Whether `op` is outside the contract: Finora's own operations that work on the lock screen too (`is_own`: the report and log, the move) and of the new warnings, which
+/// Whether `op` is outside the contract: Finora's own operations that work on the lock screen too (`is_own`: the report and log, the move) the new warnings and the update logs, which
 /// need the unlocked data.
 pub(crate) fn outside_contract(op: &str) -> bool {
-    is_own(op) || notices::OWN_OPS.contains(&op)
+    is_own(op) || notices::OWN_OPS.contains(&op) || update::OWN_OPS.contains(&op)
 }
 
 /// Test hook: the data folders where the core's handle must fail to open on the replaced database (once per folder).

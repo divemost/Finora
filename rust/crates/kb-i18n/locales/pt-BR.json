@@ -363,7 +363,12 @@
       "starting": "Iniciando o Finora…",
       "failed": "Não foi possível instalar a atualização. O Finora vai iniciar de novo.",
       "cancelled": "A atualização foi cancelada. O Finora vai iniciar de novo.",
-      "notClosed": "O Finora não fechou a tempo, então a atualização não foi instalada. O Finora vai abrir de novo."
+      "notClosed": "O Finora não fechou a tempo, então a atualização não foi instalada. O Finora vai abrir de novo.",
+      "disconnecting": "Desconectando o Claude do Finora…",
+      "stillWorking": "O Windows Installer ainda está trabalhando (pode levar vários minutos).",
+      "noProgress": "Nada de novo há um minuto. Se um aplicativo do Claude estiver aberto, fechá-lo pode ajudar.",
+      "slow": "Demorando? Baixe-o pela página da versão:",
+      "failedNext": "O Finora abre de novo e explica o que fazer (código {{code}})."
     },
     "ready": {
       "dmg": "Baixado e verificado. O Finora abre a imagem de disco; arraste o Finora para Aplicações e substitua a versão antiga.",
@@ -374,7 +379,11 @@
     "download": "Baixar",
     "downloadSize": "Baixar ({{size}})",
     "checking": "Procurando…",
-    "upToDate": "Você tem a versão mais recente (verificado {{when}})."
+    "upToDate": "Você tem a versão mais recente (verificado {{when}}).",
+    "retry": "Tentar de novo",
+    "stalled": "Sem dados há 30 s… tentando de novo",
+    "retrying": "Conexão interrompida… tentando de novo",
+    "bridgesNote": "Os aplicativos do Claude conectados ao Finora são desconectados durante a atualização. Se algum não se reconectar depois, reinicie-o."
   },
   "welcome": {
     "aiBody": "O assistente responde a perguntas sobre o seu dinheiro e pode fazer alterações por você, que aguardam a sua aprovação. Escolha um fornecedor de IA, ou pule esta etapa e configure-o mais tarde nas Configurações.",

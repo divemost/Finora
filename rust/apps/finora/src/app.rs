@@ -97,6 +97,12 @@ thread_local! {
     static CTL: RefCell<Option<Rc<Ctl>>> = const { RefCell::new(None) };
 }
 
+/// How long the screen waits before the program ends for an update (`delayMs` of `app.quit`): long enough to show the new
+/// state, never more than a few seconds.
+fn quit_delay(event: &Value) -> Duration {
+    Duration::from_millis(event["delayMs"].as_u64().unwrap_or(0).min(5000))
+}
+
 /// Lets go of the controller of this thread, so that no thread-local destructor at process exit drops the last handle of the
 /// service (on Windows that destructor runs after the process' other threads were ended).
 pub(crate) fn release() {
@@ -290,6 +296,13 @@ impl Ctl {
             AppEvent::Other(v) if v["type"] == "assistant.update" => pages::assistant::on_update(self, &v["status"]),
             AppEvent::Other(v) if v["type"] == "transfer.moveProgress" => {
                 pages::r#move::on_progress(self, v["step"].as_str().unwrap_or(""))
+            }
+            AppEvent::Other(v) if v["type"] == "update.changed" => pages::settings::about::on_update(self, ui, &v["status"]),
+            // An update is installing: the helper waits for this program to end. The short wait lets the screen show the new state.
+            AppEvent::Other(v) if v["type"] == "app.quit" => {
+                slint::Timer::single_shot(quit_delay(&v), || {
+                    let _ = slint::quit_event_loop();
+                });
             }
             AppEvent::Other(v) if v["type"] == "import.pdfProgress" => {
                 pages::import::on_pdf_progress(v["page"].as_u64().unwrap_or(0), v["pages"].as_u64().unwrap_or(0))
@@ -1079,3 +1092,15 @@ fn qr_runs(uri: &str) -> Option<(i32, Vec<QrRun>)> {
 mod backup_tests;
 #[cfg(test)]
 mod lock_tests;
+
+#[cfg(test)]
+mod quit_tests {
+    use super::*;
+
+    #[test]
+    fn the_wait_before_an_update_closes_the_program_is_short() {
+        assert_eq!(quit_delay(&json!({ "type": "app.quit", "delayMs": 300 })), Duration::from_millis(300));
+        assert_eq!(quit_delay(&json!({ "type": "app.quit" })), Duration::ZERO);
+        assert_eq!(quit_delay(&json!({ "delayMs": 3_600_000u64 })), Duration::from_secs(5));
+    }
+}

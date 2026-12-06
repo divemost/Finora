@@ -1,5 +1,6 @@
-// Settings -> About (AboutSection.tsx): the version, the data folder, the licence and its notices, and the update row. The update
-// row shows the button disabled with the "not available" text until the update operations are wired.
+// Settings -> About (AboutSection.tsx, Update.tsx): the version, the data folder, the licence and its notices, the updates (check,
+// download with progress, install and restart, what went wrong with its code) and the update's logs. The owner (about.rs) picks
+// every word from the status of the update service.
 import { Theme, Label, Button, ErrorReport } from "@kb-ui";
 import { Tx } from "../../tx.slint";
 import { SettingsCard, SettingsRow } from "appearance.slint";
@@ -7,10 +8,25 @@ import { SettingsCard, SettingsRow } from "appearance.slint";
 export global AboutState {
     in property <string> version;
     in property <string> data-dir;
+    // What the update is doing; the error under it (with its code line); the download's progress (negative: no bar).
     in property <string> update-hint;
+    in property <string> update-warn;
+    in property <float> update-progress: -1;
+    in property <bool> update-can-check;
+    // The button of the next step: "download" (also to try again), "install" or "" for none.
+    in property <string> update-action;
+    in property <string> update-action-text;
+    in property <bool> update-busy;
+    in property <bool> update-page;
+    in property <bool> update-logs;
     callback open-notices();
     callback open-log-folder();
     callback save-log();
+    callback check-update();
+    callback download-update();
+    callback install-update();
+    callback open-update-page();
+    callback open-update-log();
 }
 
 export component AboutSection inherits SettingsCard {
@@ -48,12 +64,47 @@ export component AboutSection inherits SettingsCard {
         }
     }
     SettingsRow {
-        label: Tx.tr("update.auto");
+        label: Tx.tr("welcome.updatesTitle");
         hint: AboutState.update-hint;
+        warn: AboutState.update-warn;
+        progress: AboutState.update-progress;
+        if AboutState.update-page: Button {
+            small: true;
+            text: Tx.tr("update.releasePage");
+            clicked => {
+                AboutState.open-update-page();
+            }
+        }
         Button {
             small: true;
             text: Tx.tr("update.checkNow");
-            enabled: false;
+            enabled: AboutState.update-can-check;
+            clicked => {
+                AboutState.check-update();
+            }
+        }
+        if AboutState.update-action != "": Button {
+            small: true;
+            variant: "primary";
+            text: AboutState.update-action-text;
+            enabled: !AboutState.update-busy;
+            clicked => {
+                if (AboutState.update-action == "install") {
+                    AboutState.install-update();
+                } else {
+                    AboutState.download-update();
+                }
+            }
+        }
+    }
+    if AboutState.update-logs: SettingsRow {
+        label: Tx.tr("native.about.updateLog");
+        Button {
+            small: true;
+            text: Tx.tr("settings.openLogFolder");
+            clicked => {
+                AboutState.open-update-log();
+            }
         }
     }
     SettingsRow {

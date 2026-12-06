@@ -28,6 +28,7 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'src/renderer/src/i18n/locales/**'
+      - 'tools/finora-mcp/**'
       - '.github/workflows/rust-app.yml'
   pull_request:
     branches: [main]
@@ -50,6 +51,7 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'src/renderer/src/i18n/locales/**'
+      - 'tools/finora-mcp/**'
       - '.github/workflows/rust-app.yml'
   workflow_dispatch:
 
@@ -115,6 +117,9 @@ jobs:
           - { runner: ubuntu-24.04-arm, os_name: linux, arch: arm64 }
     env:
       TAG: ${{ matrix.os_name }}-${{ matrix.arch }}
+      # Debug builds (tests, kb-pdf-cli) carry line tables only: the full debug info of the slint-generated code made the
+      # test build of `finora` run out of time on macos-arm64 and lose the ubuntu-latest runner.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,6 +148,34 @@ jobs:
             rust/target
           key: rust-app-${{ env.TAG }}-${{ env.RUST_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
           restore-keys: rust-app-${{ env.TAG }}-${{ env.RUST_VERSION }}-
+
+      # The update and MCP helper (tools/finora-mcp, Go): tested, then built for this target. Windows needs it to install an
+      # update, so the job fails when it does not build or its tests fail, and the Stage step below fails without it.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/finora-mcp/go.mod
+          cache: false
+
+      - name: Helper (finora-mcp) tests and build
+        timeout-minutes: 15
+        shell: bash
+        working-directory: tools/finora-mcp
+        run: |
+          ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' ../../rust/apps/finora/Cargo.toml | head -n 1)"
+          mkdir -p "$GITHUB_WORKSPACE/helper"
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$GITHUB_WORKSPACE/helper/finora-mcp$ext" .
+          "$GITHUB_WORKSPACE/helper/finora-mcp$ext" --version
+          # Known vulnerabilities in the Go standard library and modules the helper uses, for this target (pinned version).
+          # The vulnerability database is fetched from vuln.go.dev; runners sometimes cannot resolve it, so a failed run is repeated.
+          for attempt in 1 2 3; do
+            go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 20
+          done
 
       # Slint needs fontconfig to build (and at run time); xvfb gives the start-up test a display; libxkbcommon-x11 is loaded at run time.
       - name: Linux packages
@@ -184,10 +217,15 @@ jobs:
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
           mkdir -p stage
           cp "rust/target/release/finora$ext" stage/
+          # Where the app looks for it (kb-mcp setup.rs helper_path): `resources` next to the program, `../Resources` on macOS.
+          test -f "helper/finora-mcp$ext"
+          mkdir -p stage/resources
+          cp "helper/finora-mcp$ext" stage/resources/
           cp rust/apps/finora/tools/startup-test.sh rust/apps/finora/tools/startup-test-core.sh stage/
           cp notices/THIRD-PARTY-NOTICES.txt stage/
           cat > stage/README.txt <<EOF
           Finora native app TEST build of commit $GITHUB_SHA on $TAG.
+          resources/finora-mcp$ext is the update and MCP helper the app starts (built from tools/finora-mcp).
           finora$ext is a TEST build (cargo feature dev-start: it accepts --fake-device, which fakes Windows Hello / Touch ID). Do not distribute it.
           startup-test.sh <binary> [--state unlocked] starts it for a moment and checks the
           milestones of startup.log (Linux: needs xvfb-run and libfontconfig1; Windows: run it from Git Bash).

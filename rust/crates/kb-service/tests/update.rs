@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const T0: i64 = 1_794_650_400_000; // 2026-11-14T10:00:00Z
-const API: &str = "https://api.github.com/repos/divemost/finora/releases/latest";
-const BASE: &str = "https://github.com/divemost/finora/releases/download/v0.31.0";
+const API: &str = "https://api.github.com/repos/divemost/Finora/releases/latest";
+const BASE: &str = "https://github.com/divemost/Finora/releases/download/v0.31.0";
 
 fn sha(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -30,6 +30,8 @@ struct Github {
     files: Vec<(String, Vec<u8>)>,
     release: Mutex<Value>,
     whole: bool,
+    /// What the release API answers instead of the release: a status, or `None` for a connection that fails.
+    api_down: Mutex<Option<Option<u16>>>,
     seen: Mutex<Vec<HttpRequest>>,
 }
 
@@ -45,13 +47,14 @@ impl Github {
             .map(|n| json!({ "name": n, "browser_download_url": format!("{BASE}/{n}"), "size": body.len(), "digest": format!("sha256:{}", sha(body)) }))
             .collect();
         let release = json!({
-            "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/finora/releases/tag/v0.31.0",
+            "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/Finora/releases/tag/v0.31.0",
             "body": "notes", "draft": false, "prerelease": false, "assets": assets
         });
         Self {
             files: names.iter().map(|n| (format!("{BASE}/{n}"), body.to_vec())).collect(),
             release: Mutex::new(release),
             whole: false,
+            api_down: Mutex::new(None),
             seen: Mutex::new(Vec::new()),
         }
     }
@@ -66,6 +69,11 @@ impl Http for Github {
         self.seen.lock().unwrap().push(req.clone());
         let reply = |status: u16, headers: Vec<(String, String)>, body: Vec<u8>| Ok(HttpResponse { status, headers, body });
         if req.url == API {
+            match *self.api_down.lock().unwrap() {
+                Some(Some(status)) => return reply(status, Vec::new(), Vec::new()),
+                Some(None) => return Err(HttpError::Network("down".into())),
+                None => {}
+            }
             return reply(200, Vec::new(), self.release.lock().unwrap().to_string().into_bytes());
         }
         let Some((_, data)) = self.files.iter().find(|(url, _)| *url == req.url) else { return reply(404, Vec::new(), Vec::new()) };
@@ -252,6 +260,7 @@ fn a_download_that_does_not_match_its_checksum_is_deleted_and_never_installed() 
     let status = r.call("update.download").unwrap();
     assert_eq!(status["state"], "error");
     assert!(status["error"].as_str().unwrap().contains("doesn’t match its checksum"));
+    assert_eq!((status["errorCode"].as_str(), status["errorVars"].clone()), (Some("update.download_checksum"), json!({})));
     assert!(r.names().is_empty());
     assert_eq!(r.call("update.install").unwrap_err().code, "update.not_ready");
     assert!(r.desktop.calls().is_empty());
@@ -332,6 +341,7 @@ fn windows_refuses_to_install_without_the_helper_or_outside_the_installed_finora
     assert_eq!(e.code, "update.helper_missing");
     let status = r.call("update.status").unwrap();
     assert_eq!((status["state"].as_str(), status["error"].as_str()), (Some("ready"), Some(e.message.as_str())));
+    assert_eq!((status["errorCode"].as_str(), status["logDir"].clone()), (Some("update.helper_missing"), Value::Null));
     assert!(!r.updates().join("pending.json").exists());
     // With the helper there, this program (the test) is not Finora.exe: a development run cannot be updated.
     let helper = r.dir.path().join("resources").join("finora-mcp");
@@ -353,18 +363,18 @@ fn the_release_page_opens_only_for_this_project() {
     r.call("update.check").unwrap();
     r.call("update.openPage").unwrap();
     let hostile = Github::new("linux", b"x");
-    hostile.release.lock().unwrap()["html_url"] = json!("https://evil.example/divemost/finora/");
+    hostile.release.lock().unwrap()["html_url"] = json!("https://evil.example/divemost/Finora/");
     let r2 = rig_with("linux", false, hostile, Vec::new());
     r2.call("update.check").unwrap();
     r2.call("update.openPage").unwrap();
     assert_eq!(
         r.desktop.calls(),
         [
-            DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/latest".into()),
-            DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/tag/v0.31.0".into())
+            DesktopCall::OpenUrl("https://github.com/divemost/Finora/releases/latest".into()),
+            DesktopCall::OpenUrl("https://github.com/divemost/Finora/releases/tag/v0.31.0".into())
         ]
     );
-    assert_eq!(r2.desktop.calls(), [DesktopCall::OpenUrl("https://github.com/divemost/finora/releases/latest".into())]);
+    assert_eq!(r2.desktop.calls(), [DesktopCall::OpenUrl("https://github.com/divemost/Finora/releases/latest".into())]);
 }
 
 #[test]
@@ -386,5 +396,59 @@ fn a_note_of_an_update_that_did_not_install_is_reported_after_a_restart() {
     let status = block_on(service.invoke("update.status", json!({}))).unwrap();
     assert_eq!(status["state"], "error");
     assert!(status["error"].as_str().unwrap().contains("Another installation was running"));
+    assert_eq!((status["errorCode"].as_str(), status["errorVars"]["version"].as_str()), (Some("update.msi_busy"), Some("0.31.0")));
     assert!(!updates.join("pending.json").exists());
+    // The logs of that try are kept, and the status names the folder for "Open log folder".
+    assert_eq!(status["logDir"], data.join("updates-last").to_string_lossy().as_ref());
+    assert!(data.join("updates-last").join("result.json").exists());
+}
+
+#[test]
+fn a_check_that_fails_says_why_with_its_own_code() {
+    let r = rig(b"x");
+    *r.github.api_down.lock().unwrap() = Some(None);
+    let status = r.call("update.check").unwrap();
+    assert_eq!((status["state"].as_str(), status["errorCode"].as_str()), (Some("error"), Some("update.check_failed")));
+    assert!(status["lastCheckedAt"].is_string());
+    *r.github.api_down.lock().unwrap() = Some(Some(503));
+    let status = r.call("update.check").unwrap();
+    assert_eq!((status["errorCode"].as_str(), status["errorVars"]["status"].as_str()), (Some("update.http"), Some("503")));
+    // A check that works clears the error.
+    *r.github.api_down.lock().unwrap() = None;
+    let status = r.call("update.check").unwrap();
+    assert_eq!(
+        (status["state"].as_str(), status["errorCode"].clone(), status["logDir"].clone()),
+        (Some("available"), Value::Null, Value::Null)
+    );
+}
+
+#[test]
+fn a_download_that_the_server_refuses_says_so_with_its_status() {
+    let mut github = Github::new("linux", b"x");
+    github.files.clear();
+    let r = rig_with("linux", false, github, Vec::new());
+    r.call("update.check").unwrap();
+    let status = r.call("update.download").unwrap();
+    assert_eq!(status["state"], "error");
+    assert_eq!((status["errorCode"].as_str(), status["errorVars"]["status"].as_str()), (Some("update.download_status"), Some("404")));
+    assert!(r.names().is_empty());
+}
+
+#[test]
+fn the_log_folder_of_an_update_opens_without_the_caller_naming_a_path() {
+    let r = rig(b"x");
+    // No updates folder and no kept logs yet.
+    assert_eq!(r.call("update.openLogs").unwrap(), json!({ "ok": false }));
+    assert!(r.desktop.calls().is_empty());
+    let kept = r.dir.path().join("data").join("updates-last");
+    std::fs::create_dir_all(&kept).unwrap();
+    assert_eq!(r.call("update.openLogs").unwrap(), json!({ "ok": true }));
+    // The folder of the try that is going on comes first.
+    std::fs::create_dir_all(r.updates()).unwrap();
+    assert_eq!(r.call("update.openLogs").unwrap(), json!({ "ok": true }));
+    assert_eq!(r.desktop.calls(), [DesktopCall::OpenPath(kept), DesktopCall::OpenPath(r.updates())]);
+    // Anything else is refused: the operation takes no input.
+    let e = block_on(r.service.invoke("update.openLogs", json!({ "path": "/etc" }))).unwrap_err();
+    assert_eq!(e.code, "op.invalid_input");
+    assert_eq!(r.desktop.calls().len(), 2);
 }

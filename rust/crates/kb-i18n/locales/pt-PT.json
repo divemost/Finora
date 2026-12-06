@@ -1280,7 +1280,12 @@
       "starting": "A iniciar o Finora…",
       "failed": "Não foi possível instalar a atualização. O Finora vai iniciar novamente.",
       "cancelled": "A atualização foi cancelada. O Finora vai iniciar novamente.",
-      "notClosed": "O Finora não fechou a tempo, por isso a atualização não foi instalada. O Finora vai abrir novamente."
+      "notClosed": "O Finora não fechou a tempo, por isso a atualização não foi instalada. O Finora vai abrir novamente.",
+      "disconnecting": "A desligar o Claude do Finora…",
+      "stillWorking": "O Windows Installer ainda está a trabalhar (pode demorar vários minutos).",
+      "noProgress": "Nada de novo há um minuto. Se uma aplicação do Claude estiver aberta, fechá-la pode ajudar.",
+      "slow": "Demora muito? Descarregue-o a partir da página da versão:",
+      "failedNext": "O Finora abre novamente e explica o que fazer (código {{code}})."
     },
     "opened": {
       "dmg": "Arraste o Finora para Aplicações e escolha Substituir. Depois feche o Finora e volte a abri-lo.",
@@ -1300,7 +1305,12 @@
     "checking": "A procurar…",
     "upToDate": "Tem a versão mais recente (verificado {{when}}).",
     "availableHint": "A versão {{version}} está disponível: use o botão no topo.",
-    "checkNow": "Procurar agora"
+    "checkNow": "Procurar agora",
+    "cancel": "Cancelar",
+    "retry": "Tentar novamente",
+    "stalled": "Sem dados há 30 s… a tentar novamente",
+    "retrying": "Ligação interrompida… a tentar novamente",
+    "bridgesNote": "As aplicações do Claude ligadas ao Finora são desligadas durante a atualização. Se alguma não voltar a ligar-se depois, reinicie-a."
   },
   "welcome": {
     "aiTitle": "Configurar o assistente",

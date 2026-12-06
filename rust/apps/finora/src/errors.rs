@@ -124,6 +124,17 @@ pub fn error_view_in(cat: &Catalog, names: Option<(&str, &str)>, device: &str, c
     ErrorView { text, code }
 }
 
+/// What the update status says went wrong (`errorCode` and `errorVars`): the text of `errors.<code>` with the values the failure
+/// carries (`version`, `exitCode`, `status`), and the public code. A code without a text gets the generic one.
+pub fn update_error_view(cat: &Catalog, code: &str, vars: &serde_json::Value) -> ErrorView {
+    let pairs: Vec<(&str, &str)> =
+        vars.as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.as_str(), v.as_str()?))).collect()).unwrap_or_default();
+    let key = format!("errors.{}", code.replace('.', "_"));
+    let public_code = public(code);
+    let found = Some(cat.tv(&key, &pairs)).filter(|text| *text != key && public_code != UNREGISTERED && code != "op.failed");
+    ErrorView { text: found.unwrap_or_else(|| cat.t("errors.unknown")), code: public_code.to_owned() }
+}
+
 impl Ctl {
     pub(crate) fn error_view(&self, e: &AppError) -> ErrorView {
         self.error_view_in(None, e)

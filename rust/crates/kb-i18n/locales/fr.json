@@ -1280,7 +1280,12 @@
       "starting": "Démarrage de Finora…",
       "failed": "La mise à jour n’a pas pu être installée. Finora redémarre.",
       "cancelled": "La mise à jour a été annulée. Finora redémarre.",
-      "notClosed": "Finora ne s’est pas fermé à temps, la mise à jour n’a donc pas été installée. Finora se rouvre."
+      "notClosed": "Finora ne s’est pas fermé à temps, la mise à jour n’a donc pas été installée. Finora se rouvre.",
+      "disconnecting": "Déconnexion de Claude de Finora…",
+      "stillWorking": "Windows Installer travaille encore (cela peut prendre plusieurs minutes).",
+      "noProgress": "Rien de nouveau depuis une minute. Si une application Claude est ouverte, la fermer peut aider.",
+      "slow": "Cela prend du temps ? Téléchargez-le depuis la page de la version :",
+      "failedNext": "Finora se rouvre et explique quoi faire (code {{code}})."
     },
     "opened": {
       "dmg": "Faites glisser Finora dans Applications et choisissez Remplacer. Puis quittez Finora et rouvrez-le.",
@@ -1300,7 +1305,12 @@
     "checking": "Recherche…",
     "upToDate": "Vous avez la dernière version (vérifié {{when}}).",
     "availableHint": "La version {{version}} est disponible : utilisez le bouton en haut.",
-    "checkNow": "Rechercher"
+    "checkNow": "Rechercher",
+    "cancel": "Annuler",
+    "retry": "Réessayer",
+    "stalled": "Aucune donnée depuis 30 s… nouvelle tentative",
+    "retrying": "Connexion interrompue… nouvelle tentative",
+    "bridgesNote": "Les applications Claude connectées à Finora sont déconnectées pendant la mise à jour. Si l’une ne se reconnecte pas ensuite, redémarrez-la."
   },
   "welcome": {
     "aiTitle": "Configurer l’assistant",

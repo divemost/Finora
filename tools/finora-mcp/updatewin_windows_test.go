@@ -56,7 +56,7 @@ func TestWindowOpensRunsThroughTheStepsAndCloses(t *testing.T) {
 		}
 		// After close nothing may hang or panic.
 		w.installing()
-		w.failed("x")
+		w.failed("x", "UPD-024")
 		w.close()
 	}
 }
@@ -78,7 +78,7 @@ func TestWindowIgnoresCloseRequests(t *testing.T) {
 func TestFailedMessageStaysUntilItWasShownLongEnough(t *testing.T) {
 	w := openTestWindow(t, "dark")
 	w.installing()
-	w.failed("failed")
+	w.failed("failed", "UPD-024")
 	w.starting()
 	if m := w.snapshot(); m.step != stepFailed || m.text != "failed" {
 		t.Fatalf("%+v", m)

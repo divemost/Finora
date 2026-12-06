@@ -1,40 +1,180 @@
 //! What the updater decides from facts it is given: the note about an update that is being installed (`pending.json`) after a
 //! restart, the messages for an update that did not go in, and waiting for the Windows helper to say it has started.
+use crate::download::DownloadError;
 use crate::release::newer;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::time::Duration;
 
-/// The helper's own verdicts: `ok`, `reboot`, `cancelled`, `busy`, `blocked`, `failed`, `not_closed`, `checksum`.
-const OUTCOMES: [&str; 8] = ["ok", "reboot", "cancelled", "busy", "blocked", "failed", "not_closed", "checksum"];
+/// The helper's own verdicts in `result.json`: `ok`, `reboot`, `cancelled`, `busy`, `blocked`, `failed`, `not_closed`, `checksum`, `timeout`
+/// (Windows Installer took too long) and `no_installer` (it could not be run).
+const OUTCOMES: [&str; 10] =
+    ["ok", "reboot", "cancelled", "busy", "blocked", "failed", "not_closed", "checksum", "timeout", "no_installer"];
 
-/// `msiOutcomeMessage`: the message for an update that didn't go in (shown after Finora opens again).
-pub fn msi_outcome_message(outcome: &str, version: &str) -> String {
+/// Why an update did not go in, after the restart: a verdict of the helper, or one Finora finds out itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureKind {
+    Cancelled,
+    Busy,
+    Blocked,
+    Failed,
+    NotClosed,
+    Checksum,
+    Reboot,
+    Timeout,
+    NoInstaller,
+    NoResult,
+    VersionUnchanged,
+}
+
+/// The verdicts whose public code the helper's window shows on its last line (the helper can't know the numbers, so the plan
+/// carries them).
+pub const WINDOW_OUTCOMES: [FailureKind; 8] = [
+    FailureKind::Cancelled,
+    FailureKind::Busy,
+    FailureKind::Blocked,
+    FailureKind::Failed,
+    FailureKind::NotClosed,
+    FailureKind::Checksum,
+    FailureKind::Timeout,
+    FailureKind::NoInstaller,
+];
+
+impl FailureKind {
+    /// The name the helper writes as `outcome` (and the plan's `codes` are keyed by).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cancelled => "cancelled",
+            Self::Busy => "busy",
+            Self::Blocked => "blocked",
+            Self::Failed => "failed",
+            Self::NotClosed => "not_closed",
+            Self::Checksum => "checksum",
+            Self::Reboot => "reboot",
+            Self::Timeout => "timeout",
+            Self::NoInstaller => "no_installer",
+            Self::NoResult => "no_result",
+            Self::VersionUnchanged => "version_unchanged",
+        }
+    }
+
+    fn from_outcome(outcome: &str) -> Option<Self> {
+        Some(match outcome {
+            "cancelled" => Self::Cancelled,
+            "busy" => Self::Busy,
+            "blocked" => Self::Blocked,
+            "failed" => Self::Failed,
+            "not_closed" => Self::NotClosed,
+            "checksum" => Self::Checksum,
+            "reboot" => Self::Reboot,
+            "timeout" => Self::Timeout,
+            "no_installer" => Self::NoInstaller,
+            _ => return None,
+        })
+    }
+}
+
+/// The message for an update that didn't go in, in English, for the log; the person gets the text for the code.
+pub fn msi_outcome_message(kind: FailureKind, version: &str) -> String {
     let retry = "Try again, or install it from the release page.";
-    match outcome {
-        "cancelled" => format!("The update to {version} was cancelled. {retry}"),
-        "busy" => format!("Another installation was running, so the update to {version} didn’t install. Try again when it has finished."),
-        "blocked" => format!(
+    match kind {
+        FailureKind::Cancelled => format!("The update to {version} was cancelled. {retry}"),
+        FailureKind::Busy => {
+            format!("Another installation was running, so the update to {version} didn’t install. Try again when it has finished.")
+        }
+        FailureKind::Blocked => format!(
             "Windows doesn’t allow this computer to install the update to {version} (a policy blocks it). Ask whoever manages this computer."
         ),
-        "not_closed" => format!("Finora didn’t close in time, so the update to {version} was not installed and Finora was opened again. {retry}"),
-        "checksum" => format!("The update file for {version} didn’t match its checksum, so it was not installed. {retry}"),
-        "reboot" => format!("The update to {version} needs Windows to restart before it is complete."),
-        _ => format!("The update to {version} didn’t install. {retry}"),
+        FailureKind::NotClosed => {
+            format!("Finora didn’t close in time, so the update to {version} was not installed and Finora was opened again. {retry}")
+        }
+        FailureKind::Checksum => format!("The update file for {version} didn’t match its checksum, so it was not installed. {retry}"),
+        FailureKind::Reboot => format!("The update to {version} needs Windows to restart before it is complete."),
+        FailureKind::Timeout => format!("Windows Installer took too long, so the update to {version} was stopped. {retry}"),
+        FailureKind::NoResult => format!("The update to {version} left no result, so it probably didn’t finish. {retry}"),
+        FailureKind::VersionUnchanged => {
+            format!("The update to {version} said it was installed, but the old version is still running. {retry}")
+        }
+        FailureKind::Failed | FailureKind::NoInstaller => format!("The update to {version} didn’t install. {retry}"),
     }
+}
+
+/// An update that didn't go in, or a step of it that failed: the error code (the text is `errors.<code>` with `_` for `.`), the
+/// values that text has, and the English message for the log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateFailure {
+    pub code: &'static str,
+    pub vars: BTreeMap<String, String>,
+    pub message: String,
+}
+
+/// The failure for `kind`. `exit_code` is Windows Installer's, or negative when it did not run.
+pub fn update_failure(kind: FailureKind, version: &str, exit_code: i64) -> UpdateFailure {
+    let code = match kind {
+        FailureKind::Cancelled => "update.msi_cancelled",
+        FailureKind::Busy => "update.msi_busy",
+        FailureKind::Blocked => "update.msi_blocked",
+        FailureKind::NotClosed => "update.not_closed",
+        FailureKind::Checksum => "update.install_checksum",
+        FailureKind::Reboot => "update.reboot",
+        FailureKind::Timeout => "update.msi_timeout",
+        FailureKind::NoResult => "update.no_result",
+        FailureKind::VersionUnchanged => "update.version_unchanged",
+        FailureKind::Failed | FailureKind::NoInstaller => "update.msi_failed",
+    };
+    let exit = if exit_code < 0 { "–".to_owned() } else { exit_code.to_string() };
+    let vars = BTreeMap::from([("version".to_owned(), version.to_owned()), ("exitCode".to_owned(), exit)]);
+    UpdateFailure { code, vars, message: msi_outcome_message(kind, version) }
+}
+
+fn failure(code: &'static str, vars: &[(&str, String)], message: impl Into<String>) -> UpdateFailure {
+    UpdateFailure { code, vars: vars.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect(), message: message.into() }
+}
+
+/// The look for updates could not reach GitHub, or got no usable answer.
+pub fn check_failed() -> UpdateFailure {
+    failure("update.check_failed", &[], "Could not reach GitHub to look for updates.")
+}
+
+/// GitHub answered the look for updates with this status.
+pub fn http_failure(status: u16) -> UpdateFailure {
+    failure("update.http", &[("status", status.to_string())], format!("GitHub answered {status}."))
+}
+
+/// Why a download ended: `None` when the person stopped it.
+pub fn download_failure(e: DownloadError) -> Option<UpdateFailure> {
+    Some(match e {
+        DownloadError::Cancelled => return None,
+        DownloadError::Status(status) => {
+            failure("update.download_status", &[("status", status.to_string())], format!("The download failed ({status})."))
+        }
+        DownloadError::Checksum => {
+            failure("update.download_checksum", &[], "The downloaded file doesn’t match its checksum, so it was deleted. Try again later.")
+        }
+        DownloadError::Network | DownloadError::TooLarge | DownloadError::Io => {
+            failure("update.download_stopped", &[], "The download stopped. Check the connection and try again.")
+        }
+    })
 }
 
 /// `failedUpdateMessage`: after a restart, `None` when the pending update went in (the version is the truth), else why it
-/// didn't. `result` is the helper's result.json, if any.
-pub fn failed_update_message(pending_version: &str, current: &str, result: Option<&Value>) -> Option<String> {
+/// didn't. `result` is the helper's result.json, if any: without a usable one it is `no_result`, and an install that says `ok`
+/// while the old version runs is `version_unchanged`.
+pub fn failed_update(pending_version: &str, current: &str, result: Option<&Value>) -> Option<UpdateFailure> {
     if !newer(pending_version, current) {
         return None;
     }
-    let outcome = result.and_then(|r| r.get("outcome")).and_then(Value::as_str).filter(|o| OUTCOMES.contains(o)).unwrap_or("failed");
-    Some(msi_outcome_message(outcome, pending_version))
+    let outcome = result.and_then(|r| r.get("outcome")).and_then(Value::as_str).filter(|o| OUTCOMES.contains(o));
+    let Some(outcome) = outcome else { return Some(update_failure(FailureKind::NoResult, pending_version, -1)) };
+    let exit = result.and_then(|r| r.get("code")).and_then(Value::as_i64).unwrap_or(-1);
+    let kind = FailureKind::from_outcome(outcome).unwrap_or(FailureKind::VersionUnchanged);
+    Some(update_failure(kind, pending_version, exit))
 }
 
-/// How long a note about an update that is being installed counts as recent: Windows Installer may still be busy.
-pub const PENDING_GRACE_MS: i64 = 5 * 60 * 1000;
+/// How long a note about an update that is being installed counts as recent: Windows Installer may still be busy. Longer than
+/// the helper's own limit for the installation (12 minutes), and the same as `updateGrace` in tools/finora-mcp/launch.go, which
+/// keeps Claude's bridge from starting Finora meanwhile.
+pub const PENDING_GRACE_MS: i64 = 20 * 60 * 1000;
 
 /// Milliseconds since the epoch of `2026-11-14T10:00:00Z` or `2026-11-14T10:00:00.123Z` (what `toISOString` writes); `None`
 /// for anything else.
@@ -73,14 +213,14 @@ pub enum Pending {
     /// Probably still being installed: say nothing and touch nothing, the next start decides.
     StillRunning,
     /// It did not go in: tell the person, and drop the note.
-    Failed(String),
+    Failed(UpdateFailure),
     /// It went in, or the note says nothing usable: clean up the updates folder.
     Clean,
 }
 
 /// `afterRestart` without the files: `pending` is the note (`pending.json`), `result` the helper's result.json, if any. The
 /// update may still be running when it isn't the running version yet, the helper has written no result, and the note is
-/// younger than five minutes (Finora was started by hand after the old process ended but before the installer finished).
+/// younger than [`PENDING_GRACE_MS`] (Finora was started by hand after the old process ended but before the installer finished).
 pub fn judge_pending(pending: &Value, result: Option<&Value>, current: &str, now_ms: i64) -> Pending {
     let Some(version) = pending.get("version").and_then(Value::as_str) else { return Pending::Clean };
     if newer(version, current) && result.is_none() {
@@ -89,8 +229,8 @@ pub fn judge_pending(pending: &Value, result: Option<&Value>, current: &str, now
             return Pending::StillRunning;
         }
     }
-    match failed_update_message(version, current, result) {
-        Some(message) => Pending::Failed(message),
+    match failed_update(version, current, result) {
+        Some(failure) => Pending::Failed(failure),
         None => Pending::Clean,
     }
 }
@@ -158,6 +298,13 @@ mod tests {
         }
     }
 
+    fn failed(p: &Pending) -> &UpdateFailure {
+        match p {
+            Pending::Failed(f) => f,
+            other => panic!("not a failure: {other:?}"),
+        }
+    }
+
     #[test]
     fn a_pending_update_is_judged_by_version_result_and_age() {
         let now = parse_iso_ms("2026-11-14T10:10:00.000Z").unwrap();
@@ -165,35 +312,83 @@ mod tests {
         // Went in: the running version is the pending one (or newer).
         assert_eq!(judge_pending(&note("2026-11-14T09:00:00.000Z"), None, "0.31.0", now), Pending::Clean);
         assert_eq!(judge_pending(&note("2026-11-14T09:00:00.000Z"), None, "0.32.0", now), Pending::Clean);
-        // Young note, no result: probably still installing.
+        // Young note, no result: probably still installing (also 19 minutes in: Windows Installer may take long).
         assert_eq!(judge_pending(&note("2026-11-14T10:07:00.000Z"), None, "0.30.0", now), Pending::StillRunning);
+        assert_eq!(judge_pending(&note("2026-11-14T09:51:00.000Z"), None, "0.30.0", now), Pending::StillRunning);
         // Old note, no result: it failed without saying why.
-        assert_eq!(
-            judge_pending(&note("2026-11-14T10:00:00.000Z"), None, "0.30.0", now),
-            Pending::Failed("The update to 0.31.0 didn’t install. Try again, or install it from the release page.".into())
-        );
+        let old = judge_pending(&note("2026-11-14T09:30:00.000Z"), None, "0.30.0", now);
+        assert_eq!((failed(&old).code, failed(&old).vars["version"].as_str()), ("update.no_result", "0.31.0"));
         // A result is the helper's verdict, whatever the age.
-        let busy = json!({ "outcome": "busy" });
-        assert!(
-            matches!(judge_pending(&note("2026-11-14T10:09:00.000Z"), Some(&busy), "0.30.0", now), Pending::Failed(m) if m.contains("Another installation"))
-        );
+        let busy = json!({ "outcome": "busy", "code": 1618 });
+        let p = judge_pending(&note("2026-11-14T10:09:00.000Z"), Some(&busy), "0.30.0", now);
+        assert_eq!((failed(&p).code, failed(&p).vars["exitCode"].as_str()), ("update.msi_busy", "1618"));
+        assert!(failed(&p).message.contains("Another installation"));
         let odd = json!({ "outcome": "nonsense" });
-        assert!(
-            matches!(judge_pending(&note("2026-11-14T09:00:00.000Z"), Some(&odd), "0.30.0", now), Pending::Failed(m) if m.contains("didn’t install"))
-        );
+        let p = judge_pending(&note("2026-11-14T09:00:00.000Z"), Some(&odd), "0.30.0", now);
+        assert_eq!(failed(&p).code, "update.no_result");
         // A note from the future or without a usable time is not "recent".
         assert!(matches!(judge_pending(&note("2026-11-14T11:00:00.000Z"), None, "0.30.0", now), Pending::Failed(_)));
         assert!(matches!(judge_pending(&json!({ "version": "0.31.0" }), None, "0.30.0", now), Pending::Failed(_)));
         assert_eq!(judge_pending(&json!({ "nope": 1 }), None, "0.30.0", now), Pending::Clean);
     }
 
+    /// Every verdict of the helper and every finding of Finora has its own registered code, its own message, and the values
+    /// its text needs; the numbers are the ones of the Electron app.
     #[test]
-    fn every_outcome_has_its_own_message() {
-        for o in ["cancelled", "busy", "blocked", "not_closed", "checksum", "reboot", "failed"] {
-            assert!(msi_outcome_message(o, "1.2.3").contains("1.2.3"), "{o}");
+    fn every_outcome_has_its_own_code_and_message() {
+        let expect = [
+            ("cancelled", "update.msi_cancelled"),
+            ("busy", "update.msi_busy"),
+            ("blocked", "update.msi_blocked"),
+            ("failed", "update.msi_failed"),
+            ("not_closed", "update.not_closed"),
+            ("checksum", "update.install_checksum"),
+            ("reboot", "update.reboot"),
+            ("timeout", "update.msi_timeout"),
+            ("no_installer", "update.msi_failed"),
+        ];
+        for (outcome, code) in expect {
+            let result = json!({ "outcome": outcome, "code": 7 });
+            let f = failed_update("1.2.3", "1.0.0", Some(&result)).unwrap();
+            assert_eq!(f.code, code, "{outcome}");
+            assert!(f.message.contains("1.2.3"), "{outcome}");
+            assert_eq!((f.vars["version"].as_str(), f.vars["exitCode"].as_str()), ("1.2.3", "7"), "{outcome}");
         }
-        assert_eq!(failed_update_message("1.0.0", "1.0.0", None), None);
-        assert!(msi_outcome_message("cancelled", "1").contains("cancelled"));
+        // `ok` with the old version still running, and no (or unreadable) result.
+        let ok = json!({ "outcome": "ok", "code": 0 });
+        assert_eq!(failed_update("1.2.3", "1.0.0", Some(&ok)).unwrap().code, "update.version_unchanged");
+        assert_eq!(failed_update("1.2.3", "1.0.0", None).unwrap().code, "update.no_result");
+        assert_eq!(failed_update("1.2.3", "1.0.0", Some(&json!([1]))).unwrap().code, "update.no_result");
+        // Windows Installer did not run: the code is shown as a dash.
+        assert_eq!(update_failure(FailureKind::Failed, "1", -1).vars["exitCode"], "–");
+        // The version that runs is the truth.
+        assert_eq!(failed_update("1.0.0", "1.0.0", None), None);
+        assert_eq!(failed_update("1.0.0", "1.0.1", Some(&ok)), None);
+    }
+
+    #[test]
+    fn checks_and_downloads_that_stop_have_their_own_code() {
+        assert_eq!(check_failed().code, "update.check_failed");
+        let http = http_failure(503);
+        assert_eq!((http.code, http.vars["status"].as_str()), ("update.http", "503"));
+        let status = download_failure(DownloadError::Status(404)).unwrap();
+        assert_eq!((status.code, status.vars["status"].as_str()), ("update.download_status", "404"));
+        assert_eq!(download_failure(DownloadError::Checksum).unwrap().code, "update.download_checksum");
+        for e in [DownloadError::Network, DownloadError::TooLarge, DownloadError::Io] {
+            assert_eq!(download_failure(e).unwrap().code, "update.download_stopped", "{e:?}");
+        }
+        // Stopped by the person: no error.
+        assert_eq!(download_failure(DownloadError::Cancelled), None);
+    }
+
+    #[test]
+    fn the_window_shows_a_code_for_each_of_its_outcomes() {
+        let names: Vec<&str> = WINDOW_OUTCOMES.iter().map(|k| k.as_str()).collect();
+        assert_eq!(names, ["cancelled", "busy", "blocked", "failed", "not_closed", "checksum", "timeout", "no_installer"]);
+        // The names are what the helper writes: each one reads back to its own kind.
+        for kind in WINDOW_OUTCOMES {
+            assert_eq!(FailureKind::from_outcome(kind.as_str()), Some(kind));
+        }
     }
 
     struct Fake {

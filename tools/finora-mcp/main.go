@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 divemost
 //
-// kasboek-mcp: the Model Context Protocol server for Kasboek, for Claude Desktop, Claude Code or
+// finora-mcp: the Model Context Protocol server for Finora, for Claude Desktop, Claude Code or
 // any MCP client.
 //
 // It is a small console program on purpose: MCP clients talk to servers over stdin/stdout, and a
-// windowed Electron app on Windows has no usable stdin. It holds no keys and opens no database.
-// Every tool call is forwarded to the running, unlocked Kasboek app over a local channel (a named
+// windowed desktop app on Windows has no usable stdin. It holds no keys and opens no database.
+// Every tool call is forwarded to the running, unlocked Finora app over a local channel (a named
 // pipe on Windows, a Unix socket elsewhere), where it is validated, and where changes wait for the
 // person's approval.
 package main
@@ -50,14 +50,14 @@ type server struct {
 
 var supportedVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
-const instructions = "Kasboek is the person's private budget. Amounts are integer cents (negative = money out). " +
-	"Changes need the person's approval inside the Kasboek app; if they decline, accept it."
+const instructions = "Finora is the person's private budget. Amounts are integer cents (negative = money out). " +
+	"Changes need the person's approval inside the Finora app; if they decline, accept it."
 
 func (s *server) send(v any) {
 	s.outMu.Lock()
 	defer s.outMu.Unlock()
 	if err := s.out.Encode(v); err != nil {
-		fmt.Fprintln(os.Stderr, "kasboek-mcp: write:", err)
+		fmt.Fprintln(os.Stderr, "finora-mcp: write:", err)
 	}
 }
 
@@ -69,10 +69,10 @@ func (s *server) fail(id json.RawMessage, code int, msg string) {
 	s.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": rpcError{code, msg}})
 }
 
-// statusTool is offered when Kasboek can't be reached, so the person learns why there are no tools.
+// statusTool is offered when Finora can't be reached, so the person learns why there are no tools.
 var statusTool = map[string]any{
-	"name":        "kasboek_status",
-	"description": "Explains how to connect to Kasboek. Call it if the other Kasboek tools are missing.",
+	"name":        "finora_status",
+	"description": "Explains how to connect to Finora. Call it if the other Finora tools are missing.",
 	"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
 	"annotations": map[string]any{"readOnlyHint": true},
 }
@@ -87,7 +87,7 @@ func (s *server) toolList() []any {
 	for _, t := range tools {
 		desc := t.Description
 		if t.Mutates {
-			desc += " (Asks the person to approve in Kasboek.)"
+			desc += " (Asks the person to approve in Finora.)"
 		}
 		out = append(out, map[string]any{
 			"name":        t.Name,
@@ -107,7 +107,7 @@ func (s *server) setConnected(c bool) (changed bool) {
 	return changed
 }
 
-// watch tells the client when Kasboek becomes reachable (or stops being), so it refreshes the tools.
+// watch tells the client when Finora becomes reachable (or stops being), so it refreshes the tools.
 func (s *server) watch() {
 	for {
 		time.Sleep(5 * time.Second)
@@ -145,7 +145,7 @@ func (s *server) handle(m rpcMessage) {
 		s.reply(m.ID, map[string]any{
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
-			"serverInfo":      map[string]any{"name": "kasboek", "version": version},
+			"serverInfo":      map[string]any{"name": "finora", "version": version},
 			"instructions":    instructions,
 		})
 	case "notifications/initialized":
@@ -170,10 +170,10 @@ func (s *server) handle(m rpcMessage) {
 			s.fail(m.ID, -32602, "invalid params")
 			return
 		}
-		if p.Name == "kasboek_status" {
+		if p.Name == "finora_status" {
 			_, err := s.bridge.list()
 			if err == nil {
-				s.reply(m.ID, text("Kasboek is open, unlocked and connected.", false))
+				s.reply(m.ID, text("Finora is open, unlocked and connected.", false))
 			} else {
 				s.reply(m.ID, text(err.Error(), false))
 			}
@@ -195,39 +195,49 @@ func (s *server) handle(m rpcMessage) {
 	}
 }
 
-// defaultDataDir mirrors Electron's userData folder for the app name "Kasboek".
+// defaultDataDir is the folder named "Finora" in the application-data folder of the system (kb-service paths.rs).
 func defaultDataDir() string {
 	home, _ := os.UserHomeDir()
 	switch runtime.GOOS {
 	case "windows":
 		if d := os.Getenv("APPDATA"); d != "" {
-			return filepath.Join(d, "Kasboek")
+			return filepath.Join(d, "Finora")
 		}
-		return filepath.Join(home, "AppData", "Roaming", "Kasboek")
+		return filepath.Join(home, "AppData", "Roaming", "Finora")
 	case "darwin":
-		return filepath.Join(home, "Library", "Application Support", "Kasboek")
+		return filepath.Join(home, "Library", "Application Support", "Finora")
 	default:
 		if d := os.Getenv("XDG_CONFIG_HOME"); d != "" {
-			return filepath.Join(d, "Kasboek")
+			return filepath.Join(d, "Finora")
 		}
-		return filepath.Join(home, ".config", "Kasboek")
+		return filepath.Join(home, ".config", "Finora")
 	}
 }
 
+// runApply is --apply-update: the update, with a failure (or panic) written to helper.log next to the plan.
+func runApply(planPath string) error {
+	return applyAndLog(planPath, applyUpdate)
+}
+
 func main() {
-	dataDir := flag.String("data-dir", "", "Kasboek's data folder (default: the standard location for this OS)")
+	dataDir := flag.String("data-dir", "", "Finora's data folder (default: the standard location for this OS)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
-	cleanup := flag.Bool("uninstall-cleanup", false, "used by the uninstaller: remove Kasboek from the Claude apps' settings and delete caches")
-	removeData := flag.Bool("remove-data", false, "with --uninstall-cleanup: also delete Kasboek's data folder")
-	apply := flag.String("apply-update", "", "used by Kasboek's updater (Windows): install the update described by this plan file, then open Kasboek again")
+	cleanup := flag.Bool("uninstall-cleanup", false, "used by the uninstaller: remove Finora from the Claude apps' settings and delete caches")
+	removeData := flag.Bool("remove-data", false, "with --uninstall-cleanup: also delete Finora's data folder")
+	apply := flag.String("apply-update", "", "used by Finora's updater (Windows): install the update described by this plan file, then open Finora again")
+	closeBridges := flag.String("close-bridges", "", "used by the Windows installer: end the finora-mcp programs that run from this install folder, so the update can replace them")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
 		return
 	}
+	if *closeBridges != "" {
+		closeBridgesFlag(*closeBridges)
+		return
+	}
 	if *apply != "" {
-		if err := applyUpdate(*apply); err != nil {
-			fmt.Fprintln(os.Stderr, "kasboek-mcp:", err)
+		if err := runApply(*apply); err != nil {
+			fmt.Fprintln(os.Stderr, "finora-mcp:", err)
 			os.Exit(1)
 		}
 		return

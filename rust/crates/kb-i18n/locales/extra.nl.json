@@ -61,7 +61,10 @@
     "about": {
       "notices": "Licenties van derden",
       "noticesHint": "De licenties van de bibliotheken die in Finora zitten.",
-      "noticesFailed": "De licenties konden niet worden geopend."
+      "noticesFailed": "De licenties konden niet worden geopend.",
+      "updateAvailable": "Versie {{version}} is beschikbaar.",
+      "updateIdle": "Zoek op GitHub naar een nieuwere versie. Er wordt niets over je gegevens verstuurd.",
+      "updateLog": "Updatelog"
     }
   },
   "nav": {
@@ -158,7 +161,8 @@
     "move_newer": "Dit bestand is gemaakt met een nieuwere versie van Kasboek dan deze app kan lezen. Werk deze app bij of maak een nieuwe export in Kasboek en probeer het opnieuw.",
     "move_too_costly": "Dit bestand vraagt meer geheugen of tijd om te openen dan deze app toestaat, daarom is het niet geopend.",
     "move_weak_password": "Dat wachtwoord voldoet niet aan de huidige eisen: minstens 12 tekens, drie soorten tekens, en geen veelgebruikt of voorspelbaar wachtwoord. Kies een nieuw wachtwoord.",
-    "move_needs_new_password": "Je hebt dit bestand geopend met de herstelsleutel, kies daarom een nieuw wachtwoord voor deze computer."
+    "move_needs_new_password": "Je hebt dit bestand geopend met de herstelsleutel, kies daarom een nieuw wachtwoord voor deze computer.",
+    "update_relaunch_failed": "De nieuwe versie is geplaatst, maar kon niet worden gestart. Start de app zelf opnieuw."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"

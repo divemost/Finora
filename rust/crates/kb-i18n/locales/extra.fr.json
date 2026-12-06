@@ -61,7 +61,10 @@
     "about": {
       "notices": "Mentions des tiers",
       "noticesHint": "Les licences des bibliothèques que contient Finora.",
-      "noticesFailed": "Impossible d’ouvrir les mentions."
+      "noticesFailed": "Impossible d’ouvrir les mentions.",
+      "updateAvailable": "La version {{version}} est disponible.",
+      "updateIdle": "Cherchez une version plus récente sur GitHub. Rien sur vos données n’est envoyé.",
+      "updateLog": "Journal de mise à jour"
     }
   },
   "nav": {
@@ -158,7 +161,8 @@
     "move_newer": "Ce fichier a été créé par une version de Kasboek plus récente que celle que cette application peut lire. Mettez cette application à jour ou faites un nouvel export dans Kasboek, puis réessayez.",
     "move_too_costly": "L’ouverture de ce fichier demande plus de mémoire ou de temps que cette application ne le permet ; il n’a donc pas été ouvert.",
     "move_weak_password": "Ce mot de passe ne respecte pas les exigences actuelles : au moins 12 caractères, trois types de caractères, et pas de mot de passe courant ou prévisible. Choisissez-en un nouveau.",
-    "move_needs_new_password": "Vous avez ouvert ce fichier avec sa clé de récupération ; choisissez donc un nouveau mot de passe pour cet ordinateur."
+    "move_needs_new_password": "Vous avez ouvert ce fichier avec sa clé de récupération ; choisissez donc un nouveau mot de passe pour cet ordinateur.",
+    "update_relaunch_failed": "La nouvelle version a été mise en place, mais n’a pas pu être démarrée. Relancez l’application vous-même."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"

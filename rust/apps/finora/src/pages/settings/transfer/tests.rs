@@ -405,7 +405,7 @@ fn the_tips_switch_is_a_preference_and_hidden_tips_come_back() {
 }
 
 #[test]
-fn about_shows_the_version_the_data_folder_and_an_update_row_that_waits() {
+fn about_shows_the_version_the_data_folder_and_an_update_row_ready_to_check() {
     crate::testkit::run(|| {
         let h = Harness::new("light", "en", vec![]);
         h.open();
@@ -413,7 +413,9 @@ fn about_shows_the_version_the_data_folder_and_an_update_row_that_waits() {
         let version = h.call("app.info", json!({}))["version"].as_str().unwrap().to_owned();
         assert_eq!(a.get_version(), h.ctl.cat.tv("settings.version", &[("version", &format!("{version} (native)"))]));
         assert_eq!(a.get_data_dir(), path_text(&h.dir.path().join("data")));
-        assert_eq!(a.get_update_hint(), h.ctl.cat.tv("native.opNotPorted", &[("op", "update.check")]));
+        hook::pump();
+        assert_eq!(a.get_update_hint(), h.ctl.cat.t("native.about.updateIdle"));
+        assert!(a.get_update_can_check() && a.get_update_action().is_empty());
         // The notices open through the desktop (no notices file sits next to the test program: the web page opens).
         a.invoke_open_notices();
         assert!(matches!(h.desktop.calls().as_slice(), [DesktopCall::OpenUrl(u)] if u.starts_with("https://")), "{:?}", h.desktop.calls());
