@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"finora.app/finora-mcp/updsig"
 )
 
 type fakePlatform struct {
@@ -160,6 +162,33 @@ func testTiming(slept *[]time.Duration) timing {
 	return t
 }
 
+// signPlan gives the plan a manifest that lists its msi and is signed with the TEST-ONLY key, which the helper trusts for the
+// duration of the test.
+func signPlan(t *testing.T, pl *updatePlan) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("updsig", "testdata", "TEST-ONLY.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := updsig.ParsePrivateKey(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	size := int64(len("not really an installer"))
+	if st, err := os.Stat(pl.MSI); err == nil {
+		size = st.Size()
+	}
+	m := updsig.Manifest{Version: pl.ToVersion, Files: []updsig.File{{Name: baseName(pl.MSI), Size: size, SHA256: strings.ToLower(pl.SHA256)}}}
+	sig, err := updsig.SignManifest(key, []byte(m.Format()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl.Manifest, pl.Signature = m.Format(), string(sig)
+	old := planKeys
+	planKeys = func() ([]updsig.Key, error) { return []updsig.Key{key.Public()}, nil }
+	t.Cleanup(func() { planKeys = old })
+}
+
 // A plan with a real msi file (any bytes) next to it in a folder with a space and an accent.
 func testPlan(t *testing.T) updatePlan {
 	dir := filepath.Join(t.TempDir(), "Jérôme Dupont", "updates")
@@ -179,7 +208,8 @@ func testPlan(t *testing.T) updatePlan {
 	if err := os.Mkdir(filepath.Join(dir, "resources"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	pl := updatePlan{V: 1, PID: 4242, Exe: exe, Args: []string{}, MSI: msi, SHA256: hex.EncodeToString(sum[:]), Log: filepath.Join(dir, "install.log"), Result: filepath.Join(dir, "result.json"), ToVersion: "1.2.0"}
+	pl := updatePlan{V: planVersion, PID: 4242, Exe: exe, Args: []string{}, MSI: msi, SHA256: hex.EncodeToString(sum[:]), Log: filepath.Join(dir, "install.log"), Result: filepath.Join(dir, "result.json"), ToVersion: "1.2.0"}
+	signPlan(t, &pl)
 	pl.Texts.Failed, pl.Texts.Cancelled, pl.Texts.NotClosed = "failed text", "cancelled text", "not closed text"
 	pl.Codes = map[string]string{"cancelled": "UPD-018", "busy": "UPD-019", "blocked": "UPD-020", "failed": "UPD-024", "not_closed": "UPD-021", "checksum": "UPD-022", "timeout": "UPD-025", "no_installer": "UPD-024"}
 	return pl
@@ -587,7 +617,7 @@ func TestValidatePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := map[string]func(p *updatePlan){
-		"version":     func(p *updatePlan) { p.V = 2 },
+		"version":     func(p *updatePlan) { p.V = 1 },
 		"pid":         func(p *updatePlan) { p.PID = 0 },
 		"checksum":    func(p *updatePlan) { p.SHA256 = "abc" },
 		"relative":    func(p *updatePlan) { p.Log = "install.log" },

@@ -77,6 +77,9 @@ struct Found {
     /// The size and SHA-256 of the signed manifest's line for the file: the only ones that are believed.
     size: u64,
     sha256: String,
+    /// The signed manifest and its signature, as the release has them: the Windows helper checks them again (plan v2).
+    manifest: String,
+    signature: String,
 }
 
 #[derive(Default)]
@@ -451,9 +454,16 @@ fn manifest_file(ctx: &JobCtx, asset: &Asset, max: usize) -> Result<Vec<u8>, Sto
     }
 }
 
+/// A manifest that verified, with the exact texts it was read from.
+struct Signed {
+    manifest: Manifest,
+    text: String,
+    signature: String,
+}
+
 /// The release's signed manifest, verified against the trusted keys and bound to this release (its version is the tag's and is
 /// newer than this program's). Nothing of an unverified release is offered: every failure here ends the check as an error.
-fn signed_manifest(ctx: &JobCtx, st: &UpdateState, release: &Release, tag_version: &str) -> Result<Manifest, Stopped> {
+fn signed_manifest(ctx: &JobCtx, st: &UpdateState, release: &Release, tag_version: &str) -> Result<Signed, Stopped> {
     let say = |e: SignatureError| Stopped::Say(signature_failure(&e));
     let find = |name: &str| release.assets.iter().find(|a| a.name == name);
     let (Some(manifest), Some(signature)) = (find(MANIFEST_ASSET), find(SIGNATURE_ASSET)) else {
@@ -464,7 +474,12 @@ fn signed_manifest(ctx: &JobCtx, st: &UpdateState, release: &Release, tag_versio
     let sig = manifest_file(ctx, signature, MAX_SIGNATURE_BYTES)?;
     let verified = verify(&keys, &text, &sig).map_err(say)?;
     bind_release(&verified, tag_version, &st.current).map_err(say)?;
-    Ok(verified)
+    // Both verified as text (ASCII, lines of LF), so these conversions do not lose anything.
+    Ok(Signed {
+        manifest: verified,
+        text: String::from_utf8_lossy(&text).into_owned(),
+        signature: String::from_utf8_lossy(&sig).into_owned(),
+    })
 }
 
 /// The latest release: `None` when the project has none (404).
@@ -547,15 +562,22 @@ fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailur
         let patch = merged(json!({ "state": "none", "latest": latest, "lastCheckedAt": last_checked }), failure_fields(None, None));
         return Ok(set(ctx, st, patch));
     };
-    let manifest = signed_manifest(ctx, st, r, r.version().unwrap_or_default())?;
+    let signed = signed_manifest(ctx, st, r, r.version().unwrap_or_default())?;
     let kind = kind_here(ctx).map_err(cancelled)?;
     let candidate = kind.and_then(|k| pick_asset(&r.assets, |a| a.name.as_str(), k, std::env::consts::ARCH));
     // A file name ends up on disk and in the Windows update plan: refuse anything but plain names.
     let found = match candidate.filter(|a| safe_asset_name(&a.name) && allowed_download(&a.url)) {
         Some(a) => {
-            let entry =
-                bind(&manifest, r.version().unwrap_or_default(), &st.current, &a.name).map_err(|e| Stopped::Say(signature_failure(&e)))?;
-            Some(Found { name: a.name.clone(), url: a.url.clone(), size: entry.size, sha256: entry.sha256.clone() })
+            let entry = bind(&signed.manifest, r.version().unwrap_or_default(), &st.current, &a.name)
+                .map_err(|e| Stopped::Say(signature_failure(&e)))?;
+            Some(Found {
+                name: a.name.clone(),
+                url: a.url.clone(),
+                size: entry.size,
+                sha256: entry.sha256.clone(),
+                manifest: signed.text.clone(),
+                signature: signed.signature.clone(),
+            })
         }
         None => None,
     };
@@ -845,6 +867,9 @@ struct HelperJob<'a> {
     last_dir: &'a Path,
     msi: &'a Path,
     sha256: &'a str,
+    /// The signed manifest and its signature for the plan.
+    manifest: &'a str,
+    signature: &'a str,
     /// This program and its process id: the helper waits for the process to end, then starts the program again.
     exe: &'a Path,
     pid: u32,
@@ -909,6 +934,8 @@ fn run_helper(j: &HelperJob<'_>) -> Result<(), AppError> {
         args: Vec::new(),
         msi: &text_of(j.msi),
         sha256: j.sha256,
+        manifest: j.manifest,
+        signature: j.signature,
         log: &text_of(&log),
         result: &text_of(&result),
         updates_dir: &text_of(j.dir),
@@ -967,6 +994,8 @@ fn start_helper(ctx: &JobCtx, st: &UpdateState, msi: &Path, found: &Found, to_ve
         last_dir: &st.last_dir(),
         msi,
         sha256: &found.sha256,
+        manifest: &found.manifest,
+        signature: &found.signature,
         exe: &exe,
         pid: std::process::id(),
         to_version,
@@ -1112,6 +1141,9 @@ mod tests {
         Rig { _root: root, dir, last, helper, exe, msi }
     }
 
+    const MANIFEST_TEXT: &str = "finora-update 1\nversion 0.31.0\n";
+    const SIGNATURE_TEXT: &str = "untrusted comment: x\nsignature line\ntrusted comment: y\nglobal line\n";
+
     fn job<'a>(r: &'a Rig, exec: &'a dyn Exec) -> HelperJob<'a> {
         HelperJob {
             exec,
@@ -1120,6 +1152,8 @@ mod tests {
             last_dir: &r.last,
             msi: &r.msi,
             sha256: "AB12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12",
+            manifest: MANIFEST_TEXT,
+            signature: SIGNATURE_TEXT,
             exe: &r.exe,
             pid: 4242,
             to_version: "0.31.0",
@@ -1172,8 +1206,10 @@ mod tests {
         let plan: Value = serde_json::from_slice(&std::fs::read(r.dir.join("apply.json")).unwrap()).unwrap();
         assert_eq!(
             (plan["v"].as_u64(), plan["pid"].as_u64(), plan["toVersion"].as_str(), plan["theme"].as_str()),
-            (Some(1), Some(4242), Some("0.31.0"), Some("dark"))
+            (Some(2), Some(4242), Some("0.31.0"), Some("dark"))
         );
+        // Plan v2 carries the exact manifest and signature text, for the helper to check against its own keys.
+        assert_eq!((plan["manifest"].as_str(), plan["signature"].as_str()), (Some(MANIFEST_TEXT), Some(SIGNATURE_TEXT)));
         assert_eq!(plan["msi"].as_str(), Some(r.msi.to_string_lossy().as_ref()));
         assert_eq!(plan["exe"].as_str(), Some(r.exe.to_string_lossy().as_ref()));
         assert_eq!(plan["sha256"].as_str(), Some("ab12".repeat(16).as_str()));
