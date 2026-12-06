@@ -67,6 +67,19 @@ export function firstDifference(a: unknown, b: unknown, path = ''): string | nul
   return `${path}: TS ${JSON.stringify(a)?.slice(0, 300)} <> Rust ${JSON.stringify(b)?.slice(0, 300)}`
 }
 
+/**
+ * The update status of this app tells what went wrong with a public code (`errorCode`, `errorVars`, `logDir`) and keeps its English
+ * message for the log only; the TypeScript copy of the updater here is the one from before those fields, so they are not compared
+ * (the Rust tests of `kb-service` check them).
+ */
+function withoutUpdateErrorFields(results: Outcome['results'], scenario: Scenario): void {
+  results.forEach((r, i) => {
+    const data = (r as { data?: unknown }).data
+    if (!scenario.steps[i]?.op.startsWith('update.') || !data || typeof data !== 'object') return
+    for (const k of ['error', 'errorCode', 'errorVars', 'logDir']) delete (data as Record<string, unknown>)[k]
+  })
+}
+
 /** Runs a scenario on both sides and fails with the first difference; returns the TypeScript outcome. */
 export function comparer(state: MockState, tmpDir: string) {
   return async function compare(scenario: Scenario, stepNames = true): Promise<Outcome & { rustMs: number; tsMs: number }> {
@@ -80,6 +93,8 @@ export function comparer(state: MockState, tmpDir: string) {
     const tsMs = performance.now() - tsStart
     expect(rust.results.length).toBe(ts.results.length)
     levelTokenEstimates(ts.results, rust.results)
+    withoutUpdateErrorFields(ts.results, scenario)
+    withoutUpdateErrorFields(rust.results, scenario)
     ts.results.forEach((r, i) => {
       const d = firstDifference(canonical(r), canonical(rust.results[i]))
       if (d) {

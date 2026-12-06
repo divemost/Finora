@@ -13,7 +13,8 @@ const VARIANTS: [string, string][] = [
 function swap(text: string, forward: boolean): string {
   let out = text
   for (const [finora, old] of VARIANTS) out = out.split(forward ? finora : old).join(forward ? old : finora)
-  return out
+  // The repository: GitHub spells it `divemost/Finora` here and `divemost/kasboek` for the old app.
+  return forward ? out.split('divemost/Kasboek').join('divemost/kasboek') : out.split('divemost/finora').join('divemost/Finora')
 }
 
 function map<T>(value: T, forward: boolean): T {
