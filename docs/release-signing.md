@@ -1,0 +1,74 @@
+# Signed releases: keys, rotation and checking by hand
+
+Every release carries a signed manifest. The app and its update helper install only files whose SHA-256 and size come from a manifest that verifies against the public keys built into them. GitHub's own file hashes and `SHA256SUMS.txt` are not believed by the app (whoever can upload release files controls both); `SHA256SUMS.txt` stays for people who check by hand.
+
+## What a release contains
+
+| File | What it is |
+|---|---|
+| `finora-update.txt` | the manifest: the product, the version, and the name, size and SHA-256 of every installer |
+| `finora-update.txt.minisig` | its signature (minisign file format, legacy `Ed` algorithm: Ed25519 over the raw manifest) |
+| `SHA256SUMS.txt` | for checking by hand; the app ignores it |
+| the installers | the files the manifest lists |
+
+The manifest is plain ASCII with LF line endings, at most 64 KiB:
+
+```
+finora-update 1
+version 0.31.0
+file <64 lowercase hex> <size, 1..=512 MiB> <name>
+```
+
+The app refuses an update unless the signature verifies, the manifest's version is the release tag without its `v` and is newer than the running version, and the installer it picked is listed. A failure ends the check with an error (UPD-033 no manifest or signature, UPD-034 the signature or the manifest is not valid, UPD-035 the manifest is not about this release); no update is offered. The Windows helper checks the same manifest again, with its own copy of the keys, before it installs anything.
+
+## The keys
+
+- Two Ed25519 key pairs, each with a random 8-byte key id: the **primary** (its private half is the GitHub secret) and the **backup** (offline only, never on GitHub, used for emergency rotation).
+- The public halves are the two lines of `tools/finora-mcp/updsig/keys.txt` (primary first). The Go helper embeds that file and the Rust app includes it, so they cannot drift apart. Tests in both languages fail if it holds anything but 0 or 2 different keys or the TEST-ONLY key of `tools/finora-mcp/updsig/testdata/`, and a build with `FINORA_DIST=1` fails unless it holds exactly 2.
+- With no keys in `keys.txt` every update check ends in UPD-034 ("no trusted key"). That is the state of the repository until the owner adds the keys.
+- `finora-sign sign` refuses a private key whose public key is not in `keys.txt`, so a wrong secret fails before anything is published.
+
+## Owner checklist (once)
+
+1. On your own machine, run `go run ./cmd/finora-sign keygen -out primary.key` and again with `-out backup.key` (from `tools/finora-mcp`). Each writes a private key file (mode 0600) and a `.pub` file, and prints the key id and the public key line (`RW...`).
+2. Back up both private key files offline: a password manager entry, plus a USB stick or a paper copy. Write down both key ids. Then `shred -u primary.key backup.key` on the machine. Never put a private key in the repository, a chat or an issue.
+3. Put the two public key lines (primary first, then backup) into `tools/finora-mcp/updsig/keys.txt` after the comments, in one commit (the agents never need a private key). `go test ./...` in `tools/finora-mcp` and `cargo test -p kb-update` must pass.
+4. GitHub, Finora repository, Settings, Environments: create `release`, add yourself as required reviewer, allow deployments from tags `v*` only. Add the secret `FINORA_UPDATE_SIGNING_KEY` to that environment, with the content of `primary.key` only (not the backup).
+5. Add a tag ruleset for `v*` (admins only). Require approval for workflows from fork pull requests. Set the default `GITHUB_TOKEN` permission to read-only.
+6. Do the same for Kasboek with a separate key pair (`KASBOEK_UPDATE_SIGNING_KEY`, its own `release` environment); a shared key would let a leak from either repository sign for both.
+7. Once a year, check that the offline backups can still be read.
+
+## Releasing
+
+The release workflow (see `CLAUDE.md`, section Releases) builds without secrets, signs in a separate job that holds the key but has no write token, verifies every file against the built-in keys, and only then publishes from a third job that has the write token but no key. Never publish a release without the manifest and its signature.
+
+## Rotation and revocation
+
+There is no online revocation.
+
+- **Primary lost or compromised:** put the backup into the secret `FINORA_UPDATE_SIGNING_KEY`, make a new backup pair, and ship a release signed with the old backup whose `keys.txt` is `[old backup, new backup]` (the old backup is now the primary). Installs that have not taken that update still trust the old primary, so ship fast.
+- **Backup lost or suspected:** generate a new pair, ship a release whose `keys.txt` is `[primary, new backup]`.
+- **Both lost:** nothing can sign for existing installs; people must reinstall by hand from the releases page.
+
+## Checking a release by hand
+
+With `finora-sign` (from `tools/finora-mcp`, built or `go run ./cmd/finora-sign`), in a folder with all release files, using the public keys of this repository:
+
+```
+finora-sign verify -manifest finora-update.txt -sig finora-update.txt.minisig -dir .
+```
+
+It prints `ok` only if the signature verifies against `keys.txt` as built into that `finora-sign`, and every file the manifest lists is there with the listed size and SHA-256. For another key list, pass `-pub <file>` with the public key lines.
+
+With stock `minisign` (the signature is in the legacy format it still reads), put the primary public key line in `finora.pub` (a file with the line `untrusted comment: finora` and then the `RW...` line) and run:
+
+```
+minisign -V -p finora.pub -m finora-update.txt -x finora-update.txt.minisig
+sha256sum -c SHA256SUMS.txt
+```
+
+Compare the key id it prints with the one you wrote down. `sha256sum -c` alone proves nothing about who made the files; only the signature does.
+
+## Limits
+
+This is not Authenticode or notarization: SmartScreen and Gatekeeper warnings stay. CI signing defeats swapped release files, leaked tokens with `contents: write` and other compromised workflows. It does not defeat a compromised owner account or a malicious build dependency, which produce signed bad releases. An attacker who withholds updates cannot be detected. Signing offline by the owner would be a stronger option later: same format, no change in the app.
