@@ -100,7 +100,7 @@ fn recovery_key_complete(typed: &str) -> bool {
 }
 
 /// The texts of the items an import left out, for the notice.
-fn reset_notice(cat: &kb_i18n::Catalog, reset: &Value) -> Option<String> {
+pub(crate) fn reset_notice(cat: &kb_i18n::Catalog, reset: &Value) -> Option<String> {
     let items: Vec<String> = reset.as_array()?.iter().filter_map(Value::as_str).map(|r| cat.t(&format!("transfer.reset.{r}"))).collect();
     (!items.is_empty()).then(|| cat.tv("transfer.resetNotice", &[("items", &items.join(", "))]))
 }

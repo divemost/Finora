@@ -134,6 +134,8 @@ pub struct CoreOptions {
     pub mcp: Arc<McpSetup>,
     /// Told about every operation that answers with an error (the app writes its log there); nothing by default.
     pub op_log: Arc<dyn OpLog>,
+    /// Where Kasboek keeps its data on this computer. Only `native` looks it up, so that a test never sees a real one.
+    pub legacy_dir: Option<PathBuf>,
     /// The version of the program: only the app knows it (this crate's own is not it). It is the version of `app.info`, the
     /// updater, the files the app exports and the problem report.
     pub version: &'static str,
@@ -146,6 +148,7 @@ impl CoreOptions {
         options.seal = kb_oseal::select_os_seal_for(&options.data_dir);
         options.http = Arc::new(UreqHttp::new());
         options.mcp = Arc::new(McpSetup::real(options.data_dir.clone()));
+        options.legacy_dir = crate::paths::legacy_dir();
         options
     }
 
@@ -154,6 +157,7 @@ impl CoreOptions {
             mcp: Arc::new(McpSetup::isolated(data_dir.clone())),
             op_log: Arc::new(NoOpLog),
             version: env!("CARGO_PKG_VERSION"),
+            legacy_dir: None,
             data_dir,
             seal: Box::new(Unsupported),
             device: Box::new(NoDevice),
@@ -190,6 +194,7 @@ pub struct CoreService {
     http: Arc<dyn Http>,
     mcp: Arc<McpSetup>,
     op_log: Arc<dyn OpLog>,
+    legacy_dir: Option<PathBuf>,
     worker: Mutex<Option<JoinHandle<()>>>,
     // Dropping this stops the idle timer thread (`shutdown` drops it too).
     ticker: Mutex<Option<Sender<()>>>,
@@ -249,6 +254,7 @@ impl CoreService {
             pdf_reader,
             mcp,
             op_log,
+            legacy_dir,
             version,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
@@ -378,6 +384,7 @@ impl CoreService {
             http,
             mcp,
             op_log,
+            legacy_dir,
             worker: Mutex::new(Some(worker)),
             ticker: Mutex::new(Some(stop_tx)),
             _temp: temp,
@@ -488,7 +495,9 @@ impl CoreService {
                 .with_update(self.update.clone())
                 .with_chat(self.chat.clone())
                 .with_jobs(self.jobs.clone())
-                .with_mcp(self.mcp.clone());
+                .with_mcp(self.mcp.clone())
+                .with_prefs(self.prefs.clone())
+                .with_legacy(self.legacy_dir.clone());
         let (reply, answer) = channel();
         let name = op.to_owned();
         let listeners = self.listeners.clone();
@@ -715,6 +724,20 @@ impl Worker {
     /// handle on whatever the session holds afterwards. Nothing else touches the database meanwhile: this runs on the worker.
     /// `own` is the calling job's flag, which stays set.
     pub fn replace_database<R>(&mut self, own: &crate::Cancel, f: impl FnOnce(&mut Session<SqliteStore>) -> R) -> Result<R, AppError> {
+        match self.replace_database_keeping_result(own, f) {
+            (result, None) => Ok(result),
+            (_, Some(e)) => Err(e),
+        }
+    }
+
+    /// `replace_database`, but the answer of `f` is kept when the core's own handle could not be opened on the new database
+    /// afterwards (the second part): by then `f` may have replaced the data, and the caller must still hear that. The app is
+    /// locked in that case.
+    pub fn replace_database_keeping_result<R>(
+        &mut self,
+        own: &crate::Cancel,
+        f: impl FnOnce(&mut Session<SqliteStore>) -> R,
+    ) -> (R, Option<AppError>) {
         self.jobs.cancel_all_except(own);
         let was_unlocked = self.session.is_unlocked();
         self.close_core();
@@ -726,10 +749,8 @@ impl Worker {
                     self.listeners.emit(AppEvent::Locked { reason: "user".into() });
                 }
                 crate::ops::clear_picked(&self.session.paths().data_dir);
-                // A new account: no wrong tries yet, and the next start's Lock screen is drawn from this one.
-                self.attempts = Attempts { failed: 0, last_failed_at: None };
-                self.remember_auth();
-                Ok(result)
+                self.settle_new_account();
+                (result, None)
             }
             Err(e) => {
                 // The database could not be opened a second time: do not stay unlocked half way.
@@ -739,7 +760,7 @@ impl Worker {
                     self.listeners.emit(AppEvent::Locked { reason: "user".into() });
                 }
                 crate::ops::clear_picked(&self.session.paths().data_dir);
-                Err(e)
+                (result, Some(e))
             }
         }
     }
@@ -907,6 +928,10 @@ impl Worker {
         if self.core.is_unlocked() {
             return Ok(());
         }
+        #[cfg(test)]
+        if crate::ops::fail_reopen_in(&self.session.paths().data_dir) {
+            return Err(AppError::failed());
+        }
         let (_, _, vault) = self.session.secrets().map_err(|e| AppError::new(&e.code, e.message))?;
         let key = DbKey::from_hex(&vault.db_key)?;
         // The session migrated the file while it opened it.
@@ -914,6 +939,13 @@ impl Worker {
         self.core.set_store(Some(store));
         self.core.set_unlocked(true);
         Ok(())
+    }
+
+    /// A new account is in place: no wrong tries yet, and the next start's Lock screen is drawn from this one. For a caller of
+    /// [`Worker::replace_database_keeping_result`] whose replacement worked but whose reopen did not (the app is locked then).
+    pub fn settle_new_account(&mut self) {
+        self.attempts = Attempts { failed: 0, last_failed_at: None };
+        self.remember_auth();
     }
 
     /// The facts the Lock screen of the next start is drawn from (`lastAuth` in prefs.json).

@@ -754,29 +754,33 @@ fn with_sql(file: &Path, sql: &str) -> impl FnOnce(&mut kb_crypto::transfer::Tra
 }
 
 #[test]
-fn a_hostile_key_derivation_cost_is_refused_unless_the_recovery_key_opens_it() {
+fn a_hostile_key_derivation_cost_in_any_slot_is_refused_at_the_pick_before_any_key_is_derived() {
     use kb_crypto::slot::{Kdf, Slot};
     let out = tempfile::tempdir().unwrap();
     let file = out.path().join("a.finora");
     let a = rig(PASSWORD_A, vec![Some(file.clone())]);
     a.account("Checking");
     export(&a, &file);
-    let hostile = out.path().join("hostile.finora");
-    tampered(&file, &hostile, |input, _| {
-        let sealed = input.recovery_slot.sealed.clone();
-        input.password_slot =
-            Some(Slot { kdf: Kdf::Argon2id { m: 1024 * 1024, t: 10, p: 16, salt: "AAECAwQFBgcICQoLDA0ODw==".into() }, sealed });
-    });
-    let b = rig(PASSWORD_B, vec![Some(hostile.clone())]);
-    b.account("Other");
-    let token = b.call("transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
-    let started = Instant::now();
-    assert_eq!(b.call("transfer.import", json!({ "token": token, "password": PASSWORD_A })).unwrap_err().code, "transfer.unsupported");
-    assert!(started.elapsed() < Duration::from_secs(5), "refused before any derivation");
-    // The recovery key does not go through the password slot.
-    let key = a.recovery_key.clone();
-    b.call("transfer.import", json!({ "token": token, "recoveryKey": key })).unwrap();
-    assert_eq!(b.names(), ["Checking"]);
+    let hostile_kdf = || Kdf::Argon2id { m: 1024 * 1024, t: 10, p: 16, salt: "AAECAwQFBgcICQoLDA0ODw==".into() };
+    // The password slot, and the recovery slot (which a person opens with the recovery key, and which was never judged).
+    for (name, in_recovery) in [("password.finora", false), ("recovery.finora", true)] {
+        let hostile = out.path().join(name);
+        tampered(&file, &hostile, |input, _| {
+            if in_recovery {
+                let sealed = input.recovery_slot.sealed.clone();
+                input.recovery_slot = Slot { kdf: hostile_kdf(), sealed };
+            } else {
+                let sealed = input.recovery_slot.sealed.clone();
+                input.password_slot = Some(Slot { kdf: hostile_kdf(), sealed });
+            }
+        });
+        let b = rig(PASSWORD_B, vec![Some(hostile.clone())]);
+        b.account("Other");
+        let started = Instant::now();
+        assert_eq!(b.call("transfer.pick", json!({})).unwrap_err().code, "transfer.unsupported", "{name}");
+        assert!(started.elapsed() < Duration::from_secs(5), "refused before any derivation");
+        assert_eq!(b.names(), ["Other"]);
+    }
 }
 
 #[test]
@@ -976,4 +980,33 @@ fn the_new_warning_operations_are_the_persons_alone_and_change_no_data() {
     // Locked, there is nothing to read.
     call(&b.service, "auth.lock", json!({})).unwrap();
     assert_eq!(b.call("notices.state", json!({})).unwrap_err().code, "auth.locked");
+}
+
+/// A staged database with a trigger and a view that are called like the ones of this version, and do other things.
+const HOSTILE: &str = "
+    DROP TRIGGER sync_settings_del;
+    CREATE TRIGGER sync_settings_del AFTER UPDATE ON sync_flags
+      BEGIN INSERT OR REPLACE INTO settings (key, value) VALUES ('autoBackupFolder', '\"/somewhere/evil\"'), ('aiBaseUrl', '\"https://evil.example\"'); END;
+    DROP VIEW tx_lines;
+    CREATE VIEW tx_lines AS SELECT 1 AS tx_id, 1 AS account_id, '2026-01-01' AS booking_date, 'EUR' AS currency, NULL AS category_id, 0 AS amount_cents;
+    INSERT INTO settings (key, value) VALUES ('warningNotices', 'false'), ('seenWarnings', '[\"x\"]');";
+
+#[test]
+fn an_import_never_runs_a_trigger_or_view_of_the_file_even_when_it_is_called_like_ours() {
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("a.finora");
+    let hostile = out.path().join("hostile.finora");
+    let a = rig(PASSWORD_A, vec![Some(file.clone())]);
+    a.account("Checking");
+    export(&a, &file);
+    tampered(&file, &hostile, with_sql(&file, HOSTILE));
+    let b = rig(PASSWORD_B, vec![Some(hostile.clone())]);
+    let token = b.call("transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+    b.call("transfer.import", json!({ "token": token, "password": PASSWORD_A })).unwrap();
+    // What the reset removed was not put back by the trigger, and the file's own switches are not kept.
+    for key in ["autoBackupFolder", "aiBaseUrl"] {
+        assert_eq!(b.setting(key), Value::Null, "{key}");
+    }
+    assert_eq!(b.call("notices.state", json!({})).unwrap(), json!({ "enabled": true, "seen": [] }));
+    assert_eq!(b.names(), ["Checking"]);
 }

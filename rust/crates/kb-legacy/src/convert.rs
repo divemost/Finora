@@ -1,15 +1,15 @@
 //! The conversion: open a Kasboek export, check the database inside, seal everything again under fresh keys.
 //! No prompts and no files here except the private temporary folder of the database check, so tests can drive it.
 use crate::legacy::{EARLY_MAGIC, KASBOEK};
-use kb_crypto::recovery::new_recovery_key;
-use kb_crypto::slot::{exceeds_import_cost, make_slot_with_ids, SlotKind, PASSWORD_KDF};
+use kb_crypto::recovery::{new_recovery_key, normalize_recovery_key};
+use kb_crypto::slot::{exceeds_import_cost, make_slot_with_ids, open_slot_with_ids, Argon2Cost, Slot, SlotKind, PASSWORD_KDF};
 use kb_crypto::totp::totp_at;
 use kb_crypto::transfer::{
     encode_transfer_with_ids, open_transfer_with_ids, read_transfer_header_with_ids, AuthMode, Credential, TransferContents, TransferError,
     TransferHeader, TransferInput, TransferKind,
 };
 use kb_crypto::vault::Vault;
-use kb_crypto::{format::FINORA, random_bytes};
+use kb_crypto::{format::FINORA, random_bytes, Master};
 use kb_db::{DbError, DbKey, OpenOptions, SqliteStore, Store, SCHEMA_VERSION};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -36,6 +36,21 @@ pub enum Refusal {
     Database(String),
     #[error("The new file did not pass the check: {0}")]
     RoundTrip(&'static str),
+}
+
+impl Refusal {
+    /// The stable name of the refusal, for the error codes of the app (`move.*`) and the codes that already exist.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::EarlyVersion => "move.early",
+            Self::NotKasboek => "move.not_legacy",
+            Self::Damaged | Self::Database(_) | Self::RoundTrip(_) => "move.damaged",
+            Self::NewerFormat => "move.newer",
+            Self::WrongCredentials => "transfer.wrong_credentials",
+            Self::NeedsRecovery => "transfer.needs_recovery",
+            Self::TooCostly => "move.too_costly",
+        }
+    }
 }
 
 impl From<TransferError> for Refusal {
@@ -144,10 +159,20 @@ pub fn iso(ms: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}.{milli:03}Z")
 }
 
-/// Seals what the old file held under a new master key, a new password slot and a new recovery slot, with the names of
-/// Finora. The database bytes and the database key are carried over as they are; the vault keeps its 2FA secret (the
-/// "last used step" starts again, because it belonged to the old file) and any fields this tool does not know.
-pub fn build(old: &TransferContents, new_password: &str, now_ms: i64) -> Result<Converted, Refusal> {
+/// The keys of a file sealed again: a fresh master key, new slots in the format of Finora, the vault of the old file.
+pub struct Resealed {
+    pub master: Master,
+    pub vault: Vault,
+    pub password_slot: Option<Slot>,
+    pub recovery_slot: Slot,
+    pub recovery_key: Zeroizing<String>,
+}
+
+/// Fresh keys for what the old file held: a new master key, a recovery slot with a new recovery key and, when `password`
+/// is given, a password slot. Both slots are opened again before they are returned. The database key and the vault's
+/// other fields are carried over; the 2FA secret too, with its "last used step" cleared because it belonged to the old file.
+/// A header whose 2FA flag does not match the vault is refused as damaged.
+pub fn reseal(old: &TransferContents, password: Option<&str>, cost: Argon2Cost) -> Result<Resealed, Refusal> {
     if old.header.two_factor != old.vault.totp.is_some() {
         return Err(Refusal::Damaged);
     }
@@ -155,23 +180,41 @@ pub fn build(old: &TransferContents, new_password: &str, now_ms: i64) -> Result<
     if let Some(totp) = vault.totp.as_mut() {
         totp.last_step = -1;
     }
-    let master = Zeroizing::new(random_bytes::<32>());
+    let master: Master = Zeroizing::new(random_bytes::<32>());
     let recovery_key = Zeroizing::new(new_recovery_key());
-    let slot = |secret: &str, kind| make_slot_with_ids(&FINORA, &master, secret, kind, PASSWORD_KDF).map_err(|_| Refusal::Damaged);
+    let normalized = Zeroizing::new(normalize_recovery_key(&recovery_key));
+    let slot = |secret: &str, kind| make_slot_with_ids(&FINORA, &master, secret, kind, cost).map_err(|_| Refusal::Damaged);
+    let recovery_slot = slot(&normalized, SlotKind::Recovery)?;
+    let password_slot = password.map(|p| slot(p, SlotKind::Password)).transpose()?;
+    let opens = |slot: &Slot, secret: &str, kind| {
+        open_slot_with_ids(&FINORA, slot, secret, kind).ok().flatten().is_some_and(|opened| *opened == *master)
+    };
+    let sound = opens(&recovery_slot, &normalized, SlotKind::Recovery)
+        && password.zip(password_slot.as_ref()).is_none_or(|(p, s)| opens(s, p, SlotKind::Password));
+    if !sound {
+        return Err(Refusal::Damaged);
+    }
+    Ok(Resealed { master, vault, password_slot, recovery_slot, recovery_key })
+}
+
+/// Seals what the old file held under a new master key, a new password slot and a new recovery slot, with the names of
+/// Finora (see [`reseal`]), written as made by `app_version`. The database bytes are carried over as they are.
+pub fn build(old: &TransferContents, new_password: &str, now_ms: i64, app_version: &str) -> Result<Converted, Refusal> {
+    let sealed = reseal(old, Some(new_password), PASSWORD_KDF)?;
     let input = TransferInput {
         kind: TransferKind::Export,
         created_at: iso(now_ms),
-        app_version: env!("CARGO_PKG_VERSION").to_owned(),
+        app_version: app_version.to_owned(),
         schema_version: old.header.schema_version,
         mode: AuthMode::Password,
         two_factor: old.header.two_factor,
-        password_slot: Some(slot(new_password, SlotKind::Password)?),
-        recovery_slot: slot(&recovery_key, SlotKind::Recovery)?,
-        master: &master,
-        vault: &vault,
+        password_slot: sealed.password_slot,
+        recovery_slot: sealed.recovery_slot,
+        master: &sealed.master,
+        vault: &sealed.vault,
         db_file: &old.db_file,
     };
-    Ok(Converted { bytes: encode_transfer_with_ids(&FINORA, &input).map_err(|_| Refusal::Damaged)?, recovery_key })
+    Ok(Converted { bytes: encode_transfer_with_ids(&FINORA, &input).map_err(|_| Refusal::Damaged)?, recovery_key: sealed.recovery_key })
 }
 
 fn digest(bytes: &[u8]) -> [u8; 32] {

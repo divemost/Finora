@@ -1,6 +1,6 @@
 // Modal, ConfirmDialog and the toast host. Put them last in the window's root so they draw over everything.
 import { Theme, Elevated } from "theme.slint";
-import { Icon, Label, FocusRing, PressFocus } from "base.slint";
+import { Icon, Label, FocusRing, PressFocus, FocusAt } from "base.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton } from "button.slint";
 import { UiText } from "texts.slint";
@@ -155,8 +155,8 @@ export component Modal inherits Rectangle {
                     y: 1px;
                     width: parent.width - 2px;
                     // header: `flex items-center justify-between border-b px-5 py-3.5`
-                    Rectangle {
-                        height: 21px + 28px + 1px;
+                    head := Rectangle {
+                        height: max(21px, ttl.preferred-height) + 28px + 1px;
                         first := FocusScope {
                             width: 0px;
                             height: 0px;
@@ -167,15 +167,14 @@ export component Modal inherits Rectangle {
                                 }
                             }
                         }
-                        Label {
+                        ttl := Label {
                             x: 20px;
                             y: 14px;
                             width: parent.width - 40px - 32px;
-                            height: 21px;
                             text: root.title;
                             font-family: Theme.sans;
                             font-weight: 600;
-                            overflow: elide;
+                            wrap: word-wrap;
                             accessible-role: none;
                         }
                         close-btn := IconButton {
@@ -202,11 +201,30 @@ export component Modal inherits Rectangle {
                         padding-top: 16px;
                         padding-bottom: 16px;
                         // Kept in place while asking, so "Keep editing" returns to exactly what was typed.
-                        Rectangle {
+                        // A body taller than the window scrolls (Tab to a control out of sight brings it in), so that the
+                        // buttons below the fields stay reachable in a short window or at a large text size.
+                        body-box := Rectangle {
                             visible: !root.showing-question;
-                            height: root.showing-question ? 0px : content.preferred-height;
-                            content := VerticalLayout {
-                                @children
+                            height: root.showing-question ? 0px : min(content.preferred-height, max(80px, root.height - 48px - head.height - 34px));
+                            property <int> focus-seen: FocusAt.seq;
+                            changed focus-seen => {
+                                let top = FocusAt.top - body-fl.absolute-position.y;
+                                let bottom = FocusAt.bottom - body-fl.absolute-position.y;
+                                if (top < 8px) {
+                                    body-fl.content-y = min(0px, body-fl.content-y + 8px - top);
+                                } else if (bottom > body-fl.height - 8px) {
+                                    body-fl.content-y = min(0px, max(body-fl.height - body-fl.content-height, body-fl.content-y - (bottom - body-fl.height + 8px)));
+                                }
+                            }
+                            body-fl := Flickable {
+                                width: parent.width;
+                                height: parent.height;
+                                content-width: self.width;
+                                content-height: content.preferred-height;
+                                content := VerticalLayout {
+                                    width: body-fl.width;
+                                    @children
+                                }
                             }
                         }
                         if root.showing-question: VerticalLayout {
@@ -327,6 +345,8 @@ export component FormDialog inherits Modal {
     in property <bool> busy: false;
     in property <string> busy-label;
     in property <bool> primary-enabled: true;
+    // Cancel works (a task that cannot be stopped any more turns it off).
+    in property <bool> secondary-enabled: true;
     in property <bool> destructive: false;
     in property <bool> enter-submits: true;
     // Small ghost buttons at the left of the footer; none are drawn when empty.
@@ -340,6 +360,11 @@ export component FormDialog inherits Modal {
     in-out property <int> focus-side: -1;
     // The index of the side action that has the focus, or -1: Enter on it presses it, it does not submit.
     out property <int> side-focused: -1;
+
+    // The owner puts the focus on the main button (a dialog with nothing to type).
+    public function focus-primary() {
+        primary.focus();
+    }
 
     capture-enter: root.enter-submits && !primary.has-focus && !secondary.has-focus && root.side-focused < 0;
     capture-ctrl-enter: true;
@@ -398,6 +423,7 @@ export component FormDialog inherits Modal {
             }
             secondary := Button {
                 text: root.secondary-text;
+                enabled: root.secondary-enabled;
                 clicked => {
                     root.request-close();
                 }

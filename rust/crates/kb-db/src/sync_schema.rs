@@ -171,3 +171,34 @@ pub(crate) fn create_sync_triggers(conn: &Connection, s: &TableSpec) -> rusqlite
     );
     conn.execute_batch(&sql)
 }
+
+/// Makes the sync triggers of every synced table that is there, and the view of the summaries, from this code. For a database
+/// that came from elsewhere, after [`drop_triggers_and_views`]: what is in it is only what this code made.
+pub(crate) fn reinstall_triggers_and_views(conn: &Connection) -> rusqlite::Result<()> {
+    for s in SYNC_TABLES {
+        let has_uid = conn.prepare(&format!("SELECT 1 FROM pragma_table_info('{}') WHERE name = 'uid'", s.table))?.exists([])?;
+        if has_uid {
+            create_sync_triggers(conn, s)?;
+        }
+    }
+    let has_splits: bool =
+        conn.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'transaction_splits')", [], |r| {
+            r.get(0)
+        })?;
+    if has_splits {
+        conn.execute_batch(crate::migrations::TX_LINES_VIEW)?;
+    }
+    Ok(())
+}
+
+/// Drops every trigger and view, whatever they are called: a file from elsewhere may bring ones that only look like ours.
+pub(crate) fn drop_triggers_and_views(conn: &Connection) -> rusqlite::Result<()> {
+    let objects: Vec<(String, String)> = conn
+        .prepare("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (kind, name) in objects {
+        conn.execute_batch(&format!("DROP {} \"{}\"", kind.to_uppercase(), name.replace('"', "\"\"")))?;
+    }
+    Ok(())
+}

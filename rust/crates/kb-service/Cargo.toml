@@ -15,6 +15,7 @@ kb-core.workspace = true
 kb-crypto.workspace = true
 kb-db.workspace = true
 kb-import.workspace = true
+kb-legacy.workspace = true
 kb-i18n = { path = "../kb-i18n" }
 kb-mcp.workspace = true
 kb-oseal = { path = "../kb-oseal" }

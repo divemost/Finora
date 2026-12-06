@@ -1,9 +1,8 @@
 //! The flow of the tool, from the arguments to the new file. `run` takes its prompter and output as arguments so tests drive it.
-use crate::convert::{self, Converted, Refusal, Secret};
-use crate::legacy::MAX_INPUT;
 use crate::output::{self, OutputError};
 use crate::prompt::Prompter;
 use kb_crypto::transfer::{AuthMode, TransferHeader, TransferKind};
+use kb_legacy::{convert, Converted, Refusal, Secret, MAX_INPUT};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use zeroize::Zeroizing;
@@ -176,7 +175,7 @@ pub fn run(options: &Options, p: &mut dyn Prompter, out: &mut dyn Write) -> Resu
     };
 
     let password = new_password(p)?;
-    let converted = convert::build(&old, &password, options.now_ms)?;
+    let converted = convert::build(&old, &password, options.now_ms, env!("CARGO_PKG_VERSION"))?;
     convert::round_trip(&converted.bytes, &old, &password, &converted.recovery_key, options.now_ms)?;
     let two_factor = old.header.two_factor;
     drop(old);

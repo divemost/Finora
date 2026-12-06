@@ -50,7 +50,14 @@
     "auth_device_disabled": "{{name}} está desativado por uma política neste computador.",
     "auth_device_busy": "{{name}} está ocupado. Tente novamente em instantes.",
     "auth_device_retries_exhausted": "{{name}} parou após muitas tentativas malsucedidas. Tente novamente mais tarde.",
-    "auth_no_device": "{{name}} não está disponível neste computador."
+    "auth_no_device": "{{name}} não está disponível neste computador.",
+    "move_not_legacy": "Este arquivo não é uma exportação nem um backup do Kasboek. Escolha o arquivo que você exportou do Kasboek.",
+    "move_early": "Este arquivo foi criado por uma versão de teste inicial do Kasboek e não pode ser transferido.",
+    "move_damaged": "Este arquivo está danificado ou foi alterado, por isso não pode ser transferido. Faça uma nova exportação e tente de novo.",
+    "move_newer": "Este arquivo foi criado por uma versão do Kasboek mais recente do que este aplicativo consegue ler. Atualize este aplicativo ou faça uma nova exportação no Kasboek e tente de novo.",
+    "move_too_costly": "Este arquivo exige mais memória ou tempo para abrir do que este aplicativo permite, por isso não foi aberto.",
+    "move_weak_password": "Essa senha não atende aos requisitos atuais: pelo menos 12 caracteres, três tipos de caracteres e que não seja comum nem previsível. Escolha uma nova.",
+    "move_needs_new_password": "Você abriu este arquivo com a chave de recuperação, por isso escolha uma nova senha para este computador."
   },
   "settings": {
     "log": "Registro",
@@ -108,11 +115,55 @@
     "useBackupPasswordInstead": "Usar a senha de reserva",
     "deviceFailedReauth": "{{name}} não confirmou. Digite acima a sua senha de reserva ou tente novamente.",
     "ruleMet": "cumprida",
-    "ruleNotMet": "ainda não cumprida"
+    "ruleNotMet": "ainda não cumprida",
+    "welcomeBodyChoose": "Seu orçamento fica neste computador, criptografado. Comece do zero ou traga os dados que já tem."
   },
   "notices": {
     "show": "Mostrar",
     "new_one": "1 aviso novo",
     "new_other": "{{count}} avisos novos"
+  },
+  "move": {
+    "pickTitle": "Escolha seu arquivo do Kasboek",
+    "filterName": "Exportação ou backup do Kasboek",
+    "step2": "2. Vá para Configurações e depois para Cópias e sincronização.",
+    "step3": "3. Em Mudar para outro computador, clique em Exportar… e guarde o arquivo.",
+    "step4": "4. Volte aqui e escolha esse arquivo.",
+    "chooseFile": "Escolher arquivo do Kasboek…",
+    "noKasboek": "Você não tem mais o Kasboek instalado?",
+    "openTitle": "Abra seu arquivo do Kasboek",
+    "oldFile_one": "Este arquivo tem {{count}} dia. As alterações feitas no Kasboek desde então não serão transferidas. Faça uma nova exportação para as incluir.",
+    "oldFile_many": "Este arquivo tem {{count}} de dias. As alterações feitas no Kasboek desde então não serão transferidas. Faça uma nova exportação para as incluir.",
+    "oldFile_other": "Este arquivo tem {{count}} dias. As alterações feitas no Kasboek desde então não serão transferidas. Faça uma nova exportação para as incluir.",
+    "password": "Senha do Kasboek",
+    "recoveryNewPassword": "Você abriu este arquivo com a chave de recuperação do Kasboek, por isso escolha uma nova senha para este computador.",
+    "codeHint": "Use a entrada do Kasboek no seu aplicativo de autenticação.",
+    "deviceFile": "Este arquivo foi criado com o início de sessão sem senha, por isso abre com a chave de recuperação do Kasboek.",
+    "keepsPassword": "Depois da mudança, você desbloqueia com esta mesma senha.",
+    "replaceWarning": "Isto substitui tudo o que está aqui e, a partir de agora, você desbloqueia com seu login do Kasboek. Antes, é feita uma cópia de segurança do que está aqui agora.",
+    "weakPassword": "Sua senha do Kasboek não atende às regras daqui. Escolha uma nova.",
+    "opening": "Abrindo seu arquivo do Kasboek…",
+    "checking": "Verificando seus dados…",
+    "moving": "Mudando seus dados…",
+    "doneBody": "Tudo o que estava no seu arquivo do Kasboek está agora aqui: {{transactions}} e {{accounts}}.",
+    "doneEmpty": "Seu arquivo do Kasboek ainda não tinha movimentos. As contas, categorias e definições dele estão agora aqui.",
+    "doneTwoFactor": "A autenticação de dois fatores também foi transferida. Continue a usar a entrada do Kasboek no seu aplicativo de autenticação.",
+    "doneSync": "A sincronização está desativada. Volte a ativá-la em Configurações, Cópias e sincronização, quando seus outros computadores também tiverem sido transferidos.",
+    "doneKasboek": "O Kasboek e o respectivo arquivo ficam como estavam. A partir de agora, use apenas este aplicativo: as alterações feitas no Kasboek não passam sozinhas.",
+    "keyPending": "A mudança está concluída, mas a nova chave de recuperação ainda não foi salva. Crie uma nova para poder entrar se esquecer a senha.",
+    "startLink": "Vem do Kasboek? Mude seus dados",
+    "lockBody": "Desbloqueie primeiro e depois escolha seu arquivo do Kasboek. O que está aqui agora fica salvo em uma cópia de segurança, por isso não se perde nada.",
+    "lockCant": "Não consegue desbloquear? Use Esqueceu a senha? ou Apagar dados. Os dados apagados ficam salvos por 30 dias.",
+    "pendingNote": "Depois de desbloquear, você vai escolher seu arquivo do Kasboek.",
+    "err": {
+      "notKasboek": "Isto não é uma exportação nem um backup do Kasboek. Escolha um arquivo que termine em .kasboek.",
+      "early": "Este arquivo é de uma versão de teste inicial do Kasboek e não pode ser transferido. Faça uma nova exportação no Kasboek e escolha essa.",
+      "damaged": "Este arquivo está danificado ou foi alterado. Faça uma nova exportação no Kasboek e escolha essa.",
+      "newer": "Este arquivo foi criado por uma versão do Kasboek mais recente do que este aplicativo consegue ler. Atualize este aplicativo e tente novamente.",
+      "wrong": "Essa senha ou esse código não corresponde a este arquivo. Confira-os e tente novamente.",
+      "wrongRecovery": "Essa chave de recuperação não corresponde a este arquivo. Confira-a e tente novamente.",
+      "tooCostly": "Este arquivo precisa de mais memória para abrir do que este aplicativo permite, por isso não foi aberto.",
+      "tooLarge": "Este arquivo é grande demais para ser uma exportação do Kasboek."
+    }
   }
 }

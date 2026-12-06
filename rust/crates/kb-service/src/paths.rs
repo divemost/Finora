@@ -16,15 +16,31 @@ fn resolve(arg: Option<&str>, env: impl Fn(&str) -> Option<OsString>, os: &str) 
     if let Some(dir) = set("FINORA_DATA_DIR") {
         return Ok(dir.into());
     }
+    app_data_base(env, os).map(|b| b.join("Finora")).ok_or_else(|| {
+        "Finora could not find its data folder: the system does not say where it is. Give --data-dir or set FINORA_DATA_DIR.".to_owned()
+    })
+}
+
+/// The application-data folder of the system, where each app has a folder of its own: `%APPDATA%`, `~/Library/Application
+/// Support`, or `$XDG_CONFIG_HOME` (`~/.config`). `None` when the system does not say.
+fn app_data_base(env: impl Fn(&str) -> Option<OsString>, os: &str) -> Option<PathBuf> {
+    let set = |name: &str| env(name).filter(|v| !v.is_empty());
     let home = || set("HOME").map(PathBuf::from);
-    let base = match os {
+    match os {
         "windows" => set("APPDATA").map(PathBuf::from),
         "macos" => home().map(|h| h.join("Library").join("Application Support")),
         _ => set("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| home().map(|h| h.join(".config"))),
-    };
-    base.map(|b| b.join("Finora")).ok_or_else(|| {
-        "Finora could not find its data folder: the system does not say where it is. Give --data-dir or set FINORA_DATA_DIR.".to_owned()
-    })
+    }
+}
+
+/// Where an installed Kasboek keeps its data on this computer, if the system says where application data goes. Only ever
+/// looked at with a stat for the account file; never read, written or listed.
+pub fn legacy_dir() -> Option<PathBuf> {
+    legacy_dir_in(|name| std::env::var_os(name), std::env::consts::OS)
+}
+
+fn legacy_dir_in(env: impl Fn(&str) -> Option<OsString>, os: &str) -> Option<PathBuf> {
+    app_data_base(env, os).map(|b| b.join(kb_legacy::DATA_FOLDER))
 }
 
 /// Creates `dir` (and missing parents); folders made here are readable by the owner only on Unix. An existing folder is
@@ -66,14 +82,22 @@ mod tests {
     #[test]
     fn an_old_folder_of_the_other_app_is_not_the_data_folder() {
         let home = tempfile::tempdir().unwrap();
-        // Written as pieces so that the old name stays out of the source.
-        let old = home.path().join(".config").join(["Kas", "boek"].concat());
+        let old = home.path().join(".config").join(kb_legacy::DATA_FOLDER);
         std::fs::create_dir_all(&old).unwrap();
         std::fs::write(old.join("account.json"), b"{}").unwrap();
         let home_var = home.path().to_str().unwrap().to_owned();
         let found = resolve(None, |name| (name == "HOME").then(|| OsString::from(&home_var)), "linux").unwrap();
         assert_eq!(found, home.path().join(".config").join("Finora"));
         assert!(!found.exists());
+    }
+
+    #[test]
+    fn the_folder_of_the_old_app_is_in_the_same_base_as_ours() {
+        let linux = legacy_dir_in(env(&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/home/a")]), "linux");
+        assert_eq!(linux, Some(PathBuf::from("/x").join(kb_legacy::DATA_FOLDER)));
+        let mac = legacy_dir_in(env(&[("HOME", "/Users/a")]), "macos");
+        assert_eq!(mac, Some(PathBuf::from("/Users/a/Library/Application Support").join(kb_legacy::DATA_FOLDER)));
+        assert_eq!(legacy_dir_in(env(&[]), "windows"), None);
     }
 
     #[test]

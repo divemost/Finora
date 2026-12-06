@@ -35,6 +35,8 @@ component QrCode inherits Rectangle {
 export component RecoveryPanel inherits VerticalLayout {
     in property <string> key-top;
     in property <string> key-bottom;
+    // The "I've stored it" box takes the focus when the panel appears (a step of a task that ends here).
+    in property <bool> focus-first: false;
     // `recoveryKeyConfirmed`: "saved" ticked and the last group typed back.
     in property <bool> ok;
     in-out property <bool> saved;
@@ -82,11 +84,17 @@ export component RecoveryPanel inherits VerticalLayout {
             lh: Theme.lh-ui;
             color: Theme.muted;
             wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
         }
     }
     Checkbox {
         checked <=> root.saved;
         text: Tx.tr("auth.recoverySaved");
+        init => {
+            if (root.focus-first) {
+                self.focus();
+            }
+        }
         toggled(c) => {
             root.edited(c, root.check);
         }

@@ -39,11 +39,20 @@
   "auth": {
     "codeHintImport": "El código de 6 dígitos de tu app de autenticación, el mismo que usas en la computadora de la que proviene este archivo.",
     "codeLost": "¿Perdiste el teléfono? Usa la clave de recuperación",
-    "rememberComputer": "No pedir el código en esta computadora durante 30 días"
+    "rememberComputer": "No pedir el código en esta computadora durante 30 días",
+    "welcomeBodyChoose": "Tu presupuesto se queda cifrado en esta computadora. Empieza de cero o trae los datos que ya tienes."
   },
   "notices": {
     "show": "Mostrar",
     "new_one": "1 aviso nuevo",
     "new_other": "{{count}} avisos nuevos"
+  },
+  "move": {
+    "found": "Kasboek está en esta computadora",
+    "step2": "2. Ve a Configuración y luego a Copias y sincronización.",
+    "step3": "3. En Pasar a otra computadora, haz clic en Exportar… y guarda el archivo.",
+    "recoveryNewPassword": "Abriste este archivo con su clave de recuperación de Kasboek, así que elige una contraseña nueva para esta computadora.",
+    "doneSync": "La sincronización está desactivada. Actívala de nuevo en Configuración, Copias y sincronización, cuando tus otras computadoras también se hayan traspasado.",
+    "lockCant": "¿No puedes desbloquear? Usa ¿Olvidaste la contraseña? o Borrar datos. Los datos borrados se conservan 30 días."
   }
 }

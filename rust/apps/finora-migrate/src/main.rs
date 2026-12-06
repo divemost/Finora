@@ -2,8 +2,6 @@
 //! it reads the old file with Kasboek's names and writes a new Finora file with a new password, a new recovery key and
 //! fresh key slots. The old file is never changed. Secrets are asked without echo and never logged.
 mod cli;
-mod convert;
-mod legacy;
 mod output;
 mod prompt;
 #[cfg(test)]

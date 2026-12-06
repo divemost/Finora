@@ -146,6 +146,12 @@ jobs:
         run: cargo build -p finora-migrate --features test-clock --release --locked --manifest-path rust/Cargo.toml --target-dir rust/target/test-clock
       # The tests of the app crate run one after the other with their names printed, so that a hang shows which test it is. The
       # Slint tests of the crate share one thread of their own (src/testkit.rs) and fail by name when one takes too long.
+      # The debug build of the app crate is a step of its own: on a cold cache it takes 12 to 14 minutes on the Windows runners and
+      # must not eat the 15 minutes of the tests (the first run of the move tests did, with the tests themselves done in 2).
+      - name: Build the tests of the app crate (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 45
+        run: cargo test --no-run -p finora --locked --manifest-path rust/Cargo.toml
       - name: Test the app crate, one test at a time (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 15

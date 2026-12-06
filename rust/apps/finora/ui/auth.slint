@@ -1,15 +1,10 @@
 // Lock (pages/auth/Lock.tsx), Setup (pages/auth/Setup.tsx, skeleton) and the loading view that replaces the Lock card
 // after an unlock (plan, section 5). All words come from `Tx` or from properties the owner fills in.
-import { Theme, Icons, Icon, Label, Button, ReportLink, ErrorReport, Field, PasswordInput, Input, CodeInput, Checkbox, ProgressBar } from "@kb-ui";
+import { Theme, Icons, Icon, Label, Button, ReportLink, ErrorReport, Field, PasswordInput, Input, CodeInput, Checkbox } from "@kb-ui";
 import { Tx } from "tx.slint";
-import { AuthLayout, AuthCard, LinkText, Choice, StrengthMeter, RuleRow } from "parts.slint";
+import { AuthLayout, AuthCard, LinkText, Choice, StrengthMeter, RuleRow, Wide, LoadingCard } from "parts.slint";
 import { RecoveryPanel, TotpPanel, QrRun } from "panels.slint";
-
-// A button as wide as its column.
-component Wide inherits Rectangle {
-    height: 36px;
-    @children
-}
+import { MoveSteps } from "move.slint";
 
 export component LockScreen inherits AuthLayout {
     // "password" | "device".
@@ -42,6 +37,10 @@ export component LockScreen inherits AuthLayout {
     in property <int> focus-first: 0;
     in-out property <string> recovery-key;
     in-out property <string> erase-text;
+    // The old app is on this computer and nothing was moved yet: a link under the card explains how to move.
+    in property <bool> move-link: false;
+    // The person chose to move once unlocked: the unlock card says so, and the dialog opens after the unlock.
+    in-out property <bool> move-pending: false;
     callback unlock(string, string, bool);
     callback choose-password(bool);
     callback recover(string);
@@ -94,184 +93,258 @@ export component LockScreen inherits AuthLayout {
             }
         }
     }
-    if root.cant-open == "" && root.view == "unlock": AuthCard {
-        title: Tx.tr("auth.unlockTitle");
-        body: root.by-device ? root.body : root.use-password ? Tx.tr("auth.unlockPasswordBody").replace-all("{{name}}", root.device-name) : "";
-        VerticalLayout {
-            spacing: 16px;
-            if root.use-password && root.notice != "": Label {
-                text: root.notice;
-                font-size: Theme.fs-ui;
-                lh: Theme.lh-ui;
-                color: Theme.muted;
-                wrap: word-wrap;
-                accessible-role: AccessibleRole.text;
-                accessible-live-region: polite;
-            }
-            if !root.by-device: Field {
-                label: root.use-password ? Tx.tr("auth.backupPassword") : Tx.tr("auth.password");
-                pw := PasswordInput {
-                    init => {
-                        self.focus();
+    if root.cant-open == "" && root.view == "unlock": VerticalLayout {
+        AuthCard {
+            title: Tx.tr("auth.unlockTitle");
+            body: root.by-device ? root.body : root.use-password ? Tx.tr("auth.unlockPasswordBody").replace-all("{{name}}", root.device-name) : "";
+            VerticalLayout {
+                spacing: 16px;
+                if root.move-pending: VerticalLayout {
+                    spacing: 4px;
+                    Label {
+                        text: Tx.tr("move.pendingNote");
+                        font-size: Theme.fs-ui;
+                        lh: Theme.lh-ui;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                        accessible-live-region: polite;
                     }
-                    text <=> root.password;
-                    focus-seq: root.focus-first;
-                    label: root.use-password ? Tx.tr("auth.backupPassword") : Tx.tr("auth.password");
-                    description: root.note;
-                    eye-label: Tx.tr("auth.holdToShowPassword");
-                    enabled: !root.busy;
-                    accepted(t) => {
-                        if (root.can-unlock) {
-                            root.unlock(root.password, root.code, root.remember);
+                    LinkText {
+                        text: Tx.tr("move.pendingCancel");
+                        size: Theme.fs-xs;
+                        weight: 400;
+                        clicked => {
+                            root.move-pending = false;
                         }
                     }
                 }
-            }
-            if root.need-code: Field {
-                label: Tx.tr("auth.code");
-                code-field := CodeInput {
-                    init => {
-                        if (root.by-device) {
+                if root.use-password && root.notice != "": Label {
+                    text: root.notice;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: polite;
+                }
+                if !root.by-device: Field {
+                    label: root.use-password ? Tx.tr("auth.backupPassword") : Tx.tr("auth.password");
+                    pw := PasswordInput {
+                        init => {
                             self.focus();
                         }
-                    }
-                    text <=> root.code;
-                    label: Tx.tr("auth.code");
-                    description: root.error != "" ? root.error + " " + Tx.tr("auth.codeHint") : Tx.tr("auth.codeHint");
-                    focus-seq: root.focus-code;
-                    enabled: !root.busy;
-                    accepted(t) => {
-                        if (root.can-unlock) {
-                            root.unlock(root.password, root.code, root.remember);
+                        text <=> root.password;
+                        focus-seq: root.focus-first;
+                        label: root.use-password ? Tx.tr("auth.backupPassword") : Tx.tr("auth.password");
+                        description: root.note;
+                        eye-label: Tx.tr("auth.holdToShowPassword");
+                        enabled: !root.busy;
+                        accepted(t) => {
+                            if (root.can-unlock) {
+                                root.unlock(root.password, root.code, root.remember);
+                            }
                         }
                     }
                 }
-            }
-            if root.need-code: VerticalLayout {
-                spacing: 4px;
-                Label {
-                    text: Tx.tr("auth.codeHint");
+                if root.need-code: Field {
+                    label: Tx.tr("auth.code");
+                    code-field := CodeInput {
+                        init => {
+                            if (root.by-device) {
+                                self.focus();
+                            }
+                        }
+                        text <=> root.code;
+                        label: Tx.tr("auth.code");
+                        description: root.error != "" ? root.error + " " + Tx.tr("auth.codeHint") : Tx.tr("auth.codeHint");
+                        focus-seq: root.focus-code;
+                        enabled: !root.busy;
+                        accepted(t) => {
+                            if (root.can-unlock) {
+                                root.unlock(root.password, root.code, root.remember);
+                            }
+                        }
+                    }
+                }
+                if root.need-code: VerticalLayout {
+                    spacing: 4px;
+                    Label {
+                        text: Tx.tr("auth.codeHint");
+                        font-size: Theme.fs-xs;
+                        lh: Theme.lh-xs;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        // The code field's description already says it.
+                        accessible-role: AccessibleRole.none;
+                    }
+                    LinkText {
+                        text: Tx.tr("auth.codeLost");
+                        size: Theme.fs-xs;
+                        weight: 400;
+                        clicked => {
+                            root.view = "recovery";
+                        }
+                    }
+                }
+                if root.need-code: Checkbox {
+                    checked <=> root.remember;
+                    text: Tx.tr("auth.rememberComputer");
+                    enabled: !root.busy;
+                }
+                if root.remembered-note != "": Label {
+                    text: root.remembered-note;
                     font-size: Theme.fs-xs;
                     lh: Theme.lh-xs;
                     color: Theme.muted;
                     wrap: word-wrap;
-                    // The code field's description already says it.
-                    accessible-role: AccessibleRole.none;
                 }
-                LinkText {
-                    text: Tx.tr("auth.codeLost");
-                    size: Theme.fs-xs;
+                if root.error != "": Label {
+                    text: root.error;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.negative;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: assertive;
+                }
+                if ErrorReport.code-in(root.error) != "": ReportLink {
+                    text: root.error;
+                }
+                if root.throttle != "" && root.error == "": Label {
+                    text: root.throttle;
+                    font-size: Theme.fs-ui;
+                    lh: Theme.lh-ui;
+                    color: Theme.warning;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: polite;
+                }
+                Wide {
+                    Button {
+                        width: parent.width;
+                        focus-seq: root.focus-device;
+                        description: root.note;
+                        variant: "primary";
+                        has-icon: true;
+                        icon: root.by-device ? root.device-icon : Icons.lock;
+                        text: root.busy ? Tx.tr("loading.unlocking") : root.by-device ? Tx.tr("auth.unlockWith").replace-all("{{name}}", root.device-name) : Tx.tr("auth.unlock");
+                        enabled: root.can-unlock || root.busy;
+                        busy: root.busy;
+                        busy-label: Tx.tr("loading.unlocking");
+                        // A device account without a code field: Enter starts the device check at once.
+                        init => {
+                            if (root.by-device && !root.need-code) {
+                                self.focus();
+                            }
+                        }
+                        clicked => {
+                            root.unlock(root.password, root.code, root.remember);
+                        }
+                    }
+                }
+                if root.device && root.backup-password && (!root.use-password || root.device-kind != ""): LinkText {
+                    text: root.use-password ? Tx.tr("auth.useDeviceInstead").replace-all("{{name}}", root.device-name) : Tx.tr("auth.useBackupPasswordInstead");
                     weight: 400;
+                    tint: Theme.muted;
+                    hover-tint: Theme.text;
+                    clicked => {
+                        root.choose-password(!root.use-password);
+                    }
+                }
+            }
+            Rectangle {
+                height: 20px;
+            }
+            // With a device the first link is long: the erase link goes under it.
+            if root.device: VerticalLayout {
+                spacing: 8px;
+                LinkText {
+                    text: Tx.tr("auth.cantUseDevice").replace-all("{{name}}", root.device-name);
                     clicked => {
                         root.view = "recovery";
                     }
                 }
+                LinkText {
+                    text: Tx.tr("auth.eraseLink");
+                    weight: 400;
+                    tint: Theme.muted;
+                    hover-tint: Theme.negative;
+                    clicked => {
+                        root.view = "erase";
+                    }
+                }
             }
-            if root.need-code: Checkbox {
-                checked <=> root.remember;
-                text: Tx.tr("auth.rememberComputer");
-                enabled: !root.busy;
+            if !root.device: HorizontalLayout {
+                alignment: space-between;
+                spacing: 12px;
+                LinkText {
+                    text: Tx.tr("auth.forgot");
+                    clicked => {
+                        root.view = "recovery";
+                    }
+                }
+                LinkText {
+                    end: true;
+                    text: Tx.tr("auth.eraseLink");
+                    weight: 400;
+                    tint: Theme.muted;
+                    hover-tint: Theme.negative;
+                    clicked => {
+                        root.view = "erase";
+                    }
+                }
             }
-            if root.remembered-note != "": Label {
-                text: root.remembered-note;
-                font-size: Theme.fs-xs;
-                lh: Theme.lh-xs;
+        }
+        if root.move-link && !root.move-pending: Rectangle {
+            height: 16px;
+        }
+        if root.move-link && !root.move-pending: LinkText {
+            center: true;
+            text: Tx.tr("move.startLink");
+            size: Theme.fs-xs;
+            weight: 400;
+            tint: Theme.muted;
+            hover-tint: Theme.text;
+            clicked => {
+                root.view = "move";
+            }
+        }
+    }
+    if root.cant-open == "" && root.view == "move": AuthCard {
+        title: Tx.tr("move.lockTitle");
+        body: Tx.tr("move.lockBody");
+        VerticalLayout {
+            spacing: 16px;
+            Label {
+                text: Tx.tr("move.lockCant");
+                font-size: Theme.fs-ui;
+                lh: Theme.lh-ui;
                 color: Theme.muted;
                 wrap: word-wrap;
-            }
-            if root.error != "": Label {
-                text: root.error;
-                font-size: Theme.fs-ui;
-                lh: Theme.lh-ui;
-                color: Theme.negative;
-                wrap: word-wrap;
                 accessible-role: AccessibleRole.text;
-                accessible-live-region: assertive;
-            }
-            if ErrorReport.code-in(root.error) != "": ReportLink {
-                text: root.error;
-            }
-            if root.throttle != "" && root.error == "": Label {
-                text: root.throttle;
-                font-size: Theme.fs-ui;
-                lh: Theme.lh-ui;
-                color: Theme.warning;
-                wrap: word-wrap;
-                accessible-role: AccessibleRole.text;
-                accessible-live-region: polite;
             }
             Wide {
                 Button {
                     width: parent.width;
-                    focus-seq: root.focus-device;
-                    description: root.note;
                     variant: "primary";
-                    has-icon: true;
-                    icon: root.by-device ? root.device-icon : Icons.lock;
-                    text: root.busy ? Tx.tr("loading.unlocking") : root.by-device ? Tx.tr("auth.unlockWith").replace-all("{{name}}", root.device-name) : Tx.tr("auth.unlock");
-                    enabled: root.can-unlock || root.busy;
-                    busy: root.busy;
-                    busy-label: Tx.tr("loading.unlocking");
-                    // A device account without a code field: Enter starts the device check at once.
+                    text: Tx.tr("move.lockContinue");
                     init => {
-                        if (root.by-device && !root.need-code) {
-                            self.focus();
-                        }
+                        self.focus();
                     }
                     clicked => {
-                        root.unlock(root.password, root.code, root.remember);
+                        root.move-pending = true;
+                        root.view = "unlock";
                     }
                 }
             }
-            if root.device && root.backup-password && (!root.use-password || root.device-kind != ""): LinkText {
-                text: root.use-password ? Tx.tr("auth.useDeviceInstead").replace-all("{{name}}", root.device-name) : Tx.tr("auth.useBackupPasswordInstead");
-                weight: 400;
-                tint: Theme.muted;
-                hover-tint: Theme.text;
-                clicked => {
-                    root.choose-password(!root.use-password);
-                }
-            }
-        }
-        Rectangle {
-            height: 20px;
-        }
-        // With a device the first link is long: the erase link goes under it.
-        if root.device: VerticalLayout {
-            spacing: 8px;
-            LinkText {
-                text: Tx.tr("auth.cantUseDevice").replace-all("{{name}}", root.device-name);
-                clicked => {
-                    root.view = "recovery";
-                }
-            }
-            LinkText {
-                text: Tx.tr("auth.eraseLink");
-                weight: 400;
-                tint: Theme.muted;
-                hover-tint: Theme.negative;
-                clicked => {
-                    root.view = "erase";
-                }
-            }
-        }
-        if !root.device: HorizontalLayout {
-            alignment: space-between;
-            spacing: 12px;
-            LinkText {
-                text: Tx.tr("auth.forgot");
-                clicked => {
-                    root.view = "recovery";
-                }
-            }
-            LinkText {
-                end: true;
-                text: Tx.tr("auth.eraseLink");
-                weight: 400;
-                tint: Theme.muted;
-                hover-tint: Theme.negative;
-                clicked => {
-                    root.view = "erase";
+            Wide {
+                Button {
+                    width: parent.width;
+                    text: Tx.tr("auth.back");
+                    clicked => {
+                        root.view = "unlock";
+                    }
                 }
             }
         }
@@ -362,6 +435,56 @@ export component LockScreen inherits AuthLayout {
     property <bool> cant-open-erase: false;
 }
 
+// A group of choices under a small label (the screen reader hears the label as the name of the group).
+component Group inherits Rectangle {
+    in property <string> label;
+    height: col.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    col := VerticalLayout {
+        spacing: 10px;
+        Label {
+            text: root.label;
+            font-size: Theme.fs-xs;
+            lh: Theme.lh-xs;
+            font-weight: 600;
+            color: Theme.muted;
+            accessible-role: none;
+        }
+        @children
+    }
+}
+
+// "Already have data": a move from the old app, and an export of this app from another computer.
+component BringGroup inherits Group {
+    // The old app is on this computer: its choice says so.
+    in property <bool> found;
+    in property <bool> busy;
+    callback choose-move();
+    callback choose-import();
+    label: Tx.tr("auth.groupBring");
+    Choice {
+        icon: Icons.folder-input;
+        title: Tx.tr("move.choiceTitle");
+        body: Tx.tr("move.choiceBody");
+        note: root.found ? Tx.tr("move.found") : "";
+        note-tint: Theme.accent-hover;
+        enabled: !root.busy;
+        clicked => {
+            root.choose-move();
+        }
+    }
+    Choice {
+        icon: Icons.file-lock;
+        title: Tx.tr("auth.chooseImport");
+        body: Tx.tr("auth.chooseImportBody");
+        enabled: !root.busy;
+        clicked => {
+            root.choose-import();
+        }
+    }
+}
+
 export component SetupScreen inherits AuthLayout {
     // "choose" | "password" | "recovery" | "twofactor".
     in-out property <string> step: "choose";
@@ -380,6 +503,8 @@ export component SetupScreen inherits AuthLayout {
     property <string> mismatch: root.password-b != "" && root.password-a != root.password-b ? Tx.tr("auth.passwordMismatch") : "";
     in-out property <string> password-a;
     in-out property <string> password-b;
+    // The old app is on this computer: moving from it comes first.
+    in property <bool> move-found: false;
     in-out property <bool> saved: false;
     in-out property <string> recovery-check;
     in property <bool> recovery-ok;
@@ -393,6 +518,8 @@ export component SetupScreen inherits AuthLayout {
     callback password-edited(string);
     callback create-password(string);
     callback create-device();
+    callback move-clicked();
+    callback import-clicked();
     callback recovery-edited(bool, string);
     callback recovery-done();
     callback totp-enable(string);
@@ -405,32 +532,53 @@ export component SetupScreen inherits AuthLayout {
         title: Tx.tr("auth.welcome");
         body: root.body;
         VerticalLayout {
-            spacing: 10px;
-            Choice {
-                icon: Icons.key-round;
-                title: Tx.tr("auth.choosePassword");
-                body: Tx.tr("auth.choosePasswordBody");
-                clicked => {
-                    root.step = "password";
+            spacing: 20px;
+            if root.move-found: BringGroup {
+                found: true;
+                busy: root.busy;
+                choose-move => {
+                    root.move-clicked();
+                }
+                choose-import => {
+                    root.import-clicked();
                 }
             }
-            Choice {
-                icon: root.device-kind == "touch-id" ? Icons.fingerprint-pattern : root.device-kind == "windows-hello" ? Icons.scan-face : Icons.key-round;
-                title: root.device-title;
-                body: Tx.tr("auth.chooseDeviceBody");
-                note: root.device-note;
-                enabled: root.device-enabled && !root.busy;
-                clicked => {
-                    root.create-device();
+            Group {
+                label: Tx.tr("auth.groupFresh");
+                Choice {
+                    icon: Icons.key-round;
+                    title: Tx.tr("auth.choosePassword");
+                    body: Tx.tr("auth.choosePasswordBody");
+                    clicked => {
+                        root.step = "password";
+                    }
+                }
+                Choice {
+                    icon: root.device-kind == "touch-id" ? Icons.fingerprint-pattern : root.device-kind == "windows-hello" ? Icons.scan-face : Icons.key-round;
+                    title: root.device-title;
+                    body: Tx.tr("auth.chooseDeviceBody");
+                    note: root.device-note;
+                    enabled: root.device-enabled && !root.busy;
+                    clicked => {
+                        root.create-device();
+                    }
                 }
             }
-            Choice {
-                icon: Icons.file-lock;
-                title: Tx.tr("auth.chooseImport");
-                body: Tx.tr("auth.chooseImportBody");
-                enabled: false;
-                note: Tx.tr("native.notPortedTitle");
+            if !root.move-found: BringGroup {
+                found: false;
+                busy: root.busy;
+                choose-move => {
+                    root.move-clicked();
+                }
+                choose-import => {
+                    root.import-clicked();
+                }
             }
+        }
+    }
+    if root.step == "move": MoveSteps {
+        leave => {
+            root.step = "choose";
         }
     }
     if root.step == "password": VerticalLayout {
@@ -565,12 +713,8 @@ export component SetupScreen inherits AuthLayout {
 export component LoadingScreen inherits AuthLayout {
     in property <string> step-text;
     in property <float> value;
-    AuthCard {
-        title: root.step-text;
-        accessible-role: none;
-        ProgressBar {
-            value: root.value;
-            label: root.step-text;
-        }
+    LoadingCard {
+        step-text: root.step-text;
+        value: root.value;
     }
 }

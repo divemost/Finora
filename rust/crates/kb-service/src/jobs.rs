@@ -8,10 +8,12 @@ use crate::core_service::Worker;
 use crate::desktop::Desktop;
 use crate::http::Http;
 use crate::ops::{PdfReader, UpdateState};
+use crate::prefs_store::PrefsStore;
 use crate::{AppError, AppEvent, Listeners};
 use kb_assistant::chat::Chat;
 use kb_mcp::McpSetup;
 use serde_json::Value;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -141,6 +143,10 @@ pub struct JobCtx {
     chat: Arc<Chat>,
     /// The running jobs, for work that outlives the call that started it ([`JobCtx::spawn_background`]).
     jobs: Option<Arc<Jobs>>,
+    /// `prefs.json` of the service, for the keys that operations of Finora's own write (`movedAt`).
+    prefs: Option<Arc<PrefsStore>>,
+    /// The data folder of an installed Kasboek, when this computer has a place for one (`transfer.move*`).
+    legacy_dir: Option<PathBuf>,
 }
 
 impl JobCtx {
@@ -164,6 +170,8 @@ impl JobCtx {
             update: None,
             chat: Arc::new(Chat::new()),
             jobs: None,
+            prefs: None,
+            legacy_dir: None,
         }
     }
 
@@ -197,6 +205,28 @@ impl JobCtx {
         self
     }
 
+    /// The preferences file of the service.
+    pub(crate) fn with_prefs(mut self, prefs: Arc<PrefsStore>) -> Self {
+        self.prefs = Some(prefs);
+        self
+    }
+
+    /// Where Kasboek keeps its data on this computer, for `transfer.move*`.
+    pub(crate) fn with_legacy(mut self, legacy_dir: Option<PathBuf>) -> Self {
+        self.legacy_dir = legacy_dir;
+        self
+    }
+
+    /// The preferences of the service; `op.failed` for a context that has none (the automatic backups).
+    pub(crate) fn prefs(&self) -> Result<&PrefsStore, AppError> {
+        self.prefs.as_deref().ok_or_else(AppError::failed)
+    }
+
+    /// The data folder of Kasboek, when there is a place where it would be.
+    pub(crate) fn legacy_dir(&self) -> Option<&Path> {
+        self.legacy_dir.as_deref()
+    }
+
     pub(crate) fn chat(&self) -> &Arc<Chat> {
         &self.chat
     }
@@ -218,6 +248,8 @@ impl JobCtx {
             update: self.update.clone(),
             chat: self.chat.clone(),
             jobs: self.jobs.clone(),
+            prefs: self.prefs.clone(),
+            legacy_dir: self.legacy_dir.clone(),
         };
         std::thread::Builder::new()
             .name(format!("kb-job {name}"))

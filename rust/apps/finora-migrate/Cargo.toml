@@ -13,14 +13,16 @@ test-clock = []
 
 [dependencies]
 kb-crypto.workspace = true
-kb-db.workspace = true
+kb-legacy = { path = "../../crates/kb-legacy" }
 kb-rules = { path = "../../crates/kb-rules" }
 rpassword = "7"
 serde_json.workspace = true
-sha2.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 zeroize.workspace = true
+
+[dev-dependencies]
+kb-db.workspace = true
 
 [[bin]]
 name = "finora-migrate"

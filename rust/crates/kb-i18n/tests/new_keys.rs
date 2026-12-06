@@ -113,11 +113,90 @@ const KEYS: &[&str] = &[
     "settings.warningNoticesHint",
     "notices.show",
     "notices.new",
+    "auth.groupFresh",
+    "auth.groupBring",
+    "auth.welcomeBodyChoose",
+    "move.pickTitle",
+    "move.filterName",
+    "move.choiceTitle",
+    "move.choiceBody",
+    "move.found",
+    "move.title",
+    "move.howBody",
+    "move.step1",
+    "move.step2",
+    "move.step3",
+    "move.step4",
+    "move.backupNote",
+    "move.chooseFile",
+    "move.noKasboek",
+    "move.safetyCopies",
+    "move.chooseSafety",
+    "move.openTitle",
+    "move.fileInfo",
+    "move.fileInfoNoDate",
+    "move.oldFile",
+    "move.password",
+    "move.recoveryKey",
+    "move.recoveryNewPassword",
+    "move.codeHint",
+    "move.deviceFile",
+    "move.keepsPassword",
+    "move.replaceWarning",
+    "move.weakPassword",
+    "move.submit",
+    "move.opening",
+    "move.checking",
+    "move.moving",
+    "move.recoveryBody",
+    "move.doneTitle",
+    "move.doneBody",
+    "move.countTransactions",
+    "move.countAccounts",
+    "move.doneEmpty",
+    "move.doneTwoFactor",
+    "move.doneSync",
+    "move.doneKasboek",
+    "move.doneAction",
+    "move.keyPending",
+    "move.settingsLabel",
+    "move.settingsHint",
+    "move.settingsButton",
+    "move.startLink",
+    "move.lockTitle",
+    "move.lockBody",
+    "move.lockCant",
+    "move.lockContinue",
+    "move.pendingNote",
+    "move.pendingCancel",
+    "move.err.notKasboek",
+    "move.err.early",
+    "move.err.damaged",
+    "move.err.newer",
+    "move.err.wrong",
+    "move.err.wrongRecovery",
+    "move.err.tooCostly",
+    "move.err.tooLarge",
+    "move.err.failed",
 ];
 
-fn app_names(text: &str) -> bool {
+/// The "Move from Kasboek" texts have to name Kasboek: it is the other app. Nothing may name this one.
+fn app_names(key: &str, text: &str) -> bool {
     let t = text.to_lowercase();
-    t.contains("finora") || t.contains("kasboek")
+    let may_name_kasboek = key.starts_with("move.");
+    t.contains("finora") || (!may_name_kasboek && t.contains("kasboek"))
+}
+
+#[test]
+fn move_texts_keep_kasboek_capitalised() {
+    for lang in LANGUAGES {
+        let cat = Catalog::new(lang);
+        for key in ["move.title", "move.step1", "move.password", "move.doneKasboek"] {
+            let text = cat.tn(key, Some(2), &[]);
+            assert!(text.contains("Kasboek"), "{lang} {key}: {text}");
+            assert!(!text.replace("Kasboek", "").to_lowercase().contains("kasboek"), "{lang} {key}: {text}");
+        }
+    }
 }
 
 #[test]
@@ -128,7 +207,7 @@ fn every_new_key_resolves_in_every_language() {
             let text = cat.tn(key, Some(2), &[("name", "N"), ("account", "A")]);
             assert_ne!(&text, key, "{lang} {key} is missing");
             assert!(!text.trim().is_empty(), "{lang} {key} is empty");
-            assert!(!app_names(&text), "{lang} {key} names the app: {text}");
+            assert!(!app_names(key, &text), "{lang} {key} names the app: {text}");
         }
     }
 }

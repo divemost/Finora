@@ -11,10 +11,10 @@ use kb_core::backup_tiers::{stamp, LocalZone};
 use kb_core::settings;
 use kb_crypto::aead::Sealed;
 use kb_crypto::encoding::base64_encode;
-use kb_crypto::slot::{exceeds_import_cost, make_slot_with, SlotKind};
+use kb_crypto::slot::{exceeds_import_cost, make_slot_with, Argon2Cost, SlotKind};
 use kb_crypto::transfer::{
-    encode_transfer, open_transfer, read_transfer_header, AuthMode as FileMode, Credential, TransferError, TransferInput, TransferKind,
-    TRANSFER_EXTENSION,
+    encode_transfer, open_transfer, read_transfer_header, AuthMode as FileMode, Credential, TransferContents, TransferError,
+    TransferHeader, TransferInput, TransferKind, TRANSFER_EXTENSION,
 };
 use kb_db::{DbKey, OpenOptions, Queries, SqliteStore, Store, SCHEMA_VERSION};
 use kb_session::account::{AccountData, Attempts, AuthMode, Slots};
@@ -45,8 +45,25 @@ const HEAD_LEN: u64 = 12 + 64 * 1024 + 16;
 const PICK_TTL: Duration = Duration::from_secs(600);
 const MAX_PICKED: usize = 16;
 
+/// What kind of file a token is for: `transfer.import` takes only Finora's, `transfer.move` only Kasboek's.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Format {
+    Finora,
+    Legacy,
+}
+
+impl Format {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Finora => "finora",
+            Self::Legacy => "legacy",
+        }
+    }
+}
+
 /// A file the person picked, as it was then: `import` refuses it when it is not the same file any more.
-struct Picked {
+pub(super) struct Picked {
+    format: Format,
     /// The data folder it was picked in: a token is only good for the service that gave it.
     data_dir: PathBuf,
     path: PathBuf,
@@ -66,7 +83,7 @@ pub(crate) fn clear_picked(data_dir: &Path) {
 }
 
 /// Keeps a pick: the expired ones go, and when too many wait the oldest of this folder goes.
-fn remember(token: String, picked: Picked) {
+pub(super) fn remember(token: String, picked: Picked) {
     let mut map = PICKED.lock().unwrap_or_else(|e| e.into_inner());
     map.retain(|_, p| p.at.elapsed() < PICK_TTL);
     while map.values().filter(|p| p.data_dir == picked.data_dir).count() >= MAX_PICKED {
@@ -79,29 +96,45 @@ fn remember(token: String, picked: Picked) {
     map.insert(token, picked);
 }
 
-/// The data folders where an import is running: one at a time in each.
-static IMPORTING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// The data folders where an import (or a move) is running: one at a time in each. A move also keeps the flag that cancels it.
+static IMPORTING: Mutex<Vec<(PathBuf, Option<Cancel>)>> = Mutex::new(Vec::new());
 
-struct ImportSlot(PathBuf);
+pub(super) struct ImportSlot(PathBuf);
 
 impl ImportSlot {
-    fn take(data_dir: &Path) -> Result<Self, AppError> {
+    pub(super) fn take(data_dir: &Path, cancel: Option<Cancel>) -> Result<Self, AppError> {
         let mut running = IMPORTING.lock().unwrap_or_else(|e| e.into_inner());
-        if running.iter().any(|d| d == data_dir) {
+        if running.iter().any(|(d, _)| d == data_dir) {
             return Err(AppError::new("transfer.busy", "Another import is still running. Wait for it to finish."));
         }
-        running.push(data_dir.to_owned());
+        running.push((data_dir.to_owned(), cancel));
         Ok(Self(data_dir.to_owned()))
+    }
+
+    /// The move in `data_dir` is about to replace the data: from now on `transfer.moveCancel` does nothing.
+    pub(super) fn no_more_cancel(data_dir: &Path) {
+        let mut running = IMPORTING.lock().unwrap_or_else(|e| e.into_inner());
+        for entry in running.iter_mut().filter(|(d, _)| d == data_dir) {
+            entry.1 = None;
+        }
+    }
+
+    /// Cancels the move that is running in `data_dir`, if there is one.
+    pub(super) fn cancel_move(data_dir: &Path) {
+        let running = IMPORTING.lock().unwrap_or_else(|e| e.into_inner());
+        for cancel in running.iter().filter(|(d, _)| d == data_dir).filter_map(|(_, c)| c.as_ref()) {
+            cancel.cancel();
+        }
     }
 }
 
 impl Drop for ImportSlot {
     fn drop(&mut self) {
-        IMPORTING.lock().unwrap_or_else(|e| e.into_inner()).retain(|d| *d != self.0);
+        IMPORTING.lock().unwrap_or_else(|e| e.into_inner()).retain(|(d, _)| *d != self.0);
     }
 }
 
-fn too_large() -> AppError {
+pub(super) fn too_large() -> AppError {
     AppError::new("transfer.too_large", "This file is too large to be a Finora export.")
 }
 
@@ -110,7 +143,7 @@ pub(super) fn error_of(e: &TransferError) -> AppError {
     AppError::new(e.code(), e.to_string().replace('\'', "’"))
 }
 
-fn session_error(e: kb_session::SessionError) -> AppError {
+pub(super) fn session_error(e: kb_session::SessionError) -> AppError {
     AppError::new(&e.code, e.message)
 }
 
@@ -139,7 +172,7 @@ pub(super) fn refuse_when_locked(ctx: &JobCtx) -> Result<(), AppError> {
 /* ---------- Writing ---------- */
 
 /// Opens a file for writing, new, readable by its owner only on Unix.
-fn create_private(path: &Path) -> std::io::Result<fs::File> {
+pub(super) fn create_private(path: &Path) -> std::io::Result<fs::File> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -293,7 +326,7 @@ fn pick(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 }
 
 /// `z.object({}).strict()`.
-fn no_input(input: Value) -> Result<(), AppError> {
+pub(super) fn no_input(input: Value) -> Result<(), AppError> {
     match input {
         Value::Null => Ok(()),
         Value::Object(map) if map.is_empty() => Ok(()),
@@ -303,15 +336,15 @@ fn no_input(input: Value) -> Result<(), AppError> {
 }
 
 /// What `pick` and `import` know of a file by opening it once: its size, its modification time and its first bytes.
-struct Head {
+pub(super) struct Head {
     len: u64,
     modified: Option<SystemTime>,
-    bytes: Vec<u8>,
+    pub(super) bytes: Vec<u8>,
 }
 
 /// Opens `file` (a regular file, not too large) and reads its head; the same handle gives the size, so nothing goes stale
 /// between the two.
-fn open_checked(file: &Path) -> Result<(fs::File, Head), AppError> {
+pub(super) fn open_checked(file: &Path) -> Result<(fs::File, Head), AppError> {
     let mut f = fs::File::open(file).map_err(|_| AppError::failed())?;
     let meta = f.metadata().map_err(|_| AppError::failed())?;
     if !meta.is_file() {
@@ -325,7 +358,7 @@ fn open_checked(file: &Path) -> Result<(fs::File, Head), AppError> {
     Ok((f, Head { len: meta.len(), modified: meta.modified().ok(), bytes }))
 }
 
-fn digest(bytes: &[u8]) -> [u8; 32] {
+pub(super) fn digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
@@ -334,17 +367,13 @@ fn digest(bytes: &[u8]) -> [u8; 32] {
 pub(crate) fn describe(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
     let (_, head) = open_checked(file)?;
     let header = read_transfer_header(&head.bytes).map_err(|e| error_of(&e))?;
-    let token = uuid();
-    let (data_dir, can_device) = ctx.with_core(|w| (w.session().paths().data_dir.clone(), w.session().can_use_device_mode()))?;
-    remember(
-        token.clone(),
-        Picked { data_dir, path: file.to_owned(), len: head.len, modified: head.modified, head: digest(&head.bytes), at: Instant::now() },
-    );
-    let needs_new_password = header.mode == FileMode::Device && !can_device;
-    let file_name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if too_costly(&header) {
+        return Err(error_of(&TransferError::Unsupported));
+    }
+    let (token, needs_new_password) = remember_pick(ctx, file, &head, Format::Finora, &header)?;
     Ok(json!({
         "token": token,
-        "fileName": file_name,
+        "fileName": file_name(file),
         "kind": header.kind,
         "createdAt": header.created_at,
         "appVersion": header.app_version,
@@ -355,13 +384,48 @@ pub(crate) fn describe(ctx: &JobCtx, file: &Path) -> Result<Value, AppError> {
     }))
 }
 
+/// Whether opening any slot of the file would cost more than a file from elsewhere may ask of this computer.
+pub(super) fn too_costly(header: &TransferHeader) -> bool {
+    header.slots.password.iter().chain(std::iter::once(&header.slots.recovery)).any(|slot| exceeds_import_cost(&slot.kdf))
+}
+
+pub(super) fn file_name(file: &Path) -> String {
+    file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Keeps the pick under a new token; also says whether the file needs a new password here (a passwordless file on a computer
+/// without a device).
+pub(super) fn remember_pick(
+    ctx: &JobCtx,
+    file: &Path,
+    head: &Head,
+    format: Format,
+    header: &TransferHeader,
+) -> Result<(String, bool), AppError> {
+    let token = uuid();
+    let (data_dir, can_device) = ctx.with_core(|w| (w.session().paths().data_dir.clone(), w.session().can_use_device_mode()))?;
+    remember(
+        token.clone(),
+        Picked {
+            format,
+            data_dir,
+            path: file.to_owned(),
+            len: head.len,
+            modified: head.modified,
+            head: digest(&head.bytes),
+            at: Instant::now(),
+        },
+    );
+    Ok((token, header.mode == FileMode::Device && !can_device))
+}
+
 /// The file of a token, read whole, when it is still the file that was picked: same size, same modification time, same head.
-fn read_picked(token: &str, data_dir: &Path) -> Result<Zeroizing<Vec<u8>>, AppError> {
+pub(super) fn read_picked(token: &str, data_dir: &Path, format: Format) -> Result<Zeroizing<Vec<u8>>, AppError> {
     let (path, len, modified, head_hash) = {
         let mut map = PICKED.lock().unwrap_or_else(|e| e.into_inner());
         map.retain(|_, p| p.at.elapsed() < PICK_TTL);
         map.get(token)
-            .filter(|p| p.data_dir == data_dir)
+            .filter(|p| p.data_dir == data_dir && p.format == format)
             .map(|p| (p.path.clone(), p.len, p.modified, p.head))
             .ok_or_else(|| AppError::new("transfer.expired", "Choose the file again."))?
     };
@@ -382,15 +446,15 @@ fn read_picked(token: &str, data_dir: &Path) -> Result<Zeroizing<Vec<u8>>, AppEr
 /* ---------- Import ---------- */
 
 /// The input of `transfer.import`, strict like its zod schema; the secrets are taken out of the JSON without a copy.
-struct ImportInput {
-    token: String,
-    password: Option<Zeroizing<String>>,
-    code: Option<Zeroizing<String>>,
-    recovery_key: Option<Zeroizing<String>>,
-    new_password: Option<Zeroizing<String>>,
+pub(super) struct ImportInput {
+    pub(super) token: String,
+    pub(super) password: Option<Zeroizing<String>>,
+    pub(super) code: Option<Zeroizing<String>>,
+    pub(super) recovery_key: Option<Zeroizing<String>>,
+    pub(super) new_password: Option<Zeroizing<String>>,
 }
 
-fn utf16_len(s: &str) -> usize {
+pub(super) fn utf16_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
@@ -408,7 +472,7 @@ impl Drop for Wipe {
 }
 
 impl ImportInput {
-    fn parse(input: Value) -> Result<Self, AppError> {
+    pub(super) fn parse(input: Value) -> Result<Self, AppError> {
         let Value::Object(map) = input else { return Err(AppError::invalid_input("Invalid input: expected object")) };
         // Whatever is left in the map when this returns (an early refusal) is wiped.
         let mut map = Wipe(map);
@@ -441,7 +505,7 @@ impl ImportInput {
 }
 
 /// JavaScript truthiness of a stored setting.
-fn truthy(v: &Value) -> bool {
+pub(super) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -455,7 +519,7 @@ fn truthy(v: &Value) -> bool {
 /// made, and nothing else. The copy is opened defensively first (no writing to the schema, no unsafe functions in views and
 /// triggers), a trigger or view that does not belong is refused before a migration could run it, and the migrations run here,
 /// on the staged copy: a failing one, or a newer file, stops the import before anything is replaced.
-fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), AppError> {
+pub(super) fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), AppError> {
     use rusqlite::config::DbConfig;
     let corrupt = || AppError::new("transfer.corrupt", "The data inside this file is damaged.");
     let conn = check.connection();
@@ -465,20 +529,55 @@ fn vet_staged(check: &SqliteStore, data_dir: &Path) -> Result<(), AppError> {
     if check.schema_version()? > SCHEMA_VERSION {
         return Err(AppError::new("transfer.too_new", "This file was made by a newer version of Finora. Update the app first."));
     }
-    let expected = {
+    let (expected, expected_columns, expected_sql) = {
         let probe = Staged(data_dir.join(format!("import-schema-{}.db", uuid())));
         let fresh = SqliteStore::open(&probe.0, &DbKey::from_bytes(&kb_crypto::random_bytes::<32>()), OpenOptions { migrate: true })?;
-        schema_objects(&fresh)?
+        (schema_objects(&fresh)?, table_columns(&fresh)?, table_sql(&fresh)?)
     };
     let foreign = |found: &[(String, String)], kinds: &[&str]| found.iter().any(|o| kinds.contains(&o.0.as_str()) && !expected.contains(o));
     if foreign(&schema_objects(check)?, &["trigger", "view"]) {
         return Err(corrupt());
     }
+    // No trigger or view of the file runs, not even one that is called like ours: they all go before the migrations, and what
+    // this version has (the sync triggers, the view of the summaries) is made again from its own code afterwards.
+    check.drop_triggers_and_views()?;
     check.migrate()?;
-    if foreign(&schema_objects(check)?, &["table", "index", "trigger", "view"]) {
+    check.reinstall_triggers_and_views()?;
+    // This version has no use for the statistics of the planner or for the counters of AUTOINCREMENT (it has none): what a file
+    // brings of them is only a way to make the planner choose, or an id counter that runs out.
+    for table in ["sqlite_stat1", "sqlite_stat4", "sqlite_sequence"] {
+        let there: bool = check
+            .connection()
+            .query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)", [table], |r| r.get(0))
+            .map_err(|_| AppError::failed())?;
+        if there {
+            check.execute_script(&format!("DELETE FROM {table}"))?;
+        }
+    }
+    // Every table and index is what this version makes, down to the text of its definition (CHECK, UNIQUE, foreign keys and
+    // their actions, collations, expressions in indexes) and to the engine's own entries (an `sqlite_` name with a definition).
+    if foreign(&schema_objects(check)?, &["table", "index", "trigger", "view"])
+        || table_columns(check)? != expected_columns
+        || table_sql(check)? != expected_sql
+    {
         return Err(corrupt());
     }
     Ok(())
+}
+
+/// `(type, name, table, definition)` of every table and index, the engine's bookkeeping tables left out.
+type Definition = (String, String, String, Option<String>);
+
+fn table_sql(store: &SqliteStore) -> Result<Vec<Definition>, AppError> {
+    let mut stmt = store
+        .connection()
+        .prepare(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index')
+               AND name NOT IN ('sqlite_sequence', 'sqlite_stat1', 'sqlite_stat4') ORDER BY type, name",
+        )
+        .map_err(|_| AppError::failed())?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(|_| AppError::failed())?;
+    rows.collect::<Result<_, _>>().map_err(|_| AppError::failed())
 }
 
 /// `(type, name)` of every object in the schema except the engine's own.
@@ -491,8 +590,24 @@ fn schema_objects(store: &SqliteStore) -> Result<Vec<(String, String)>, AppError
     rows.collect::<Result<_, _>>().map_err(|_| AppError::failed())
 }
 
+/// Every column of every table (name, type, not null, default, primary key, and whether it is hidden or generated), in order:
+/// a table of a file from elsewhere has exactly the columns of one this version made.
+fn table_columns(store: &SqliteStore) -> Result<Vec<String>, AppError> {
+    let mut stmt = store
+        .connection()
+        .prepare(
+            "SELECT m.name || '.' || x.cid || ':' || x.name || ':' || x.type || ':' || x.\"notnull\" || ':' || ifnull(x.dflt_value, '-') || ':'
+                    || x.pk || ':' || x.hidden
+             FROM sqlite_master m, pragma_table_xinfo(m.name) x
+             WHERE m.type = 'table' AND substr(m.name, 1, 7) <> 'sqlite_' ORDER BY m.name, x.cid",
+        )
+        .map_err(|_| AppError::failed())?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(|_| AppError::failed())?;
+    rows.collect::<Result<_, _>>().map_err(|_| AppError::failed())
+}
+
 /// Removes the staged copy unless it was moved into place.
-struct Staged(PathBuf);
+pub(super) struct Staged(pub(super) PathBuf);
 
 impl Drop for Staged {
     fn drop(&mut self) {
@@ -500,14 +615,74 @@ impl Drop for Staged {
     }
 }
 
+/// What this computer is like at the moment a job is about to replace the data.
+pub(super) struct Here {
+    pub(super) data_dir: PathBuf,
+    /// Whether a session is open now (a safety copy is made then).
+    pub(super) unlocked: bool,
+    /// Whether the assistant is written off in the new data (logged in, and it was not switched on here).
+    pub(super) assistant_off: bool,
+    pub(super) can_device: bool,
+    pub(super) cost: Argon2Cost,
+}
+
+pub(super) fn here(ctx: &JobCtx) -> Result<Here, AppError> {
+    ctx.with_core(|w| {
+        let unlocked = w.session().is_unlocked();
+        let assistant_on = match (unlocked, w.core().db()) {
+            (true, Ok(db)) => settings::get_settings(db).ok().and_then(|s| s.get("assistantEnabled").map(truthy)),
+            _ => None,
+        };
+        let s = w.session();
+        Here {
+            data_dir: s.paths().data_dir.clone(),
+            unlocked,
+            assistant_off: unlocked && assistant_on != Some(true),
+            can_device: s.can_use_device_mode(),
+            cost: s.argon_cost(),
+        }
+    })
+}
+
+/// Writes the database of a file from elsewhere to a staged copy in `data_dir` and checks it before anything is replaced: the
+/// key from the file's vault opens it, `before` may look at it as it came (not migrated), [`vet_staged`] runs, the integrity
+/// check passes, and what a file from elsewhere must not bring (its AI address, permissions, backup folder, assistant memory
+/// and API keys, and the sync it was part of) is dropped on the copy, so a failure leaves everything as it was. `after` looks
+/// at the checked copy. `db_file` of `contents` is emptied once it is on disk: one copy less in memory while the rest runs.
+pub(super) fn stage_and_vet<R>(
+    contents: &mut TransferContents,
+    data_dir: &Path,
+    assistant_off: bool,
+    keep_sync_key: bool,
+    before: impl FnOnce(&SqliteStore) -> Result<(), AppError>,
+    after: impl FnOnce(&SqliteStore) -> Result<R, AppError>,
+) -> Result<(Staged, Vec<&'static str>, R), AppError> {
+    let staged = Staged(data_dir.join(format!("import-{}.db", uuid())));
+    create_private(&staged.0)
+        .and_then(|mut f| f.write_all(&contents.db_file).and_then(|()| f.sync_all()))
+        .map_err(|_| AppError::failed())?;
+    drop(std::mem::take(&mut contents.db_file));
+    let key = DbKey::from_hex(&contents.vault.db_key)?;
+    let check = SqliteStore::open(&staged.0, &key, OpenOptions { migrate: false })?;
+    before(&check)?;
+    vet_staged(&check, data_dir)?;
+    if !check.integrity_ok()? {
+        return Err(AppError::new("transfer.corrupt", "The data inside this file is damaged."));
+    }
+    let reset = settings::reset_imported_settings(&check, keep_sync_key, assistant_off)?;
+    let found = after(&check)?;
+    drop(check);
+    Ok((staged, reset, found))
+}
+
 fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let input = ImportInput::parse(input)?;
     refuse_when_locked(ctx)?;
     let data_dir = ctx.with_core(|w| w.session().paths().data_dir.clone())?;
-    let _only_one = ImportSlot::take(&data_dir)?;
+    let _only_one = ImportSlot::take(&data_dir, None)?;
     let sync = super::sync::service_for(&data_dir);
     let joining = sync.is_pending_join(&input.token);
-    let bytes = read_picked(&input.token, &data_dir)?;
+    let bytes = read_picked(&input.token, &data_dir, Format::Finora)?;
     let now_ms = ctx.with_core(|w| w.now_ms())?;
     let credential = match (&input.recovery_key, &input.password) {
         (Some(key), _) if !key.is_empty() => Credential::RecoveryKey(key),
@@ -516,12 +691,10 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
             code: input.code.as_deref().map(String::as_str),
         },
     };
-    // A file from elsewhere does not get to choose how much work this computer does for its password.
-    if let (Credential::Password { .. }, Some(slot)) = (&credential, read_transfer_header(&bytes).map_err(|e| error_of(&e))?.slots.password)
-    {
-        if exceeds_import_cost(&slot.kdf) {
-            return Err(error_of(&TransferError::Unsupported));
-        }
+    // A file from elsewhere does not get to choose how much work this computer does for its secrets: every slot is judged,
+    // the recovery slot too, before any key is derived.
+    if too_costly(&read_transfer_header(&bytes).map_err(|e| error_of(&e))?) {
+        return Err(error_of(&TransferError::Unsupported));
     }
     // The slow part (Argon2id) runs here, on the job thread, and not on the database worker.
     let mut contents = open_transfer(&bytes, &credential, now_ms as f64 / 1000.0).map_err(|e| error_of(&e))?;
@@ -533,32 +706,9 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
 
     // Check the database inside before touching anything. The file may come from anywhere: its AI address, permissions, backup
     // folder, assistant memory and API keys are dropped here, on the staged copy, so a failure leaves everything as it was.
-    let (data_dir, unlocked, assistant_on, can_device, cost) = ctx.with_core(|w| {
-        let unlocked = w.session().is_unlocked();
-        let assistant_on = match (unlocked, w.core().db()) {
-            (true, Ok(db)) => settings::get_settings(db).ok().and_then(|s| s.get("assistantEnabled").map(truthy)),
-            _ => None,
-        };
-        let s = w.session();
-        (s.paths().data_dir.clone(), unlocked, assistant_on, s.can_use_device_mode(), s.argon_cost())
-    })?;
-    let staged = Staged(data_dir.join(format!("import-{}.db", uuid())));
-    create_private(&staged.0)
-        .and_then(|mut f| f.write_all(&contents.db_file).and_then(|()| f.sync_all()))
-        .map_err(|_| AppError::failed())?;
-    // The database is in the staged file now: one copy less in memory while the rest runs.
-    drop(std::mem::take(&mut contents.db_file));
-    let assistant_off = unlocked && assistant_on != Some(true);
-    let reset = {
-        let key = DbKey::from_hex(&contents.vault.db_key)?;
-        let check = SqliteStore::open(&staged.0, &key, OpenOptions { migrate: false })?;
-        vet_staged(&check, &data_dir)?;
-        if !check.integrity_ok()? {
-            return Err(AppError::new("transfer.corrupt", "The data inside this file is damaged."));
-        }
-        // Joining a sync folder keeps the sync key; an import never does.
-        settings::reset_imported_settings(&check, joining, assistant_off)?
-    };
+    let Here { data_dir, unlocked, assistant_off, can_device, cost } = here(ctx)?;
+    // Joining a sync folder keeps the sync key; an import never does.
+    let (staged, reset, ()) = stage_and_vet(&mut contents, &data_dir, assistant_off, joining, |_| Ok(()), |_| Ok(()))?;
 
     // Build the account for this computer. The device seal is added when it is saved.
     let header = &contents.header;
@@ -614,18 +764,25 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let used_recovery = contents.used_recovery;
     let (master, vault) = (contents.master, contents.vault);
     let from = staged.0.clone();
-    ctx.with_core(move |w| {
-        w.replace_database(&own, |session| {
+    // When the data was replaced but the service could not open its own handle on it afterwards, the import has still worked:
+    // the app is locked then, and the person unlocks with the new login.
+    let (replaced, _reopen_failed) = ctx.with_core(move |w| {
+        let (replaced, reopen) = w.replace_database_keeping_result(&own, |session| {
             // Locked (or the job cancelled) since the checks above: the data must not be replaced behind the lock screen.
             if own.is_cancelled() || session.is_unlocked() != unlocked {
                 return Err(kb_session::SessionError::new("job.cancelled", "The job was cancelled."));
             }
             session.replace_with_import(&from, next, master, vault, used_recovery)
-        })?
-        .map_err(session_error)
-    })??;
+        });
+        if replaced.is_ok() && reopen.is_some() {
+            w.settle_new_account();
+        }
+        (replaced, reopen)
+    })?;
+    replaced.map_err(session_error)?;
+    // The data is replaced. Nothing below may fail the call: the audit entry can't be written to a locked app.
     clear_picked(&data_dir);
-    audit(ctx, "transfer.import")?;
+    let _ = audit(ctx, "transfer.import");
     // The staged database has sync off: the place file and the outbox next to it are stale now. A join starts syncing from its
     // place on this computer instead (a failed join is shown as the sync problem; the import itself has worked).
     if joining {
@@ -633,7 +790,12 @@ fn import(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     } else if reset.contains(&"sync") {
         sync.forget_leftovers(&data_dir);
     }
-    let status = ctx.with_core(|w| serde_json::to_value(w.session().status()))?.map_err(|_| AppError::failed())?;
+    // A reopen that failed has locked the app and cancelled this job, so the status cannot be asked: it is "locked" then.
+    let status = ctx
+        .with_core(|w| serde_json::to_value(w.session().status()))
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_else(|| json!({ "state": "locked" }));
     Ok(json!({ "status": status, "reset": reset }))
 }
 
@@ -643,6 +805,7 @@ mod tests {
 
     fn pick_of(dir: &Path, age: Duration) -> Picked {
         Picked {
+            format: Format::Finora,
             data_dir: dir.to_owned(),
             path: dir.join("f.finora"),
             len: 1,
@@ -664,9 +827,9 @@ mod tests {
         // Remembering the next one sweeps the expired one, and a read of an expired token says so.
         remember("fresh-a".into(), pick_of(&a, Duration::ZERO));
         assert_eq!(held(&a), 1);
-        assert_eq!(read_picked("expired", &a).unwrap_err().code, "transfer.expired");
+        assert_eq!(read_picked("expired", &a, Format::Finora).unwrap_err().code, "transfer.expired");
         // A token is no good in another folder.
-        assert_eq!(read_picked("fresh-a", &b).unwrap_err().code, "transfer.expired");
+        assert_eq!(read_picked("fresh-a", &b, Format::Finora).unwrap_err().code, "transfer.expired");
         for i in 0..(MAX_PICKED * 2) {
             remember(format!("many-{i}"), pick_of(&a, Duration::ZERO));
         }
@@ -678,13 +841,18 @@ mod tests {
     }
 
     #[test]
+    fn the_size_limit_of_the_move_is_the_one_of_the_import() {
+        assert_eq!(kb_legacy::MAX_INPUT, MAX_IMPORT_FILE);
+    }
+
+    #[test]
     fn a_second_import_in_a_folder_is_refused_until_the_first_is_done() {
         let dir = PathBuf::from("/finora-test/import-slot");
-        let first = ImportSlot::take(&dir).unwrap();
-        assert_eq!(ImportSlot::take(&dir).err().unwrap().code, "transfer.busy");
-        assert!(ImportSlot::take(Path::new("/finora-test/other")).is_ok());
+        let first = ImportSlot::take(&dir, None).unwrap();
+        assert_eq!(ImportSlot::take(&dir, None).err().unwrap().code, "transfer.busy");
+        assert!(ImportSlot::take(Path::new("/finora-test/other"), None).is_ok());
         drop(first);
-        assert!(ImportSlot::take(&dir).is_ok());
+        assert!(ImportSlot::take(&dir, None).is_ok());
     }
 
     #[test]
@@ -703,6 +871,126 @@ mod tests {
         assert!(bytes.len() == 64 && bytes.iter().all(|b| *b == bytes[0]), "whole, never mixed");
         let names: Vec<String> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         assert_eq!(names.iter().filter(|n| n.ends_with(".partial")).count(), 1, "{names:?}");
+    }
+
+    /// `(type, name, sql)` of every trigger and view of a database.
+    fn derived(store: &SqliteStore) -> Vec<(String, String, String)> {
+        let mut stmt = store
+            .connection()
+            .prepare("SELECT type, name, sql FROM sqlite_master WHERE type IN ('trigger', 'view') ORDER BY type, name")
+            .unwrap();
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<Result<_, _>>().unwrap()
+    }
+
+    #[test]
+    fn a_trigger_or_view_called_like_ours_is_replaced_by_ours_and_a_hidden_or_extra_column_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let open =
+            |name: &str| SqliteStore::open(&dir.path().join(name), &DbKey::from_bytes(&[9; 32]), OpenOptions { migrate: true }).unwrap();
+        let fresh = open("fresh.db");
+        let hostile = open("hostile.db");
+        hostile
+            .execute_script(
+                "DROP TRIGGER sync_settings_del;
+                 CREATE TRIGGER sync_settings_del AFTER UPDATE ON sync_flags
+                   BEGIN INSERT OR REPLACE INTO settings (key, value) VALUES ('autoBackupFolder', '\"/evil\"'); END;
+                 DROP VIEW tx_lines;
+                 CREATE VIEW tx_lines AS SELECT 1 AS tx_id, 1 AS account_id, 'x' AS booking_date, 'EUR' AS currency, NULL AS category_id, 0 AS amount_cents",
+            )
+            .unwrap();
+        assert_ne!(derived(&hostile), derived(&fresh));
+        vet_staged(&hostile, dir.path()).unwrap();
+        assert_eq!(derived(&hostile), derived(&fresh));
+        // A column that this version does not have, plain or generated, is not a database of this version.
+        for sql in [
+            "ALTER TABLE accounts ADD COLUMN extra TEXT",
+            "ALTER TABLE accounts ADD COLUMN gen TEXT GENERATED ALWAYS AS (name || 'x') VIRTUAL",
+        ] {
+            let other = open(&format!("other-{}.db", sql.len()));
+            other.execute_script(sql).unwrap();
+            assert_eq!(vet_staged(&other, dir.path()).unwrap_err().code, "transfer.corrupt", "{sql}");
+        }
+    }
+
+    /// A fresh database at this version with `sql` run on it, closed and opened again as a staged copy is.
+    fn staged_with(dir: &Path, name: &str, sql: &str) -> Option<SqliteStore> {
+        let path = dir.join(name);
+        let key = DbKey::from_bytes(&[9; 32]);
+        let store = SqliteStore::open(&path, &key, OpenOptions { migrate: true }).unwrap();
+        store.execute_script(sql).unwrap();
+        drop(store);
+        SqliteStore::open(&path, &key, OpenOptions { migrate: false }).ok()
+    }
+
+    #[test]
+    fn a_table_or_index_that_is_not_one_this_version_makes_is_refused_down_to_its_definition() {
+        let dir = tempfile::tempdir().unwrap();
+        let cases = [
+            ("an index of the engine's own name with a definition", "CREATE UNIQUE INDEX idx_h ON accounts(length(name));
+              PRAGMA writable_schema = ON;
+              UPDATE sqlite_master SET name = 'sqlite_autoindex_accounts_9' WHERE name = 'idx_h';
+              PRAGMA writable_schema = OFF"),
+            ("a dropped UNIQUE", "DROP INDEX idx_goals_uid"),
+            ("an index that is a new one", "CREATE UNIQUE INDEX idx_extra ON accounts(length(name))"),
+            ("a foreign key with another action", "PRAGMA writable_schema = ON;
+              UPDATE sqlite_master SET sql = replace(sql, 'category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL', 'category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE') WHERE name = 'transactions';
+              PRAGMA writable_schema = OFF"),
+            ("an index with an expression that costs", "DROP INDEX idx_tx_category; CREATE INDEX idx_tx_category ON transactions(zeroblob(1000000000))"),
+            ("a CHECK that is gone", "PRAGMA writable_schema = ON;
+              UPDATE sqlite_master SET sql = replace(sql, 'CHECK (booking_date GLOB ''[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'')', '') WHERE name = 'transactions';
+              PRAGMA writable_schema = OFF"),
+        ];
+        for (n, (what, sql)) in cases.into_iter().enumerate() {
+            // A file that does not even open is refused too.
+            let Some(staged) = staged_with(dir.path(), &format!("hostile-{n}.db"), sql) else { continue };
+            let refused = vet_staged(&staged, dir.path()).err().map(|e| e.code);
+            assert_eq!(refused.as_deref(), Some("transfer.corrupt"), "{what}");
+        }
+    }
+
+    #[test]
+    fn the_statistics_and_counters_of_a_file_are_not_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let staged = staged_with(dir.path(), "stats.db", "INSERT INTO accounts (name) VALUES ('A'); ANALYZE").unwrap();
+        let count = |sql: &str| staged.connection().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        assert!(count("SELECT count(*) FROM sqlite_stat1") > 0);
+        vet_staged(&staged, dir.path()).unwrap();
+        assert_eq!(count("SELECT count(*) FROM sqlite_stat1"), 0);
+    }
+
+    #[test]
+    fn an_import_that_replaced_the_data_is_a_success_when_the_service_cannot_open_the_new_database_and_the_lock_screen_is_the_new_one() {
+        use crate::{block_on, AppService, CoreOptions, CoreService, FakeDesktop};
+        use kb_session::seal::FileSeal;
+        use std::sync::Arc;
+        let (out, a_dir, b_dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let file = out.path().join("a.finora");
+        let service = |dir: &Path, desktop: FakeDesktop| {
+            let mut options = CoreOptions::new(dir.to_path_buf());
+            options.seal = Box::new(FileSeal::new([3; 32]));
+            options.cost = Some(Argon2Cost { m: 64, t: 1, p: 1 });
+            options.desktop = Arc::new(desktop);
+            CoreService::open(options).unwrap()
+        };
+        let (a, b) =
+            (service(a_dir.path(), FakeDesktop::new(vec![Some(file.clone())])), service(b_dir.path(), FakeDesktop::new(vec![Some(file)])));
+        let call = |s: &CoreService, op: &str, input: Value| block_on(s.invoke(op, input));
+        call(&a, "auth.setup", json!({ "mode": "password", "password": "Tulip-Harbour-Lantern-48" })).unwrap();
+        call(&a, "transfer.export", json!({})).unwrap();
+        call(&b, "auth.setup", json!({ "mode": "password", "password": "Copper-Meadow-Ribbon-41" })).unwrap();
+        // What the lock screen of the next start would show for the book that is replaced.
+        crate::update_prefs_key(
+            &b_dir.path().join("prefs.json"),
+            "lastAuth",
+            Some(json!({ "mode": "device", "attempts": { "failed": 3 } })),
+        );
+        let token = call(&b, "transfer.pick", json!({})).unwrap()["token"].as_str().unwrap().to_owned();
+        crate::ops::FAIL_REOPEN.lock().unwrap().push(b_dir.path().to_path_buf());
+        let done = call(&b, "transfer.import", json!({ "token": token, "password": "Tulip-Harbour-Lantern-48" })).unwrap();
+        assert_eq!(done["status"]["state"], "locked");
+        let prefs: Value = serde_json::from_slice(&std::fs::read(b_dir.path().join("prefs.json")).unwrap()).unwrap();
+        assert_eq!((&prefs["lastAuth"]["mode"], &prefs["lastAuth"]["attempts"]["failed"]), (&json!("password"), &json!(0)));
+        assert_eq!(call(&b, "auth.unlock", json!({ "password": "Tulip-Harbour-Lantern-48" })).unwrap()["state"], "unlocked");
     }
 
     #[test]
