@@ -117,6 +117,9 @@ jobs:
           - { runner: ubuntu-24.04-arm, os_name: linux, arch: arm64 }
     env:
       TAG: ${{ matrix.os_name }}-${{ matrix.arch }}
+      # Debug builds (tests, kb-pdf-cli) carry line tables only: the full debug info of the slint-generated code made the
+      # test build of `finora` run out of time on macos-arm64 and lose the ubuntu-latest runner.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,7 +170,12 @@ jobs:
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$GITHUB_WORKSPACE/helper/finora-mcp$ext" .
           "$GITHUB_WORKSPACE/helper/finora-mcp$ext" --version
           # Known vulnerabilities in the Go standard library and modules the helper uses, for this target (pinned version).
-          go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+          # The vulnerability database is fetched from vuln.go.dev; runners sometimes cannot resolve it, so a failed run is repeated.
+          for attempt in 1 2 3; do
+            go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 20
+          done
 
       # Slint needs fontconfig to build (and at run time); xvfb gives the start-up test a display; libxkbcommon-x11 is loaded at run time.
       - name: Linux packages
