@@ -54,6 +54,8 @@ dev-start = []
 flate2.workspace = true
 kb-crypto.workspace = true
 kb-db.workspace = true
+# The UI tests serve a release manifest signed with the TEST-ONLY key.
+kb-update = { workspace = true, features = ["signing"] }
 tempfile.workspace = true
 
 [[bin]]

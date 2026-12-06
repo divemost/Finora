@@ -235,9 +235,8 @@ pub fn verify(keys: &[Key], manifest: &[u8], sig: &[u8]) -> Result<Manifest, Sig
 }
 
 /// What ties a verified manifest to the release being offered: the manifest's version is the release tag without its `v`
-/// (so a fake tag cannot carry a genuine older manifest), it is newer than the running version, and `name` is listed. Returns
-/// the file's entry: its hash and size are the only ones the app believes.
-pub fn bind<'m>(manifest: &'m Manifest, tag_version: &str, current: &str, name: &str) -> Result<&'m ManifestFile, SignatureError> {
+/// (so a fake tag cannot carry a genuine older manifest) and it is newer than the running version.
+pub fn bind_release(manifest: &Manifest, tag_version: &str, current: &str) -> Result<(), SignatureError> {
     let mismatch = |why: &str| Err(SignatureError::Mismatch(why.to_owned()));
     if manifest.version != tag_version {
         return mismatch("the manifest is for another version than the release tag");
@@ -245,10 +244,13 @@ pub fn bind<'m>(manifest: &'m Manifest, tag_version: &str, current: &str, name: 
     if !newer(&manifest.version, current) {
         return mismatch("the manifest's version is not newer than the running one");
     }
-    match manifest.find(name) {
-        Some(file) => Ok(file),
-        None => mismatch("the manifest does not list the update file"),
-    }
+    Ok(())
+}
+
+/// `bind_release`, and `name` must be listed. Returns the file's entry: its hash and size are the only ones the app believes.
+pub fn bind<'m>(manifest: &'m Manifest, tag_version: &str, current: &str, name: &str) -> Result<&'m ManifestFile, SignatureError> {
+    bind_release(manifest, tag_version, current)?;
+    manifest.find(name).ok_or_else(|| SignatureError::Mismatch("the manifest does not list the update file".to_owned()))
 }
 
 /// Signing, for tests and the release tool's cross-checks only (feature `signing`; the app never signs).

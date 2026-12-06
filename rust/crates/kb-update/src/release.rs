@@ -1,4 +1,4 @@
-//! Releases and their files: version order, the release JSON of GitHub, which file is this computer's, and SHA256SUMS.
+//! Releases and their files: version order, the release JSON of GitHub and which file is this computer's.
 use serde_json::Value;
 
 /// How this copy of Finora was installed, and so which release file it needs (`UpdateKind`).
@@ -103,40 +103,12 @@ pub fn safe_asset_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && name.bytes().all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
 }
 
-/// `checksumFromSums`: the SHA-256 for `name` from a SHA256SUMS file: lines of `<hash>  <name>` or `<hash> *<name>`, the name
-/// compared whole.
-pub fn checksum_from_sums(text: &str, name: &str) -> Option<String> {
-    for line in text.split('\n') {
-        let line = line.strip_suffix('\r').unwrap_or(line).trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
-        let b = line.as_bytes();
-        if b.len() > 66
-            && b[..64].iter().all(u8::is_ascii_hexdigit)
-            && b[64] == b' '
-            && (b[65] == b' ' || b[65] == b'*')
-            && &line[66..] == name
-        {
-            return Some(line[..64].to_ascii_lowercase());
-        }
-    }
-    None
-}
-
 /// One file of a release.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
     pub name: String,
     pub url: String,
     pub size: Option<u64>,
-    /// GitHub's own record of the file's hash, `sha256:<hex>`, when it has one.
-    pub digest: Option<String>,
-}
-
-impl Asset {
-    /// The SHA-256 GitHub reports for the file: 64 hex digits, lower case.
-    pub fn digest_sha256(&self) -> Option<String> {
-        let hex = self.digest.as_deref()?.strip_prefix("sha256:")?;
-        (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
-    }
 }
 
 /// What the check needs of GitHub's `releases/latest` answer.
@@ -174,7 +146,6 @@ pub fn parse_release(v: &Value) -> Release {
                         name: text(a, "name")?,
                         url: text(a, "browser_download_url")?,
                         size: a.get("size").and_then(Value::as_u64),
-                        digest: text(a, "digest"),
                     })
                 })
                 .collect()
@@ -188,11 +159,6 @@ pub fn parse_release(v: &Value) -> Release {
         prerelease: v.get("prerelease").and_then(Value::as_bool).unwrap_or(false),
         assets,
     }
-}
-
-/// The checksum file of a release: `SHA256SUMS` or `SHA256SUMS.txt`.
-pub fn sums_asset(assets: &[Asset]) -> Option<&Asset> {
-    assets.iter().find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS") || a.name.eq_ignore_ascii_case("SHA256SUMS.txt"))
 }
 
 #[cfg(test)]
@@ -296,25 +262,11 @@ mod tests {
     }
 
     #[test]
-    fn checksums_are_read_from_a_sums_file() {
-        let hash = "ab".repeat(32);
-        let upper = "CD".repeat(32);
-        let sums = format!("{hash}  one.msi\r\n{upper} *two.msi\n\n  {hash}  three.msi  \n{hash} four.msi\n{}  five.msi\n", "e".repeat(63));
-        assert_eq!(checksum_from_sums(&sums, "one.msi"), Some(hash.clone()));
-        assert_eq!(checksum_from_sums(&sums, "two.msi"), Some("cd".repeat(32)));
-        assert_eq!(checksum_from_sums(&sums, "three.msi"), Some(hash));
-        assert_eq!(checksum_from_sums(&sums, "four.msi"), None);
-        assert_eq!(checksum_from_sums(&sums, "five.msi"), None);
-        assert_eq!(checksum_from_sums(&sums, "one.ms"), None);
-        assert_eq!(checksum_from_sums(&sums, "ne.msi"), None);
-    }
-
-    #[test]
     fn a_release_is_read_loosely() {
         let r = parse_release(&json!({
             "tag_name": "v0.30.0", "body": "notes", "html_url": "https://github.com/x", "draft": false, "prerelease": true,
             "assets": [
-                { "name": "a.msi", "browser_download_url": "https://github.com/a", "size": 5, "digest": "sha256:ABCDEF" },
+                { "name": "a.msi", "browser_download_url": "https://github.com/a", "size": 5 },
                 { "name": "no-url" },
                 { "browser_download_url": "https://github.com/b" },
                 { "name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/s", "size": 1.5 }
@@ -327,12 +279,7 @@ mod tests {
         assert_eq!(r.assets.len(), 2);
         assert_eq!(r.assets[0].size, Some(5));
         assert_eq!(r.assets[1].size, None);
-        assert_eq!(r.assets[0].digest_sha256(), None, "not 64 hex digits");
-        assert_eq!(sums_asset(&r.assets).map(|a| a.name.as_str()), Some("SHA256SUMS.txt"));
         assert_eq!(parse_release(&json!({ "tag_name": "" })).tag, None);
         assert_eq!(parse_release(&json!(null)), Release::default());
-        let hex = "Ab".repeat(32);
-        let a = Asset { name: String::new(), url: String::new(), size: None, digest: Some(format!("sha256:{hex}")) };
-        assert_eq!(a.digest_sha256(), Some(hex.to_ascii_lowercase()));
     }
 }

@@ -317,7 +317,29 @@ mod tests {
                 "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/Finora/releases/tag/v0.31.0", "body": "", "draft": false,
                 "prerelease": false, "assets": assets
             });
-            let h = Harness::new(vec![Recorded::new(api, 503, ""), Recorded::new(api, 200, &release.to_string())], "light", "en");
+            // The release's signed manifest (TEST-ONLY key), which the check reads before it offers anything.
+            let base = "https://github.com/divemost/Finora/releases/download/v0.31.0";
+            let manifest = format!("finora-update 1\nversion 0.31.0\nfile {} 5000000 {name}\n", "ab".repeat(32));
+            let key = kb_update::signing::PrivateKey::test_only();
+            let signature = String::from_utf8(key.sign_manifest(manifest.as_bytes()).unwrap()).unwrap();
+            let mut release = release;
+            for file in ["finora-update.txt", "finora-update.txt.minisig"] {
+                release["assets"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({ "name": file, "size": 1, "browser_download_url": format!("{base}/{file}") }));
+            }
+            let h = Harness::with_update_keys(
+                vec![
+                    Recorded::new(api, 503, ""),
+                    Recorded::new(api, 200, &release.to_string()),
+                    Recorded::new(&format!("{base}/finora-update.txt"), 200, &manifest),
+                    Recorded::new(&format!("{base}/finora-update.txt.minisig"), 200, &signature),
+                ],
+                "light",
+                "en",
+                Some(vec![key.public()]),
+            );
             h.ui.global::<crate::ShellState>().set_page("settings".into());
             crate::pages::show(&h.ctl, &h.ui, "settings");
             let st = h.ui.global::<AboutState>();
