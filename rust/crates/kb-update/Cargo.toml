@@ -1,13 +1,20 @@
 [package]
 name = "kb-update"
 version = "0.0.0"
-description = "Updater logic without any network or process: release JSON, asset names, version order, SHA256SUMS, the Windows update plan, verified downloads (src/core/update.ts)"
+description = "Updater logic without any network or process: release JSON, asset names, version order, the signed update manifest, the Windows update plan, verified downloads (src/core/update.ts)"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# Signing with the TEST-ONLY key in the release tool's format, for tests only (kb-service enables it for its tests, so the
+# workspace tests run the signing checks). The app never signs and never enables this.
+signing = []
+
 [dependencies]
+base64.workspace = true
+ring.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

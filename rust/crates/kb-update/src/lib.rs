@@ -9,6 +9,7 @@
 mod download;
 mod plan;
 mod release;
+mod signature;
 mod state;
 
 pub use download::{
@@ -19,8 +20,14 @@ pub use release::{
     asset_name_matches, checksum_from_sums, install_kind, newer, parse_release, pick_asset, safe_asset_name, sums_asset, Asset, Kind,
     Release,
 };
+#[cfg(feature = "signing")]
+pub use signature::signing;
+pub use signature::{
+    bind, built_in_keys, parse_key, parse_keys, parse_manifest, verify, verify_signature, Key, Manifest, ManifestFile, SignatureError,
+    MANIFEST_ASSET, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES, SIGNATURE_ASSET,
+};
 pub use state::{
-    check_failed, download_failure, failed_update, http_failure, judge_pending, msi_outcome_message, parse_iso_ms, update_failure,
-    wait_for_helper_start, FailureKind, HelperProbe, HelperStart, Pending, UpdateFailure, HELPER_START_LIMIT, HELPER_START_POLL,
-    PENDING_GRACE_MS, WINDOW_OUTCOMES,
+    check_failed, download_failure, failed_update, http_failure, judge_pending, msi_outcome_message, parse_iso_ms, signature_failure,
+    update_failure, wait_for_helper_start, FailureKind, HelperProbe, HelperStart, Pending, UpdateFailure, HELPER_START_LIMIT,
+    HELPER_START_POLL, PENDING_GRACE_MS, WINDOW_OUTCOMES,
 };

@@ -41,6 +41,8 @@ objc2-foundation = "0.3"
 objc2-local-authentication = "0.3"
 
 [build-dependencies]
+# build.rs reads the update keys (tools/finora-mcp/updsig/keys.txt) of a distribution build.
+base64.workspace = true
 slint-build = "1.19"
 
 # `dev-start`: the hidden development start flags (`--fake-device`, `--demo-setup`). Off in release builds; the start-up
