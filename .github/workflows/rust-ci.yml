@@ -16,6 +16,7 @@ on:
       - 'src/core/**'
       - 'src/shared/**'
       - 'src/main/**'
+      - 'tools/finora-mcp/updsig/**'
       - 'package-lock.json'
       - '.github/workflows/rust-ci.yml'
   pull_request:
@@ -25,6 +26,7 @@ on:
       - 'src/core/**'
       - 'src/shared/**'
       - 'src/main/**'
+      - 'tools/finora-mcp/updsig/**'
       - 'package-lock.json'
       - '.github/workflows/rust-ci.yml'
   workflow_dispatch:

@@ -22,6 +22,7 @@ on:
       - 'rust/crates/kb-import/**'
       - 'rust/crates/kb-pdf/**'
       - 'rust/crates/kb-oseal/**'
+      - 'rust/crates/kb-update/**'
       - 'rust/about.toml'
       - 'rust/about.hbs'
       - 'rust/tools/third-party-notices.sh'
@@ -45,6 +46,7 @@ on:
       - 'rust/crates/kb-import/**'
       - 'rust/crates/kb-pdf/**'
       - 'rust/crates/kb-oseal/**'
+      - 'rust/crates/kb-update/**'
       - 'rust/about.toml'
       - 'rust/about.hbs'
       - 'rust/tools/third-party-notices.sh'
@@ -234,6 +236,42 @@ jobs:
           THIRD-PARTY-NOTICES.txt holds the licences of all libraries the app contains.
           EOF
           ls -l stage
+
+      # The signed update manifest, end to end, with a throwaway key (the real keys are not in this repository and no private key is
+      # ever in CI except in the future release workflow): finora-sign makes a manifest over the staged files, signs it, and checks
+      # it; a tampered file and a tampered manifest must fail; then the Rust verifier of the app (kb-update) checks the same files.
+      - name: Signed update manifest end to end (throwaway key)
+        if: runner.os == 'Linux' && matrix.arch == 'x64'
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/sign"
+          mkdir -p "$work/files"
+          (cd tools/finora-mcp && CGO_ENABLED=0 go build -trimpath -o "$work/finora-sign" ./cmd/finora-sign)
+          cp stage/finora stage/README.txt stage/THIRD-PARTY-NOTICES.txt "$work/files/"
+          sign="$work/finora-sign"
+          "$sign" keygen -out "$work/test.key" -pub "$work/test.pub"
+          "$sign" manifest -version 9.9.9 -out "$work/files/finora-update.txt" "$work/files/finora" "$work/files/README.txt" "$work/files/THIRD-PARTY-NOTICES.txt"
+          "$sign" sign -allow-untrusted -key "$work/test.key" -manifest "$work/files/finora-update.txt" -out "$work/files/finora-update.txt.minisig"
+          "$sign" verify -pub "$work/test.pub" -manifest "$work/files/finora-update.txt" -sig "$work/files/finora-update.txt.minisig" -dir "$work/files"
+          # The built-in keys do not trust a throwaway key.
+          if "$sign" verify -manifest "$work/files/finora-update.txt" -sig "$work/files/finora-update.txt.minisig" -dir "$work/files"; then
+            echo "::error::a throwaway key verified against the built-in keys"; exit 1
+          fi
+          # A tampered copy must fail.
+          cp -r "$work/files" "$work/tampered"
+          printf x >> "$work/tampered/finora"
+          if "$sign" verify -pub "$work/test.pub" -manifest "$work/tampered/finora-update.txt" -sig "$work/tampered/finora-update.txt.minisig" -dir "$work/tampered"; then
+            echo "::error::a tampered file verified"; exit 1
+          fi
+          cp -r "$work/files" "$work/tampered2"
+          sed -i 's/^version 9/version 8/' "$work/tampered2/finora-update.txt"
+          if "$sign" verify -pub "$work/test.pub" -manifest "$work/tampered2/finora-update.txt" -sig "$work/tampered2/finora-update.txt.minisig" -dir "$work/tampered2"; then
+            echo "::error::a tampered manifest verified"; exit 1
+          fi
+          cd rust
+          FINORA_SIGN_E2E_DIR="$work/files" FINORA_SIGN_E2E_PUB="$work/test.pub" cargo test --locked -p kb-update --test e2e -- --nocapture
 
       # The debug build of the tests (and of kb-pdf-cli, which tests/pdf.rs of kb-service starts) is a step of its own: on a cold
       # cache it takes about 30 minutes on the Intel macOS runner and must not eat the time of the tests.
