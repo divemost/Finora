@@ -1,0 +1,9 @@
+# The public keys the Finora app and its update helper trust to sign update manifests (see docs/release-signing.md).
+# One minisign public key per line ("RW..."): first the primary key, then the offline backup key. Blank lines and lines that
+# start with "#" are ignored.
+#
+# The Rust app (rust/crates/kb-update) and the Go helper (tools/finora-mcp) both read this one file, so they cannot drift apart.
+#
+# NO KEYS ARE HERE YET. The owner generates the two production keys with `finora-sign keygen` and adds their public lines.
+# Until then every update check fails with "no trusted key", and a distribution build (FINORA_DIST=1) refuses to build.
+# Never put the TEST-ONLY key of testdata/ here; the tests refuse it.
