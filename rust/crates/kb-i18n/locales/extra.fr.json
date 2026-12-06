@@ -162,7 +162,10 @@
     "move_too_costly": "L’ouverture de ce fichier demande plus de mémoire ou de temps que cette application ne le permet ; il n’a donc pas été ouvert.",
     "move_weak_password": "Ce mot de passe ne respecte pas les exigences actuelles : au moins 12 caractères, trois types de caractères, et pas de mot de passe courant ou prévisible. Choisissez-en un nouveau.",
     "move_needs_new_password": "Vous avez ouvert ce fichier avec sa clé de récupération ; choisissez donc un nouveau mot de passe pour cet ordinateur.",
-    "update_relaunch_failed": "La nouvelle version a été mise en place, mais n’a pas pu être démarrée. Relancez l’application vous-même."
+    "update_relaunch_failed": "La nouvelle version a été mise en place, mais n’a pas pu être démarrée. Relancez l’application vous-même.",
+    "update_signature_missing": "This release has no signed update information, so it can’t be checked and won’t be offered. Download it from the releases page instead.",
+    "update_signature_invalid": "The update could not be verified, so it won’t be offered. Try again later.",
+    "update_signature_mismatch": "The update does not match the release it was published with, so it could not be verified and won’t be offered. Try again later."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"

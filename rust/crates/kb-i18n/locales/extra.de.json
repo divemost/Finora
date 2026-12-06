@@ -162,7 +162,10 @@
     "move_too_costly": "Diese Datei verlangt zum Öffnen mehr Speicher oder Zeit, als diese App erlaubt, und wurde deshalb nicht geöffnet.",
     "move_weak_password": "Dieses Passwort erfüllt die heutigen Anforderungen nicht: mindestens 12 Zeichen, drei Zeichenarten und kein häufiges oder leicht zu erratendes Passwort. Wähle ein neues Passwort.",
     "move_needs_new_password": "Du hast diese Datei mit dem Wiederherstellungsschlüssel geöffnet. Wähle deshalb ein neues Passwort für diesen Computer.",
-    "update_relaunch_failed": "Die neue Version wurde eingespielt, konnte aber nicht gestartet werden. Starte die App selbst noch einmal."
+    "update_relaunch_failed": "Die neue Version wurde eingespielt, konnte aber nicht gestartet werden. Starte die App selbst noch einmal.",
+    "update_signature_missing": "This release has no signed update information, so it can’t be checked and won’t be offered. Download it from the releases page instead.",
+    "update_signature_invalid": "The update could not be verified, so it won’t be offered. Try again later.",
+    "update_signature_mismatch": "The update does not match the release it was published with, so it could not be verified and won’t be offered. Try again later."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"
