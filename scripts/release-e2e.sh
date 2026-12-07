@@ -15,7 +15,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GOFLAGS=-buildvcs=false GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=e2e GIT_AUTHOR_EMAIL=e2e@example.invalid GIT_COMMITTER_NAME=e2e GIT_COMMITTER_EMAIL=e2e@example.invalid
-unset FINORA_UPDATE_SIGNING_KEY FINORA_FIRST_VERSION
+unset FINORA_UPDATE_SIGNING_KEY FINORA_FIRST_VERSION GITHUB_ACTIONS
 
 passed=0
 die() { echo "E2E FAILED: $*" >&2; exit 1; }
@@ -26,6 +26,7 @@ expect_fail() {
   local name=$1 pattern=$2; shift 2
   local out
   if out=$("$@" 2>&1); then die "$name: was ACCEPTED: $out"; fi
+  ! grep -q "Traceback" <<<"$out" || die "$name: a crash, not a refusal: $out"
   grep -qE "$pattern" <<<"$out" || die "$name: refused, but not for the expected reason ($pattern): $out"
   ok "$name (refused)"
 }
@@ -84,13 +85,17 @@ make_release() { # DIR VERSION SIGNER KEYNAME
 verify() { chk verify "$1" "$2" "$3"; }
 copy() { rm -rf "$work/case"; cp -r "$1" "$work/case"; }
 
-# ===== 1. the first signed release: no previous tag =====
+# ===== 1. the first signed release: no previous tag (a tag below 0.1.0 is another product's and is ignored) =====
+git -C "$repo" commit -q --allow-empty -m "before the first release"
+git -C "$repo" tag -a v0.0.5 -m "not a Finora release"
 release_commit 0.1.0 "$pub_P1" "$pub_B1"
 make_release "$work/r010" 0.1.0 "$work/bin/sign-0.1.0" P1
 expect_ok "first release is accepted" verify "$work/r010" v0.1.0 "$work/bin/sign-0.1.0"
 out=$(verify "$work/r010" v0.1.0 "$work/bin/sign-0.1.0")
 grep -q "FIRST SIGNED RELEASE" <<<"$out" || die "the first release does not say so"
 ok "the first release is announced in the log"
+expect_ok "the first-version override is ignored in GitHub Actions (0.1.0 stays the first version)" \
+  inrepo env GITHUB_ACTIONS=true FINORA_FIRST_VERSION=0.5.0 "$root/scripts/release-check.sh" verify "$work/r010" v0.1.0 "$work/bin/sign-0.1.0"
 expect_fail "first release with a version that is not the first version" "must be version 0.5.0" \
   inrepo env FINORA_FIRST_VERSION=0.5.0 "$root/scripts/release-check.sh" verify "$work/r010" v0.1.0 "$work/bin/sign-0.1.0"
 
@@ -201,19 +206,42 @@ expect_ok "signed folder equals the sign job's digests" signed "$work/r030"
 copy "$work/r030"; echo x >> "$work/case/Finora-0.3.0-linux-x64.tar.gz"
 expect_fail "signed artifact replaced after signing" "not the ones that were recorded" signed "$work/case"
 
-# ===== 5. the tag: name, main, version =====
+# ===== 5. the tag: name, main (first-parent), no higher tag, version, notes =====
 for bad in 1.2.3 v1.2 v1.2.3-rc1 'v1.2.3 ' 'v1.2.3;id' 'v1.2.3$(id)' v1.2.3.4 vx.y.z ''; do
   expect_fail "tag name '$bad'" "must be vX.Y.Z" chk tag-name "$bad"
 done
+expect_fail "a tag below the first release" "not older than v0.1.0" chk tag-name v0.0.9
 expect_ok "tag name v10.20.30" chk tag-name v10.20.30
-expect_ok "the tag v0.4.0 is on main, at the checkout, and the Cargo.toml version" chk source v0.4.0
+expect_ok "the tag v0.4.0 is on main, at the checkout, the highest tag, and the Cargo.toml version" chk source v0.4.0
 expect_fail "the checkout is not the tag's commit" "not the commit of v0.3.0" chk source v0.3.0
+git -C "$repo" checkout -q v0.3.0
+expect_fail "a higher v* tag exists (no release from an older line)" "the higher tag v0.4.0 exists" chk source v0.3.0
+git -C "$repo" checkout -q main
 git -C "$repo" checkout -q -b side
 printf '[package]\nname = "finora"\nversion = "0.5.0"\n' > "$repo/rust/apps/finora/Cargo.toml"
 git -C "$repo" commit -q -am "off main"
 git -C "$repo" tag -a v0.5.0 -m "off main"
 expect_fail "a tag whose commit is not on main" "is not on main" chk source v0.5.0
 git -C "$repo" checkout -q main
+make_release "$work/r051" 0.5.1 "$s040" P2
+expect_fail "the previous tag is not an ancestor of the commit" "is not an ancestor" verify "$work/r051" v0.5.1 "$s040"
+git -C "$repo" tag -d v0.5.0 >/dev/null
+git -C "$repo" branch -q -D side
+# A commit in the middle of a merged pull request is not on main's first-parent history.
+git -C "$repo" checkout -q -b feature
+printf '[package]\nname = "finora"\nversion = "0.4.6"\n' > "$repo/rust/apps/finora/Cargo.toml"
+git -C "$repo" commit -q -am "pr commit 1"
+pr1=$(git -C "$repo" rev-parse HEAD)
+printf '[package]\nname = "finora"\nversion = "0.4.7"\n' > "$repo/rust/apps/finora/Cargo.toml"
+git -C "$repo" commit -q -am "pr commit 2"
+git -C "$repo" checkout -q main
+git -C "$repo" merge -q --no-ff -m "merge the pull request" feature
+git -C "$repo" push -q origin main 2>/dev/null
+git -C "$repo" tag -a v0.4.6 -m "mid-PR" "$pr1"
+git -C "$repo" checkout -q "$pr1"
+expect_fail "a commit inside a merged pull request" "is not on main" chk source v0.4.6
+git -C "$repo" checkout -q main
+git -C "$repo" tag -d v0.4.6 >/dev/null
 printf '[package]\nname = "finora"\nversion = "0.4.9"\n' > "$repo/rust/apps/finora/Cargo.toml"
 git -C "$repo" commit -q -am "wrong version" && git -C "$repo" push -q origin main 2>/dev/null
 git -C "$repo" tag -a v0.4.8 -m "wrong version"
@@ -230,34 +258,72 @@ git -C "$repo" commit -q -m "no keys" && git -C "$repo" tag -a v0.4.3 -m "no key
 make_release "$work/r044" 0.4.4 "$s040" P2
 expect_fail "the previous tag has no keys.txt" "cannot read tools/finora-mcp/updsig/keys.txt at v0.4.3" verify "$work/r044" v0.4.4 "$s040"
 
+# The release notes come from an annotated tag only.
+git -C "$repo" tag v0.4.5 HEAD
+expect_fail "notes from a lightweight tag" "not an annotated tag" chk notes v0.4.5 "$work/notes/a.md"
+git -C "$repo" tag -a v0.4.6 -m "Finora 0.4.6" -m "What is new: nothing."
+expect_ok "notes from an annotated tag" chk notes v0.4.6 "$work/notes/b.md"
+grep -q "^Finora 0.4.6$" "$work/notes/b.md" || die "the notes lack the subject"
+grep -q "What is new: nothing." "$work/notes/b.md" || die "the notes lack the body"
+empty=$(printf 'object %s\ntype commit\ntag v0.4.7\ntagger e2e <e2e@example.invalid> 0 +0000\n\n' "$(git -C "$repo" rev-parse HEAD)" | git -C "$repo" mktag)
+git -C "$repo" update-ref refs/tags/v0.4.7 "$empty"
+expect_fail "notes from a tag without a message" "message is empty" chk notes v0.4.7 "$work/notes/c.md"
+
 # ===== 6. the policy check (scripts/check-workflows.sh) =====
 cw="$root/scripts/check-workflows.sh"
 expect_ok "the workflows of this repository pass the policy" "$cw" "$root/.github/workflows"
-mutate() { # NAME PATTERN FILE SED-EXPRESSION...
+mutate() { # NAME PATTERN FILE SED-ARGUMENT...
   local name=$1 pattern=$2 file=$3; shift 3
   rm -rf "$work/wf"; mkdir "$work/wf"; cp "$root"/.github/workflows/*.yml "$work/wf/"
   sed -i "$@" "$work/wf/$file"
   cmp -s "$work/wf/$file" "$root/.github/workflows/$file" && die "mutation '$name' changed nothing"
   expect_fail "policy: $name" "$pattern" "$cw" "$work/wf"
 }
-mutate "an action pinned to a tag" "not pinned to a full commit SHA" release.yml '0,/actions\/checkout@[0-9a-f]*/s//actions\/checkout@v7/'
-mutate "an action pinned to a short SHA" "not pinned to a full commit SHA" rust-ci.yml '0,/actions\/checkout@[0-9a-f]\{40\}/s//actions\/checkout@3d3c42e/'
-mutate "a secret in another workflow" "a secret outside job sign" rust-app.yml 's|^  CARGO_TERM_COLOR: never|&\n  OTHER: ${{ secrets.OTHER }}|'
+pub='/^  publish:/,/^    steps:/'
+ver='/^  verify:/,/^    steps:/'
+keyline='^          FINORA_UPDATE_SIGNING_KEY: ${{ secrets.FINORA_UPDATE_SIGNING_KEY }}'
+mutate "an action pinned to a tag" "full 40-hex commit SHA" release.yml '0,/actions\/checkout@[0-9a-f]*/s//actions\/checkout@v7/'
+mutate "an action pinned to a short SHA" "full 40-hex commit SHA" rust-ci.yml '0,/actions\/checkout@[0-9a-f]\{40\}/s//actions\/checkout@3d3c42e/'
+mutate "a third-party action, pinned" "must be an actions/ action" release.yml '0,/actions\/upload-artifact@[0-9a-f]*/s//aquasecurity\/trivy-action@0123456789abcdef0123456789abcdef01234567/'
+mutate "a third-party action in another workflow" "must be an actions/ action" rust-ci.yml '0,/actions\/checkout@[0-9a-f]\{40\}/s//aquasecurity\/trivy-action@0123456789abcdef0123456789abcdef01234567/'
+mutate "a secret in another workflow" "outside release.yml" rust-app.yml 's|^  CARGO_TERM_COLOR: never|&\n  OTHER: ${{ secrets.OTHER }}|'
+mutate "secrets[...] in another workflow" "outside release.yml" rust-app.yml "s|^  CARGO_TERM_COLOR: never|&\n  OTHER: \${{ secrets['x'] }}|"
+mutate "toJSON(secrets) in another workflow" "outside release.yml" rust-app.yml 's|^  CARGO_TERM_COLOR: never|&\n  OTHER: ${{ toJSON(secrets) }}|'
+mutate "toJSON(secrets) in a release build job" "secrets or the signing key" release.yml 's|^      CARGO_PROFILE_DEV_DEBUG: line-tables-only|&\n      ALL: ${{ toJSON(secrets) }}|'
+mutate "secrets: inherit on a job" "secrets: is not allowed" release.yml "$ver"'s|^    runs-on: ubuntu-latest|&\n    secrets: inherit|'
+mutate "a reusable workflow job" "reusable workflow" release.yml "$ver"'s|^    runs-on: ubuntu-latest|&\n    uses: owner/repo/.github/workflows/x.yml@v1|'
+mutate "a reusable workflow job in another workflow" "reusable workflow" rust-ci.yml 's|^  supply-chain:|  reuse:\n    uses: owner/repo/.github/workflows/x.yml@v1\n&|'
 mutate "pull_request_target" "pull_request_target" rust-ci.yml 's|^  workflow_dispatch:|  pull_request_target:|'
-mutate "no top-level permissions {}" "permissions" release.yml '/^permissions: {}$/d'
+mutate "no top-level permissions {}" "top-level permissions" release.yml '/^permissions: {}$/d'
+mutate "permissions: write-all on top" "permissions" release.yml 's|^permissions: {}$|permissions: write-all|'
+mutate "flow-style permissions" "permissions" release.yml -e "$pub"'{s|^    permissions:$|    permissions: { contents: write, actions: write }|;/^      contents: write$/d}'
+mutate "a quoted permission value" "plain read or none" release.yml -e "$pub""s|^      contents: write|      contents: 'write'|"
+mutate "a write permission outside publish" "permission contents: write" release.yml "$ver"'s|^      contents: read|      contents: write|'
+mutate "a second write permission in publish" "permission packages: write" release.yml 's|^      contents: write|&\n      packages: write|'
+mutate "a job without permissions" "own permissions block" release.yml -e "$ver"'{/^    permissions:/d;/^      contents: read/d}'
 mutate "actions/cache in the release" "actions/cache" release.yml '0,/actions\/upload-artifact@[0-9a-f]*/s//actions\/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/'
-mutate "environment release on verify" "environment" release.yml '/^  verify:/,/^    steps:/s|^    runs-on: ubuntu-latest|&\n    environment: release|'
-mutate "the key in the publish job" "secret outside job sign|signing key" release.yml '/^  publish:/,/^    steps:/s|^      RELEASE_TAG: .*|&\n      FINORA_UPDATE_SIGNING_KEY: ${{ secrets.FINORA_UPDATE_SIGNING_KEY }}|'
-mutate "the key in a second step" "secrets. is used more than once|exactly once" release.yml 's|^      - name: Make the manifest over exactly these files|&\n        env:\n          FINORA_UPDATE_SIGNING_KEY: ${{ secrets.FINORA_UPDATE_SIGNING_KEY }}|'
+mutate "environment release on verify" "environment: release" release.yml "$ver"'s|^    runs-on: ubuntu-latest|&\n    environment: release|'
+mutate "the key in the publish job" "secrets or the signing key" release.yml "$pub"'s|^      RELEASE_TAG: .*|&\n      FINORA_UPDATE_SIGNING_KEY: ${{ secrets.FINORA_UPDATE_SIGNING_KEY }}|'
+mutate "the key in a second step" "exactly one step" release.yml 's|^      - name: Make the manifest over exactly these files|&\n        env:\n          FINORA_UPDATE_SIGNING_KEY: ${{ secrets.FINORA_UPDATE_SIGNING_KEY }}|'
+mutate "an anchor on the key line, reused elsewhere" "anchors and aliases" release.yml -e "s|$keyline|          FINORA_UPDATE_SIGNING_KEY: \&k \${{ secrets.FINORA_UPDATE_SIGNING_KEY }}|" -e "${pub}"'s|^      RELEASE_TAG: .*|&\n      OTHER: *k|'
 mutate "-allow-untrusted in the sign step" "allow-untrusted" release.yml 's|finora-sign" sign -manifest|finora-sign" sign -allow-untrusted -manifest|'
-mutate "a workflow_dispatch trigger" "trigger workflow_dispatch" release.yml 's|^on:|on:\n  workflow_dispatch:|'
-mutate "a pull_request trigger" "trigger pull_request" release.yml 's|^on:|on:\n  pull_request:|'
+mutate "echo of the key in step B" "must not print" release.yml 's|^          set +x|&\n          echo "$FINORA_UPDATE_SIGNING_KEY" > /dev/null|'
+mutate "GITHUB_OUTPUT in step B" "must not print" release.yml 's|^          set +x|&\n          true >> "$GITHUB_OUTPUT"|'
+mutate "a workflow_dispatch trigger" "only trigger" release.yml 's|^on:|on:\n  workflow_dispatch:|'
+mutate "a pull_request trigger" "only trigger" release.yml 's|^on:|on:\n  pull_request:|'
 mutate "checkout keeps its credentials" "persist-credentials" release.yml '0,/persist-credentials: false/s//persist-credentials: true/'
+mutate "persist-credentials moved to another step" "persist-credentials" release.yml -e '/^  publish:/,$ {/^          persist-credentials: false$/d}' -e '/^  publish:/,$ s|^          name: signed-release|&\n          persist-credentials: false|'
 mutate "setup-go with a cache" "cache: false" release.yml '0,/cache: false/s//cache: true/'
-mutate "an expression inside a script" "expression inside a run script" release.yml 's|^          ls -l dist|          ls -l dist ${{ github.ref_name }}|'
-mutate "a write permission outside publish" "write permission" release.yml '/^  verify:/,/^    steps:/s|^      contents: read|      contents: write|'
-mutate "a second write permission in publish" "write permission" release.yml 's|^      contents: write|&\n      packages: write|'
-mutate "a job without permissions" "has no permissions block" release.yml '/^  verify:/,/^    steps:/{/^    permissions:/d;/^      contents: read/d}'
+mutate "an expression inside a multi-line script" "inside a run script" release.yml 's|^          ls -l dist|&\n          echo "${{ github.ref_name }}"|'
+mutate "an expression inside a one-line script" "inside a run script" release.yml '0,/run: scripts\/release-check.sh source "$RELEASE_TAG"/s//run: scripts\/release-check.sh source ${{ github.ref_name }}/'
+mutate "runs-on self-hosted" "GitHub-hosted" release.yml "$pub"'s|^    runs-on: ubuntu-latest|    runs-on: self-hosted|'
+mutate "if: always() on publish" "no job-level if" release.yml "$pub"'s|^    runs-on: ubuntu-latest|&\n    if: always()|'
+mutate "a matrix in a job" "strategy" release.yml "$ver"'s|^    runs-on: ubuntu-latest|&\n    strategy:\n      matrix: {a: [1]}|'
+mutate "FINORA_FIRST_VERSION in a job env" "FINORA_FIRST_VERSION" release.yml "$pub"'s|^      RELEASE_TAG: .*|&\n      FINORA_FIRST_VERSION: 0.0.1|'
+mutate "FINORA_FIRST_VERSION in another workflow" "FINORA_FIRST_VERSION" rust-ci.yml 's|^  CARGO_TERM_COLOR: never|&\n  FINORA_FIRST_VERSION: 0.0.1|'
+mutate "download-artifact by pattern" "exact name" release.yml '/^  sign:/,$ s|^          name: build-linux-arm64|          pattern: build-*\n          merge-multiple: true|'
 mutate "publish without waiting for verify" "needs chain" release.yml 's|^    needs: \[sign, verify\]|    needs: sign|'
+mutate "a build job that does not wait for notices" "needs chain" release.yml '0,/^    needs: notices/s//    needs: []/'
+mutate "a duplicate key" "twice" release.yml '0,/^    timeout-minutes: 120/s//    timeout-minutes: 120\n    timeout-minutes: 600/'
 
 echo "release e2e: all $passed checks passed"

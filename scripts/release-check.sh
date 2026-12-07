@@ -3,8 +3,9 @@
 # code the workflow runs. Nothing here reads a secret; it never signs. Run from the root of a checkout (fetch-depth 0).
 #
 #   release-check.sh tag-name TAG              TAG is vX.Y.Z (strict)
-#   release-check.sh source TAG                HEAD is the commit of TAG, that commit is an ancestor of origin/main, and TAG's
-#                                              version is the one in rust/apps/finora/Cargo.toml
+#   release-check.sh source TAG                HEAD is the commit of TAG, that commit is on the first-parent history of origin/main,
+#                                              no higher v* tag exists, and TAG's version is the one in rust/apps/finora/Cargo.toml
+#   release-check.sh notes TAG FILE            writes the release notes (the annotated tag's subject and body) to FILE
 #   release-check.sh digest FILE...            prints "<sha256>  <name>" per file
 #   release-check.sh digests DIR               the same for every file in DIR (a job output)
 #   release-check.sh artifacts DIR VERSION     DIR holds exactly the six build artifacts of VERSION and their sha256 equals
@@ -22,14 +23,18 @@ readonly SUMS=SHA256SUMS.txt
 readonly CARGO_TOML=rust/apps/finora/Cargo.toml
 readonly KEYS_PATH=tools/finora-mcp/updsig/keys.txt
 readonly TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$'
-# The version of the first signed Finora release. With no previous v* tag a release must carry exactly this version.
-readonly FIRST_VERSION="${FINORA_FIRST_VERSION:-0.1.0}"
+# No Finora release is older than this; tags below it (other products' tags) are ignored as "previous" and refused as a release.
+readonly MIN_VERSION=0.1.0
+# The version of the first signed Finora release. With no previous v* tag a release must carry exactly this version. The override
+# exists for scripts/release-e2e.sh only and is ignored in GitHub Actions.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then FIRST_VERSION=$MIN_VERSION; else FIRST_VERSION="${FINORA_FIRST_VERSION:-$MIN_VERSION}"; fi
+readonly FIRST_VERSION
 
 fail() { echo "release-check: $*" >&2; exit 1; }
 
 # Temporary files and folders, removed when the script ends.
 TMPS=()
-trap 'rm -rf "${TMPS[@]}"' EXIT
+trap 'rm -rf ${TMPS[@]+"${TMPS[@]}"}' EXIT
 # tmpfile VAR: VAR names a new empty temporary file (not a subshell, so the list is kept).
 tmpfile() { printf -v "$1" '%s' "$(mktemp)"; TMPS+=("${!1}"); }
 
@@ -58,17 +63,38 @@ digests_of_dir() {
   digest_files "${files[@]}" | sort -k 2
 }
 
+# version_lt A B: A is a lower x.y.z than B.
+version_lt() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
+
 tag_name() {
   [[ ${1:-} =~ $TAG_RE ]] || fail "the tag name must be vX.Y.Z, got a different one"
+  ! version_lt "${1#v}" "$MIN_VERSION" || fail "the tag name must be vX.Y.Z, and not older than v$MIN_VERSION"
+}
+
+# The release tags (vX.Y.Z, not older than MIN_VERSION), one per line.
+release_tags() {
+  local t
+  while IFS= read -r t; do
+    [[ $t =~ $TAG_RE ]] || continue
+    ! version_lt "${t#v}" "$MIN_VERSION" || continue
+    printf '%s\n' "$t"
+  done < <(git tag -l 'v*')
 }
 
 check_source() {
-  local tag=$1 head tag_commit want have
+  local tag=$1 head tag_commit want have firstparent other
   tag_name "$tag"
   head=$(git rev-parse HEAD)
   tag_commit=$(git rev-parse "refs/tags/$tag^{commit}") || fail "no tag $tag in this checkout"
   [ "$head" = "$tag_commit" ] || fail "the checkout is not the commit of $tag"
-  git merge-base --is-ancestor "$head" refs/remotes/origin/main || fail "the commit of $tag is not on main"
+  # On main means on its first-parent history: a commit inside a merged pull request branch is not a release.
+  tmpfile firstparent
+  git rev-list --first-parent refs/remotes/origin/main > "$firstparent"
+  grep -qx "$head" "$firstparent" || fail "the commit of $tag is not on main (first-parent history of origin/main)"
+  # No release from an older line: a higher tag means this one would be a downgrade for those who have the higher one.
+  while IFS= read -r other; do
+    ! version_lt "${tag#v}" "${other#v}" || fail "the higher tag $other exists: no release from an older line"
+  done < <(release_tags)
   want=${tag#v}
   have=$(sed -n 's/^version = "\(.*\)"/\1/p' "$CARGO_TOML" | head -n 1)
   [ "$have" = "$want" ] || fail "the tag is for $want, but $CARGO_TOML says ${have:-nothing}"
@@ -135,13 +161,11 @@ check_sums() {
 previous_tag() {
   local tag=$1 cand best=""
   while IFS= read -r cand; do
-    [[ $cand =~ $TAG_RE ]] || continue
-    [ "$cand" != "$tag" ] || continue
-    [ "$(printf '%s\n%s\n' "$cand" "$tag" | sort -V | head -n 1)" = "$cand" ] || continue
+    version_lt "${cand#v}" "${tag#v}" || continue
     if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best" "$cand" | sort -V | tail -n 1)" = "$cand" ]; then
       best=$cand
     fi
-  done < <(git tag -l 'v*')
+  done < <(release_tags)
   printf '%s' "$best"
 }
 
@@ -167,19 +191,32 @@ verify_release() {
     [ "$version" = "$FIRST_VERSION" ] || fail "with no previous tag the release must be version $FIRST_VERSION, not $version"
     return 0
   fi
+  git merge-base --is-ancestor "refs/tags/$prev^{commit}" HEAD || fail "the previous tag $prev is not an ancestor of this commit"
   tmpfile keys
   git show "refs/tags/$prev:$KEYS_PATH" > "$keys" || fail "cannot read $KEYS_PATH at $prev"
   echo "previous release: $prev"
   "$bin" "${common[@]}" -pub "$keys" -newer-than "${prev#v}"
 }
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+# The release notes: the subject and body of an ANNOTATED tag (a signature block is not part of either), never empty.
+write_notes() {
+  local tag=$1 out=$2 subject
+  tag_name "$tag"
+  [ "$(git cat-file -t "refs/tags/$tag")" = tag ] || fail "$tag is not an annotated tag (git tag -a)"
+  subject=$(git tag -l --format='%(contents:subject)' "$tag")
+  [ -n "${subject//[[:space:]]/}" ] || fail "the tag message is empty: it is the release notes"
+  mkdir -p "$(dirname "$out")"
+  { printf '%s\n\n' "$subject"; git tag -l --format='%(contents:body)' "$tag"; } > "$out"
+}
+
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 cmd=$1; shift
 case "$cmd" in
   tag-name) [ $# -eq 1 ] || usage; tag_name "$1" ;;
   source) [ $# -eq 1 ] || usage; check_source "$1" ;;
+  notes) [ $# -eq 2 ] || usage; write_notes "$1" "$2" ;;
   digest) [ $# -ge 1 ] || usage; digest_files "$@" ;;
   digests) [ $# -eq 1 ] || usage; digests_of_dir "$1" ;;
   artifacts) [ $# -eq 2 ] || usage; check_artifacts "$1" "$2" ;;

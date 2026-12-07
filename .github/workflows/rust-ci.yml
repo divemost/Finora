@@ -19,7 +19,8 @@ on:
       - 'tools/finora-mcp/updsig/**'
       - 'tools/finora-mcp/cmd/**'
       - 'scripts/release-*.sh'
-      - 'scripts/check-workflows.sh'
+      - 'scripts/check-workflows.*'
+      - 'scripts/vendor/**'
       - '.github/workflows/*.yml'
       - 'package-lock.json'
       - '.github/workflows/rust-ci.yml'
@@ -33,7 +34,8 @@ on:
       - 'tools/finora-mcp/updsig/**'
       - 'tools/finora-mcp/cmd/**'
       - 'scripts/release-*.sh'
-      - 'scripts/check-workflows.sh'
+      - 'scripts/check-workflows.*'
+      - 'scripts/vendor/**'
       - '.github/workflows/*.yml'
       - 'package-lock.json'
       - '.github/workflows/rust-ci.yml'
@@ -269,7 +271,7 @@ jobs:
         with:
           go-version-file: tools/finora-mcp/go.mod
           cache: false
-      - name: Workflow policy
+      - name: Workflow policy (PyYAML from the hash-pinned archive in scripts/vendor)
         run: scripts/check-workflows.sh
       - name: actionlint (release workflow)
         run: docker run --rm -v "$PWD:/repo" -w /repo "$ACTIONLINT_IMAGE" -color=false .github/workflows/release.yml
