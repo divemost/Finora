@@ -1,14 +1,14 @@
 const BODY =
-  'M216 800 L256 416 C268 302 356 225 465 225 H804 C780 324 738 376 654 376 H514 C414 376 350 450 332 550 L327 648 C367 605 420 583 482 583 L458 694 C441 762 397 800 337 800 Z'
-const ACCENT = 'M327 648 C335 518 402 438 494 438 H760 C730 530 686 583 615 583 H455 C399 583 354 609 327 648 Z'
+  'M263 975 L312 509 C328 378 435 274 563 274 H980 C951 390 902 458 800 458 H630 C508 458 432 541 411 680 L395 792 L421 690 L591 690 L555 852 C536 930 487 975 414 975 Z'
+const ACCENT = 'M395 792 L411 680 C435 591 507 534 601 534 H926 C887 652 844 710 751 710 H548 C482 710 429 744 395 792 Z'
 
 /**
  * The Finora F: the paths and colours of assets/brand/mark-dark.svg (shown on the dark theme) and mark-light.svg (light
- * theme). The viewBox is cropped to the F (216..804 x 225..800 of the kit's 1024 square); `size` is the width drawn.
+ * theme). The viewBox is cropped to the F (263..980 x 274..975 of the kit's 1254 square); `size` is the width drawn.
  */
 export function Mark({ size = 20, className }: { size?: number; className?: string }) {
   const svg = (body: string, accent: string, own: string) => (
-    <svg width={size} height={(size * 575) / 588} viewBox="216 225 588 575" aria-hidden="true" className={`${own} ${className ?? ''}`}>
+    <svg width={size} height={(size * 701) / 717} viewBox="263 274 717 701" aria-hidden="true" className={`${own} ${className ?? ''}`}>
       <path fill={body} d={BODY} />
       <path fill={accent} d={ACCENT} />
     </svg>

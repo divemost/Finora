@@ -10,8 +10,8 @@ const COLORS = {
 } as const
 
 /** The Finora F of the brand kit (assets/brand/mark-dark.svg, mark-light.svg): paths and colours as supplied. */
-const F_BODY = 'M216 800 L256 416 C268 302 356 225 465 225 H804 C780 324 738 376 654 376 H514 C414 376 350 450 332 550 L327 648 C367 605 420 583 482 583 L458 694 C441 762 397 800 337 800 Z'
-const F_ACCENT = 'M327 648 C335 518 402 438 494 438 H760 C730 530 686 583 615 583 H455 C399 583 354 609 327 648 Z'
+const F_BODY = 'M263 975 L312 509 C328 378 435 274 563 274 H980 C951 390 902 458 800 458 H630 C508 458 432 541 411 680 L395 792 L421 690 L591 690 L555 852 C536 930 487 975 414 975 Z'
+const F_ACCENT = 'M395 792 L411 680 C435 591 507 534 601 534 H926 C887 652 844 710 751 710 H548 C482 710 429 744 395 792 Z'
 const MARK = { light: { body: '#063B32', accent: '#39966A' }, dark: { body: '#F8F4E8', accent: '#94D5A5' } } as const
 
 /** The first bar position and text, before the main process sends the first update. */
@@ -46,7 +46,7 @@ svg { animation: breathe 2.4s ease-in-out infinite; }
 </head>
 <body>
 <div class="logo" aria-hidden="true">
-<svg width="36" height="35" viewBox="216 225 588 575"><path fill="${m.body}" d="${F_BODY}" /><path fill="${m.accent}" d="${F_ACCENT}" /></svg>
+<svg width="36" height="35" viewBox="263 274 717 701"><path fill="${m.body}" d="${F_BODY}" /><path fill="${m.accent}" d="${F_ACCENT}" /></svg>
 <span class="name">Kasboek</span>
 </div>
 <div class="bar" role="progressbar" aria-label="Loading Kasboek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${FIRST_PERCENT}">
