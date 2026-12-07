@@ -8,17 +8,19 @@ export struct RuleRow {
     label: string,
 }
 
-// assets/brand/mark.svg: 520x624, drawn `size` wide. Decorative; the name next to it says it all.
+// The Finora F: the brand kit's mark-dark.svg (dark theme) and mark-light.svg (light theme), in their own colours. The SVG is
+// the kit's 1254 square with the F at 263..980 x 274..975, so the image is drawn 1254/717 times `size` and shifted to put the F
+// in the component, which takes the room of the F alone (`size` wide). Decorative; the name next to it says it all.
 export component Mark inherits Rectangle {
     in property <length> size: 20px;
-    in property <color> tint: Theme.accent;
     width: root.size;
-    height: root.size * 624 / 520;
+    height: root.size * 701 / 717;
     Image {
-        width: 100%;
-        height: 100%;
-        source: Icons.mark;
-        colorize: root.tint;
+        width: root.size * 1254 / 717;
+        height: self.width;
+        x: -root.size * 263 / 717;
+        y: -root.size * 274 / 717;
+        source: Theme.dark ? @image-url("../assets/icons/mark-dark.svg") : @image-url("../assets/icons/mark-light.svg");
         accessible-role: none;
     }
 }

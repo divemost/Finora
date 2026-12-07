@@ -45,8 +45,8 @@ export component App inherits Window {
     in-out property <string> screen: "lock";
     in property <bool> dark: false;
     in property <string> window-title: "Finora";
-    // Window and taskbar icon (assets/icons, tools/make-app-icon.py); one size for all uses, the 64 px one is the weight-800 K.
-    icon: @image-url("../assets/icons/icon-64.png");
+    // Window and taskbar icon (assets/icons): the Finora F; one size for all uses, the window system scales it.
+    icon: @image-url("../assets/icons/icon-256.png");
     in property <[ToastItem]> toasts;
     in property <[ToastActionItem]> action-toasts;
     callback dismiss-toast(int);

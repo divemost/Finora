@@ -131,7 +131,7 @@ function Shell() {
     <div className="flex h-full">
       <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-bg">
         <div className={cx('drag flex h-11 items-center gap-2.5 px-5', isMac && 'mt-7')}>
-          <Mark size={15} className="text-accent" />
+          <Mark size={15} />
           <span className="font-serif text-[17px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
         </div>
         <nav className="mt-4 flex flex-1 flex-col gap-0.5 px-3">{NAV.map((n) => navItem(n.page, n.icon))}</nav>
