@@ -4,19 +4,21 @@ import { Strings } from "strings.slint";
 import { Button, Field, PasswordInput, PlainInput, PressTarget } from "widgets.slint";
 
 export component Mark inherits Rectangle {
-    // The Kasboek mark (assets/brand/mark.svg); 520x624 viewBox scaled to `size` wide. Decorative: the name next to it says
-    // it all. (A Mark that inherits Image would be exposed as an unnamed item: Slint 1.19 does not let a component hide
-    // its root Image, `accessible-role: none` on the root or on a use of it still leaves an "unknown" node.)
+    // The Finora F (the brand kit's mark-dark.svg / mark-light.svg): the F fills 588x575 of the 1024 square and sits centred,
+    // so the image is drawn 1024/588 times `size` and the component takes the room of the F, `size` wide. Decorative: the
+    // name next to it says it all. (A Mark that inherits Image would be exposed as an unnamed item: Slint 1.19 does not let
+    // a component hide its root Image, `accessible-role: none` on the root or on a use of it still leaves an "unknown" node.)
     in property <length> size: 20px;
     width: size;
-    height: size * 624 / 520;
+    height: size * 575 / 588;
     preferred-width: self.width;
     preferred-height: self.height;
     Image {
-        width: parent.width;
-        height: parent.height;
-        source: @image-url("../assets/icons/mark.svg");
-        colorize: Theme.accent;
+        width: parent.width * 1024 / 588;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: Theme.dark ? @image-url("../assets/icons/mark-dark.svg") : @image-url("../assets/icons/mark-light.svg");
         accessible-role: none;
     }
 }

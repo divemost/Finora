@@ -9,12 +9,18 @@ const COLORS = {
   dark: { bg: '#0e110f', text: '#e7ece8', muted: '#8e9a92', track: '#262c28', accent: '#3fcf8e' }
 } as const
 
+/** The Finora F of the brand kit (assets/brand/mark-dark.svg, mark-light.svg): paths and colours as supplied. */
+const F_BODY = 'M216 800 L256 416 C268 302 356 225 465 225 H804 C780 324 738 376 654 376 H514 C414 376 350 450 332 550 L327 648 C367 605 420 583 482 583 L458 694 C441 762 397 800 337 800 Z'
+const F_ACCENT = 'M327 648 C335 518 402 438 494 438 H760 C730 530 686 583 615 583 H455 C399 583 354 609 327 648 Z'
+const MARK = { light: { body: '#063B32', accent: '#39966A' }, dark: { body: '#F8F4E8', accent: '#94D5A5' } } as const
+
 /** The first bar position and text, before the main process sends the first update. */
 const FIRST_PERCENT = 6
 const FIRST_TEXT = 'Starting…'
 
 export function splashHtml(dark: boolean): string {
   const c = COLORS[dark ? 'dark' : 'light']
+  const m = MARK[dark ? 'dark' : 'light']
   return `<!doctype html>
 <html lang="en" class="${dark ? 'dark' : 'light'}" style="background:${c.bg}">
 <head>
@@ -28,28 +34,19 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; -webkit-app-region: drag; }
 .logo { display: flex; align-items: center; gap: 12px; }
 .name { font-family: Georgia, 'Times New Roman', serif; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
-svg path, svg rect { stroke-dasharray: 700; stroke-dashoffset: 700; animation: draw 1.1s ease-out forwards; }
-svg rect { animation-duration: 0.7s; }
-svg path.down { animation-delay: 0.35s; }
-svg path.up { animation-delay: 0.6s; }
-svg { animation: breathe 2.4s ease-in-out 1.6s infinite; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
+svg { animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 .bar { position: relative; width: 240px; height: 6px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .fill { position: absolute; inset: 0 auto 0 0; width: ${FIRST_PERCENT}%; border-radius: 6px; background: var(--accent); transition: width 0.35s ease; }
 .shine { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); width: 40%; animation: shine 1.3s ease-in-out infinite; }
 @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 .step { font-size: 13px; color: var(--muted); min-height: 18px; }
-@media (prefers-reduced-motion: reduce) { svg, svg path, svg rect, .shine { animation: none !important; stroke-dashoffset: 0; } .fill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { svg, .shine { animation: none !important; } .fill { transition: none; } }
 </style>
 </head>
 <body>
 <div class="logo" aria-hidden="true">
-<svg width="30" height="36" viewBox="240 200 520 624" fill="none" stroke="var(--accent)" stroke-linecap="round">
-<rect x="292" y="252" width="120" height="520" rx="60" fill="var(--accent)" stroke-width="0" style="animation: none; opacity: 0.95" />
-<path class="down" d="M492 512 L704 724" stroke-width="120" stroke-opacity="0.5" />
-<path class="up" d="M492 512 L704 300" stroke-width="120" />
-</svg>
+<svg width="36" height="35" viewBox="216 225 588 575"><path fill="${m.body}" d="${F_BODY}" /><path fill="${m.accent}" d="${F_ACCENT}" /></svg>
 <span class="name">Kasboek</span>
 </div>
 <div class="bar" role="progressbar" aria-label="Loading Kasboek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${FIRST_PERCENT}">

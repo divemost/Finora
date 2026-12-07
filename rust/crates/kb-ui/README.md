@@ -9,7 +9,7 @@ real renderer. Slint 1.19, software renderer. Plan: `docs/rust-port-plan.md` sec
 | Path | What |
 |---|---|
 | `ui/theme.slint` | `Theme` (light/dark tokens, radii, type sizes, shadows, `dark` and `reduced-motion` switches), `Elevated` |
-| `ui/fonts.slint`, `ui/icons.slint` | **generated** (see below): `Fonts` family names, `Icons` (74 lucide SVGs + mark, also under the React names) |
+| `ui/fonts.slint`, `ui/icons.slint` | **generated** (see below): `Fonts` family names, `Icons` (lucide SVGs, also under the React names) |
 | `ui/base.slint` | `FocusRing`, `Pressable` and its roles (`PressTarget`, `SwitchTarget`, `CheckboxTarget`, `RadioTarget`, `TabTarget`), `Icon`, `Label`, `Session` |
 | `ui/button.slint` | `Button` (primary/secondary/ghost/danger, icon, busy, small), `IconButton` |
 | `ui/surface.slint` | `Card`, `CardHeader`, `PageHeader`, `Badge`, `EmptyState` |

@@ -9,7 +9,7 @@ export function AuthLayout({ children, wide }: { children: ReactNode; wide?: boo
       <div className="flex flex-1 items-center justify-center overflow-y-auto px-6 pb-16">
         <div className={wide ? 'w-full max-w-xl' : 'w-full max-w-sm'}>
           <div className="mb-8 flex items-center justify-center gap-2.5">
-            <Mark size={20} className="text-accent" />
+            <Mark size={20} />
             <span className="font-serif text-[24px] font-semibold tracking-[-0.01em]">Kasboek</span>
           </div>
           {children}

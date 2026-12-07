@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="240 200 520 624" fill="currentColor">
-  <!-- The bare mark, no plate. Takes the text colour (currentColor), so it follows the theme. -->
-  <path d="M492 512 L704 724" stroke="currentColor" stroke-opacity=".5" stroke-width="120" stroke-linecap="round"/>
-  <path d="M492 512 L704 300" stroke="currentColor" stroke-width="120" stroke-linecap="round"/>
-  <rect x="292" y="252" width="120" height="520" rx="60"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path fill="#F8F4E8" d="M216 800 L256 416 C268 302 356 225 465 225 H804 C780 324 738 376 654 376 H514 C414 376 350 450 332 550 L327 648 C367 605 420 583 482 583 L458 694 C441 762 397 800 337 800 Z"/><path fill="#94D5A5" d="M327 648 C335 518 402 438 494 438 H760 C730 530 686 583 615 583 H455 C399 583 354 609 327 648 Z"/></svg>

@@ -65,12 +65,6 @@ const write = async (stem, name, width) => {
 }
 for (const stem of [...used].sort()) await write(stem, stem, 2)
 for (const [stem, name, width] of extras) await write(stem, name, width)
-// The Kasboek mark (src/renderer/src/components/Mark.tsx), 520x624 viewBox.
-writeFileSync(
-  join(out, 'mark.svg'),
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="240 200 520 624" fill="#000"><path d="M492 512 L704 724" stroke="#000" stroke-opacity=".5" stroke-width="120" stroke-linecap="round"/><path d="M492 512 L704 300" stroke="#000" stroke-width="120" stroke-linecap="round"/><rect x="292" y="252" width="120" height="520" rx="60"/></svg>\n`
-)
-names.push('mark')
 names.sort()
 for (const [alias, stem] of [...aliases].sort()) if (!names.includes(alias)) aliases.set(alias, stem)
 const aliasLines = [...aliases].filter(([alias]) => !names.includes(alias))
