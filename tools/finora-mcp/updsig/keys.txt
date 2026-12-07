@@ -4,6 +4,9 @@
 #
 # The Rust app (rust/crates/kb-update) and the Go helper (tools/finora-mcp) both read this one file, so they cannot drift apart.
 #
-# NO KEYS ARE HERE YET. The owner generates the two production keys with `finora-sign keygen` and adds their public lines.
-# Until then every update check fails with "no trusted key", and a distribution build (FINORA_DIST=1) refuses to build.
-# Never put the TEST-ONLY key of testdata/ here; the tests refuse it.
+# PRIMARY, key id B414176A73D86C19: its private half is the GitHub secret FINORA_UPDATE_SIGNING_KEY (environment "release").
+# BACKUP,  key id 6889916C8D3EC347: its private half is offline only, never on GitHub; it is for emergency rotation.
+# Rotation and checking by hand: docs/release-signing.md.
+# Never put the TEST-ONLY key of testdata/ here; the tests refuse it. Tests pin both ids, so an edit of these lines fails CI.
+RWQZbNhzahcUtHb50NmguZ/C3ZRGdJyNrQORALiWrxjXsuqDI1BA59B3
+RWRHwz6NbJGJaNKa9alCsXw+uQ/WnXQQ2NW7Dd9osp0J8U/0j50LDoEw

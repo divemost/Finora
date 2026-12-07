@@ -202,8 +202,8 @@ jobs:
         shell: bash
         working-directory: rust
         run: |
-          # The build must fail for this reason: the update keys check of the same build script also fails a FINORA_DIST build, so the
-          # message of the dev-start guard is required, not just a failure.
+          # The build must fail for this reason: the same build script has a second check (the update keys in keys.txt) that
+          # fails a FINORA_DIST build too, so the message of the dev-start guard is required, not just a failure.
           if FINORA_DIST=1 cargo build --release --locked -p finora --features dev-start >dist.log 2>&1; then
             echo "::error::dev-start was built although FINORA_DIST is set"; exit 1
           fi

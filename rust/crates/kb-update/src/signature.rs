@@ -93,8 +93,8 @@ pub fn parse_keys(text: &str) -> Result<Vec<Key>, SignatureError> {
     text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with(UNTRUSTED)).map(parse_key).collect()
 }
 
-/// The keys built into this program (`keys.txt`). A release has exactly two; until the owner has put them there the list is
-/// empty and every check fails with "no trusted key".
+/// The keys built into this program (`keys.txt`). A release has exactly two, the primary and the backup (the tests pin
+/// them). With an empty list every check fails with "no trusted key"; the tests inject one.
 pub fn built_in_keys() -> Result<Vec<Key>, SignatureError> {
     parse_keys(KEYS_TXT)
 }
@@ -494,16 +494,27 @@ mod tests {
         assert_eq!(parse_keys(&format!("# note\n\nuntrusted comment: x\n{line}\n")).unwrap().len(), 1);
     }
 
-    /// The keys of `keys.txt` are what a release is signed with: none yet, or the primary and the backup, never the test key.
+    /// The production keys, pinned: an accidental edit of `keys.txt` fails here. Changing them is a key rotation
+    /// (docs/release-signing.md).
+    const PRIMARY_KEY: &str = "RWQZbNhzahcUtHb50NmguZ/C3ZRGdJyNrQORALiWrxjXsuqDI1BA59B3";
+    const BACKUP_KEY: &str = "RWRHwz6NbJGJaNKa9alCsXw+uQ/WnXQQ2NW7Dd9osp0J8U/0j50LDoEw";
+    /// Their key ids as `finora-sign keygen` prints them (minisign order).
+    const PRIMARY_ID: &str = "B414176A73D86C19";
+    const BACKUP_ID: &str = "6889916C8D3EC347";
+
+    /// The keys of `keys.txt` are what a release is signed with: exactly the primary and the backup, in this order, never the
+    /// test key.
     #[test]
     fn the_built_in_keys_are_two_and_not_the_test_key() {
         let built_in = built_in_keys().unwrap();
         let test = &keys()[0];
         assert!(built_in.iter().all(|k| k.id != test.id && k.public != test.public), "the TEST-ONLY key is in keys.txt");
-        assert!(built_in.is_empty() || built_in.len() == 2, "keys.txt must hold the primary and the backup key, or none yet");
-        if let [a, b] = &built_in[..] {
-            assert_ne!(a.id, b.id, "the two keys have the same id");
-        }
+        let [a, b] = &built_in[..] else { panic!("keys.txt must hold exactly the primary and the backup key, found {}", built_in.len()) };
+        assert_ne!(a.id, b.id, "the two keys have the same id");
+        let id = |k: &Key| k.id.iter().rev().map(|b| format!("{b:02X}")).collect::<String>();
+        assert_eq!((id(a), id(b)), (PRIMARY_ID.to_string(), BACKUP_ID.to_string()), "the key ids changed");
+        let lines: Vec<&str> = KEYS_TXT.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+        assert_eq!(lines, [PRIMARY_KEY, BACKUP_KEY], "keys.txt changed");
     }
 
     /// A distribution build (FINORA_DIST set) must not be made without the two keys: every update check would fail.

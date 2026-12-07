@@ -24,8 +24,9 @@ The app refuses an update unless the signature verifies, the manifest's version 
 ## The keys
 
 - Two Ed25519 key pairs, each with a random 8-byte key id: the **primary** (its private half is the GitHub secret) and the **backup** (offline only, never on GitHub, used for emergency rotation).
-- The public halves are the two lines of `tools/finora-mcp/updsig/keys.txt` (primary first). The Go helper embeds that file and the Rust app includes it, so they cannot drift apart. Tests in both languages fail if it holds anything but 0 or 2 different keys or the TEST-ONLY key of `tools/finora-mcp/updsig/testdata/`, and a build with `FINORA_DIST=1` fails unless it holds exactly 2.
-- With no keys in `keys.txt` every update check ends in UPD-034 ("no trusted key"). That is the state of the repository until the owner adds the keys.
+- The public halves are the two lines of `tools/finora-mcp/updsig/keys.txt` (primary first). The Go helper embeds that file and the Rust app includes it, so they cannot drift apart. Tests in both languages fail if it holds anything but exactly the two production keys below (their lines and ids are pinned in the tests; changing them is a rotation) or if it holds the TEST-ONLY key of `tools/finora-mcp/updsig/testdata/`, and a build with `FINORA_DIST=1` fails unless it holds exactly 2.
+- Status: the production keys are in `keys.txt`. Primary key id `B414176A73D86C19`, backup key id `6889916C8D3EC347` (as `finora-sign keygen` prints them). The owner generated both on their own server; the repository only ever saw the public lines.
+- With an empty key list every update check ends in UPD-034 ("no trusted key"); the tests cover that case with an injected list.
 - `finora-sign sign` refuses a private key whose public key is not in `keys.txt`, so a wrong secret fails before anything is published.
 
 ## Owner checklist (once)

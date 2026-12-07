@@ -75,7 +75,7 @@ func TestValidatePlanChecksTheSignedManifest(t *testing.T) {
 	}
 }
 
-// Without the test override the helper trusts only keys.txt: none until the owner adds them, and never the test key.
+// Without the test override the helper trusts only keys.txt, never the test key.
 func TestTheBuiltInKeysDoNotTrustTheTestKey(t *testing.T) {
 	pl := testPlan(t)
 	planKeys = updsig.TrustedKeys
