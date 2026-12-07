@@ -31,8 +31,8 @@ The app refuses an update unless the signature verifies, the manifest's version 
 
 ## Owner checklist (once)
 
-1. On your own machine (Linux or macOS: on Windows the file mode 0600 is not applied, so protect the file yourself), run `go run ./cmd/finora-sign keygen -out primary.key` and again with `-out backup.key` (from `tools/finora-mcp`). Each writes a private key file (mode 0600) and a `.pub` file, and prints the key id and the public key line (`RW...`).
-2. Back up both private key files offline: a password manager entry, plus a USB stick or a paper copy. Write down both key ids. Then `shred -u primary.key backup.key` on the machine. Never put a private key in the repository, a chat or an issue.
+1. On your own machine (Linux or macOS: on Windows the file mode 0600 is not applied, so protect the file yourself), run `mkdir -m 700 ~/finora-keys`, then `go run ./cmd/finora-sign keygen -out ~/finora-keys/primary.key` and again with `-out ~/finora-keys/backup.key` (from `tools/finora-mcp`). Write the keys OUTSIDE the work tree. (`*.key` is git-ignored and a test fails if a tracked file looks like a private key, but that is the second line of defence.) Each writes a private key file (mode 0600) and a `.pub` file, and prints the key id and the public key line (`RW...`).
+2. Back up both private key files offline: a password manager entry, plus a USB stick or a paper copy. Write down both key ids. Then `shred -u ~/finora-keys/*.key` on the machine. Never put a private key in the repository, a chat or an issue.
 3. Put the two public key lines (primary first, then backup) into `tools/finora-mcp/updsig/keys.txt` after the comments, in one commit (the agents never need a private key). `go test ./...` in `tools/finora-mcp` and `cargo test -p kb-update` must pass.
 4. GitHub, Finora repository, Settings, Environments: create `release`, add yourself as required reviewer, allow deployments from tags `v*` only. Add the secret `FINORA_UPDATE_SIGNING_KEY` to that environment, with the content of `primary.key` only (not the backup).
 5. Add a tag ruleset for `v*` (admins only). Require approval for workflows from fork pull requests. Set the default `GITHUB_TOKEN` permission to read-only.
@@ -41,13 +41,20 @@ The app refuses an update unless the signature verifies, the manifest's version 
 
 ## Releasing
 
+Before publishing, check the release also against the keys of the previous `v*` tag, because that is what the installed apps trust: `finora-sign verify -manifest finora-update.txt -sig finora-update.txt.minisig -dir . -pub <(git show <previous tag>:tools/finora-mcp/updsig/keys.txt)`. `-pub` takes a file with any number of key lines and the signature must verify with one of them. A release that passes CI but fails this check would be refused by every install.
+
 The release workflow (see `CLAUDE.md`, section Releases) builds without secrets, signs in a separate job that holds the key but has no write token, verifies every file against the built-in keys, and only then publishes from a third job that has the write token but no key. Never publish a release without the manifest and its signature.
 
 ## Rotation and revocation
 
 There is no online revocation.
 
-- **Primary lost or compromised:** put the backup into the secret `FINORA_UPDATE_SIGNING_KEY`, make a new backup pair, and ship a release signed with the old backup whose `keys.txt` is `[old backup, new backup]` (the old backup is now the primary). Installs that have not taken that update still trust the old primary, so ship fast.
+Every rotation changes, in the same commit: `keys.txt` (the lines and the id comments at its top), the pinned constants in `tools/finora-mcp/updsig/keys_test.go` and `rust/crates/kb-update/src/signature.rs` (test module), and the status line under "The keys" above. Otherwise CI fails, on purpose.
+
+An install accepts an update only if it is signed with a key in the `keys.txt` the install already has. So a release must be signed with a key of the **previous** release's `keys.txt`, whatever its own `keys.txt` says.
+
+- **Planned rotation (nothing is compromised):** sign the release with the primary while it ships `keys.txt` `[new primary, backup]`; the following releases are signed with the new primary. Do the same for the backup (`[primary, new backup]`).
+- **Primary lost or compromised:** put the backup into the secret `FINORA_UPDATE_SIGNING_KEY`, make a new backup pair, and ship a release signed with the old backup whose `keys.txt` is `[old backup, new backup]` (the old backup is now the primary). Installs that have not taken that update still trust the old primary, so ship fast. Then delete or replace the old secret on GitHub, and review the Actions history (runs of the `release` environment, workflow changes, who approved) for how it leaked.
 - **Backup lost or suspected:** generate a new pair, ship a release whose `keys.txt` is `[primary, new backup]`.
 - **Both lost:** nothing can sign for existing installs; people must reinstall by hand from the releases page.
 

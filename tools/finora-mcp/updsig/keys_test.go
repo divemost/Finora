@@ -1,7 +1,9 @@
 package updsig
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -45,5 +47,37 @@ func TestADistributionBuildNeedsBothKeys(t *testing.T) {
 	}
 	if keys, err := TrustedKeys(); err != nil || len(keys) != 2 {
 		t.Fatalf("keys.txt must hold exactly 2 valid keys for a distribution build: %d keys, %v", len(keys), err)
+	}
+}
+
+// No file of the repository holds a private key (one line, base64 of id and seed) except the public-on-purpose TEST-ONLY key.
+func TestNoPrivateKeyInTheRepository(t *testing.T) {
+	root := filepath.Join("..", "..", "..")
+	allowed := filepath.Join(root, "tools", "finora-mcp", "updsig", "testdata", "TEST-ONLY.key")
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if n := d.Name(); n == ".git" || n == "node_modules" || n == "target" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || !info.Mode().IsRegular() || info.Size() > 200 || path == allowed {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if _, perr := ParsePrivateKey(string(raw)); perr == nil {
+			t.Errorf("%s looks like a Finora update private key", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
