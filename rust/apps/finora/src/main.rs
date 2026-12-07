@@ -273,6 +273,8 @@ fn run(args: &[String]) {
         Arc::new(NoOpLog)
     };
     let service = service_from(args, kind, &data_dir, window.clone(), op_log).unwrap_or_else(|e| fail(&e));
+    // The application id of the window: Wayland and X11 match it with finora.desktop (Icon=finora, StartupWMClass=finora).
+    slint::set_xdg_app_id("finora").ok();
     let ui = App::new().expect("ui");
     let cfg = app::Config {
         data_dir: data_dir.clone(),

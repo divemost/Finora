@@ -223,6 +223,15 @@ jobs:
           cp "helper/finora-mcp$ext" stage/resources/
           cp rust/apps/finora/tools/startup-test.sh rust/apps/finora/tools/startup-test-core.sh stage/
           cp notices/THIRD-PARTY-NOTICES.txt stage/
+          # Linux: the desktop file and the icons (hicolor sizes) for the launcher; the app id `finora` matches StartupWMClass.
+          if [ "$RUNNER_OS" = Linux ]; then
+            mkdir -p stage/share/applications
+            cp rust/apps/finora/packaging/finora.desktop stage/share/applications/
+            for size in 16 24 32 48 64 128 256 512; do
+              mkdir -p "stage/share/icons/hicolor/${size}x${size}/apps"
+              cp "rust/apps/finora/assets/icons/icon-$size.png" "stage/share/icons/hicolor/${size}x${size}/apps/finora.png"
+            done
+          fi
           cat > stage/README.txt <<EOF
           Finora native app TEST build of commit $GITHUB_SHA on $TAG.
           resources/finora-mcp$ext is the update and MCP helper the app starts (built from tools/finora-mcp).

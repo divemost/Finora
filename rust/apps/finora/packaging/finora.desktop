@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Finora
+Comment=Personal budgeting, all data on this computer
+Exec=finora
+Icon=finora
+Terminal=false
+Categories=Office;Finance;
+StartupWMClass=finora
