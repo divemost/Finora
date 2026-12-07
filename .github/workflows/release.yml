@@ -1,0 +1,353 @@
+name: Release
+
+# Builds, signs, verifies and publishes a Finora release. It runs only when the owner pushes a tag vX.Y.Z (the tag ruleset allows
+# nobody else to). The four stages are four jobs with their own permissions; docs/release-signing.md and CLAUDE.md (Releases)
+# describe them, scripts/check-workflows.sh enforces the policy and scripts/release-e2e.sh tests the checks with throwaway keys.
+#   build    no secret, contents: read: tests, builds the six targets with FINORA_DIST=1, records the sha256 of every file.
+#   sign     environment `release` (manual approval), contents: read: the ONE step with the private key signs the manifest.
+#   verify   no secret, contents: read: checks the signed folder again with a finora-sign built from the tag.
+#   publish  contents: write, no key: re-checks, then creates the GitHub release from the verified files.
+# No pull_request, pull_request_target, workflow_run or workflow_dispatch trigger, so no input of an outsider reaches this file.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_VERSION: 1.97.0
+  CARGO_TERM_COLOR: never
+  CARGO_ABOUT_VERSION: 0.9.3
+
+jobs:
+  # THIRD-PARTY-NOTICES for the archives. No cache here: a poisoned cache must not reach a release.
+  notices:
+    name: third-party notices
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check the tag name
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the tag must be vX.Y.Z"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and cargo-about
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+          cargo install cargo-about --version "$CARGO_ABOUT_VERSION" --locked --features cli
+      - name: Write THIRD-PARTY-NOTICES
+        run: rust/tools/third-party-notices.sh notices/THIRD-PARTY-NOTICES.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices
+          path: notices
+          retention-days: 7
+          if-no-files-found: error
+
+  build:
+    needs: notices
+    name: build ${{ matrix.os_name }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { runner: windows-latest, os_name: windows, arch: x64 }
+          - { runner: windows-11-arm, os_name: windows, arch: arm64 }
+          - { runner: macos-latest, os_name: macos, arch: arm64 }
+          - { runner: macos-15-intel, os_name: macos, arch: x64 }
+          - { runner: ubuntu-latest, os_name: linux, arch: x64 }
+          - { runner: ubuntu-24.04-arm, os_name: linux, arch: arm64 }
+    # Every leg records the sha256 of its files in the output of its own name (an empty output of another leg does not overwrite
+    # it). The sign job compares the downloaded artifacts with these digests, so a swapped artifact is found.
+    outputs:
+      linux_arm64: ${{ steps.digests.outputs.linux_arm64 }}
+      linux_x64: ${{ steps.digests.outputs.linux_x64 }}
+      macos_arm64: ${{ steps.digests.outputs.macos_arm64 }}
+      macos_x64: ${{ steps.digests.outputs.macos_x64 }}
+      windows_arm64: ${{ steps.digests.outputs.windows_arm64 }}
+      windows_x64: ${{ steps.digests.outputs.windows_x64 }}
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      TARGET: ${{ matrix.os_name }}_${{ matrix.arch }}
+      # build.rs then refuses the dev-start feature and a keys.txt without exactly two keys. Never a dev-start build here.
+      FINORA_DIST: '1'
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - name: Check the tag name
+        shell: bash
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the tag must be vX.Y.Z"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main and is the version of Cargo.toml
+        shell: bash
+        run: scripts/release-check.sh source "$RELEASE_TAG"
+
+      - name: Install Rust
+        shell: bash
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf -o rustup-init.exe https://win.rustup.rs/aarch64
+            ./rustup-init.exe -y --default-toolchain none --profile minimal
+            echo "$USERPROFILE/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$USERPROFILE/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+          rustc -Vv
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/finora-mcp/go.mod
+          cache: false
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1-dev
+
+      - name: Go tests (helper, updsig, finora-sign)
+        timeout-minutes: 15
+        shell: bash
+        working-directory: tools/finora-mcp
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+      - name: Rust tests of the update check (kb-update)
+        timeout-minutes: 30
+        shell: bash
+        working-directory: rust
+        run: cargo test --locked -p kb-update
+
+      - name: Build the helper
+        shell: bash
+        working-directory: tools/finora-mcp
+        run: |
+          ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
+          version="${RELEASE_TAG#v}"
+          mkdir -p "$GITHUB_WORKSPACE/helper"
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$GITHUB_WORKSPACE/helper/finora-mcp$ext" .
+      - name: Build the app (release profile, FINORA_DIST=1)
+        timeout-minutes: 75
+        shell: bash
+        working-directory: rust
+        run: cargo build --release --locked -p finora
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-notices
+          path: notices
+
+      - name: Stage and pack
+        shell: bash
+        run: |
+          ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
+          version="${RELEASE_TAG#v}"
+          name="Finora-$version-${TARGET//_/-}"
+          mkdir -p "stage/$name/resources" dist
+          cp "rust/target/release/finora$ext" "stage/$name/"
+          cp "helper/finora-mcp$ext" "stage/$name/resources/"
+          cp notices/THIRD-PARTY-NOTICES.txt LICENSE "stage/$name/"
+          tar -czf "dist/$name.tar.gz" -C stage "$name"
+          ls -l dist
+      - name: Record the sha256 of every file
+        id: digests
+        shell: bash
+        run: |
+          {
+            echo "$TARGET<<DIGESTS_END"
+            scripts/release-check.sh digests dist
+            echo "DIGESTS_END"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.os_name }}-${{ matrix.arch }}
+          path: dist
+          retention-days: 7
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    name: sign
+    # The only job that waits for the owner's approval (environment `release`, tags v* only) and the only one that can read the key.
+    # GitHub-hosted, so the machine is new and gone afterwards. No cache. Nothing from the build artifacts is executed here.
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      digests: ${{ steps.signed.outputs.digests }}
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check the tag name
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the tag must be vX.Y.Z"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main and is the version of Cargo.toml
+        run: scripts/release-check.sh source "$RELEASE_TAG"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/finora-mcp/go.mod
+          cache: false
+
+      # A (no secret): finora-sign from the tagged commit; the artifacts are the ones the build job recorded.
+      - name: Build finora-sign from the tag
+        working-directory: tools/finora-mcp
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/finora-sign" ./cmd/finora-sign
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: build-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/release
+      - name: The artifacts are the ones the build job built (sha256 and file set)
+        env:
+          EXPECTED_DIGESTS: |
+            ${{ needs.build.outputs.linux_arm64 }}
+            ${{ needs.build.outputs.linux_x64 }}
+            ${{ needs.build.outputs.macos_arm64 }}
+            ${{ needs.build.outputs.macos_x64 }}
+            ${{ needs.build.outputs.windows_arm64 }}
+            ${{ needs.build.outputs.windows_x64 }}
+        run: scripts/release-check.sh artifacts "$RUNNER_TEMP/release" "${RELEASE_TAG#v}"
+      - name: Make the manifest over exactly these files
+        run: |
+          rel="$RUNNER_TEMP/release"
+          "$RUNNER_TEMP/bin/finora-sign" manifest -version "${RELEASE_TAG#v}" -out "$rel/finora-update.txt" "$rel"/Finora-*.tar.gz
+
+      # B: the only step with the private key, which is only in the environment, never argv, never printed.
+      - name: Sign the manifest (the only step with the key)
+        env:
+          FINORA_UPDATE_SIGNING_KEY: ${{ secrets.FINORA_UPDATE_SIGNING_KEY }}
+        run: |
+          set +x
+          rel="$RUNNER_TEMP/release"
+          "$RUNNER_TEMP/bin/finora-sign" sign -manifest "$rel/finora-update.txt" -out "$rel/finora-update.txt.minisig"
+
+      # C (no secret): the signature against the built-in keys and the previous release's keys, the version, the file set.
+      - name: Write SHA256SUMS.txt and verify the signed folder
+        run: |
+          scripts/release-check.sh sums "$RUNNER_TEMP/release"
+          scripts/release-check.sh verify "$RUNNER_TEMP/release" "$RELEASE_TAG" "$RUNNER_TEMP/bin/finora-sign"
+      - name: Record the sha256 of every signed file
+        id: signed
+        run: |
+          {
+            echo "digests<<DIGESTS_END"
+            scripts/release-check.sh digests "$RUNNER_TEMP/release"
+            echo "DIGESTS_END"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-release
+          path: ${{ runner.temp }}/release
+          retention-days: 7
+          if-no-files-found: error
+
+  verify:
+    needs: sign
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check the tag name
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the tag must be vX.Y.Z"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main and is the version of Cargo.toml
+        run: scripts/release-check.sh source "$RELEASE_TAG"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/finora-mcp/go.mod
+          cache: false
+      - name: Build finora-sign from the tag
+        working-directory: tools/finora-mcp
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/finora-sign" ./cmd/finora-sign
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-release
+          path: ${{ runner.temp }}/release
+      - name: The files are the ones the sign job recorded
+        env:
+          EXPECTED_DIGESTS: ${{ needs.sign.outputs.digests }}
+        run: scripts/release-check.sh signed "$RUNNER_TEMP/release"
+      - name: Verify independently (built-in keys, previous release's keys, exact file set)
+        run: scripts/release-check.sh verify "$RUNNER_TEMP/release" "$RELEASE_TAG" "$RUNNER_TEMP/bin/finora-sign"
+
+  publish:
+    needs: [sign, verify]
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The write token lives here and the signing key does not.
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check the tag name
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the tag must be vX.Y.Z"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main and is the version of Cargo.toml
+        run: scripts/release-check.sh source "$RELEASE_TAG"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/finora-mcp/go.mod
+          cache: false
+      - name: Build finora-sign from the tag
+        working-directory: tools/finora-mcp
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/finora-sign" ./cmd/finora-sign
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-release
+          path: ${{ runner.temp }}/release
+      - name: The files are the ones the sign job recorded
+        env:
+          EXPECTED_DIGESTS: ${{ needs.sign.outputs.digests }}
+        run: scripts/release-check.sh signed "$RUNNER_TEMP/release"
+      - name: Verify once more right before publishing
+        run: scripts/release-check.sh verify "$RUNNER_TEMP/release" "$RELEASE_TAG" "$RUNNER_TEMP/bin/finora-sign"
+      # The release is created as a draft with all its files and published last, so it is never public without them (and an
+      # immutable release gets its files before it is locked). --verify-tag: the tag must exist; this job never creates one.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          rel="$RUNNER_TEMP/release"
+          git tag -l --format='%(contents)' "$RELEASE_TAG" > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::the tag has no message to use as release notes"; exit 1; }
+          gh release create "$RELEASE_TAG" --verify-tag --draft --title "Finora ${RELEASE_TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" "$rel"/*
+          gh release edit "$RELEASE_TAG" --draft=false

@@ -105,6 +105,22 @@ func ValidVersion(v string) bool {
 	return true
 }
 
+// CompareVersions orders two valid x.y.z versions numerically: -1, 0 or 1. Both must pass ValidVersion.
+func CompareVersions(a, b string) int {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < 3; i++ {
+		x, _ := strconv.Atoi(pa[i])
+		y, _ := strconv.Atoi(pb[i])
+		switch {
+		case x < y:
+			return -1
+		case x > y:
+			return 1
+		}
+	}
+	return 0
+}
+
 func isLowerHex64(s string) bool {
 	if len(s) != 64 {
 		return false

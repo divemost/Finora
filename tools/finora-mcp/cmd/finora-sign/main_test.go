@@ -94,3 +94,53 @@ func TestUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// verify -version, -newer-than and -dir -exact: the checks the release workflow adds around the signature.
+func TestVerifyReleaseRules(t *testing.T) {
+	dir := t.TempDir()
+	rel := filepath.Join(dir, "release")
+	if err := os.Mkdir(rel, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	installer := filepath.Join(rel, "Finora-0.2.0-linux-x64.tar.gz")
+	if err := os.WriteFile(installer, []byte("bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	key, pub := filepath.Join(dir, "k.key"), filepath.Join(dir, "k.pub")
+	must(t, nil, "keygen", "-out", key, "-pub", pub)
+	man, sig := filepath.Join(rel, updsig.ManifestName), filepath.Join(rel, updsig.SignatureName)
+	must(t, nil, "manifest", "-version", "0.2.0", "-out", man, installer)
+	must(t, nil, "sign", "-allow-untrusted", "-key", key, "-manifest", man, "-out", sig)
+	base := []string{"verify", "-manifest", man, "-sig", sig, "-pub", pub, "-dir", rel}
+	with := func(extra ...string) []string { return append(append([]string(nil), base...), extra...) }
+
+	must(t, nil, with("-version", "0.2.0", "-newer-than", "0.1.9", "-exact")...)
+	for name, args := range map[string][]string{
+		"wrong version":    with("-version", "0.2.1"),
+		"same version":     with("-newer-than", "0.2.0"),
+		"downgrade":        with("-newer-than", "0.3.0"),
+		"bad version flag": with("-version", "v0.2.0"),
+		"exact no dir":     {"verify", "-manifest", man, "-sig", sig, "-pub", pub, "-exact"},
+		"extra no exact":   with("-extra", "SHA256SUMS.txt"),
+	} {
+		if code, out := do(t, nil, args...); code == 0 {
+			t.Errorf("%s was accepted: %s", name, out)
+		}
+	}
+	// A file the manifest does not list, a subfolder and a link are refused by -exact, an -extra name is allowed.
+	stray := filepath.Join(rel, "SHA256SUMS.txt")
+	if err := os.WriteFile(stray, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := do(t, nil, with("-exact")...); code == 0 || !strings.Contains(out, "SHA256SUMS.txt") {
+		t.Fatalf("a stray file was accepted: %d %s", code, out)
+	}
+	must(t, nil, with("-exact", "-extra", "SHA256SUMS.txt")...)
+	must(t, nil, with()...) // without -exact a stray file is not looked at
+	if err := os.Mkdir(filepath.Join(rel, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := do(t, nil, with("-exact", "-extra", "SHA256SUMS.txt")...); code == 0 {
+		t.Fatal("a subfolder was accepted")
+	}
+}

@@ -4,7 +4,8 @@
 //	finora-sign keygen   -out finora-update.key [-pub finora-update.pub]
 //	finora-sign manifest -version 0.31.0 -out finora-update.txt FILE...
 //	finora-sign sign     -manifest finora-update.txt -out finora-update.txt.minisig [-key FILE] [-allow-untrusted]
-//	finora-sign verify   -manifest finora-update.txt -sig finora-update.txt.minisig [-pub FILE] [-dir DIR]
+//	finora-sign verify   -manifest finora-update.txt -sig finora-update.txt.minisig [-pub FILE] [-dir DIR [-exact [-extra NAME,...]]]
+//	                     [-version x.y.z] [-newer-than x.y.z]
 package main
 
 import (
@@ -18,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 
 	"finora.app/finora-mcp/updsig"
 )
@@ -215,11 +217,26 @@ func verify(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	sigFile := fs.String("sig", "", "signature file (default: the manifest's name + .minisig)")
 	pubFile := fs.String("pub", "", "public key file (default: the keys built into this program, keys.txt)")
 	dir := fs.String("dir", "", "folder with the release files: each file of the manifest must be there with its size and hash")
+	exact := fs.Bool("exact", false, "with -dir: the folder holds nothing but the manifest's files, the manifest, the signature and the -extra names")
+	extra := fs.String("extra", "", "with -exact: comma-separated names that may also be in the folder (for example SHA256SUMS.txt)")
+	wantVersion := fs.String("version", "", "the manifest's version must be exactly this x.y.z (the release tag without its v)")
+	newerThan := fs.String("newer-than", "", "the manifest's version must be greater than this x.y.z (downgrade and replay check against the previous release)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *sigFile == "" {
 		*sigFile = *manifestFile + ".minisig"
+	}
+	if *exact && *dir == "" {
+		return errors.New("-exact needs -dir")
+	}
+	if *extra != "" && !*exact {
+		return errors.New("-extra needs -exact")
+	}
+	for _, v := range []string{*wantVersion, *newerThan} {
+		if v != "" && !updsig.ValidVersion(v) {
+			return fmt.Errorf("%q is not a version x.y.z", v)
+		}
 	}
 	var keys []updsig.Key
 	var err error
@@ -247,7 +264,18 @@ func verify(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if *wantVersion != "" && m.Version != *wantVersion {
+		return fmt.Errorf("the manifest is for version %s, not %s", m.Version, *wantVersion)
+	}
+	if *newerThan != "" && updsig.CompareVersions(m.Version, *newerThan) <= 0 {
+		return fmt.Errorf("the manifest's version %s is not newer than %s", m.Version, *newerThan)
+	}
 	if *dir != "" {
+		if *exact {
+			if err := checkExact(*dir, m, []string{*manifestFile, *sigFile}, *extra); err != nil {
+				return err
+			}
+		}
 		for _, f := range m.Files {
 			sum, size, err := hashFile(filepath.Join(*dir, f.Name))
 			if err != nil {
@@ -259,5 +287,45 @@ func verify(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 		}
 	}
 	fmt.Fprintf(stdout, "ok: version %s, %d files\n", m.Version, len(m.Files))
+	return nil
+}
+
+// checkExact refuses a folder that holds anything besides the manifest's files, the manifest and the signature (when they are in
+// the folder) and the extra names: a stray file would be published with the release without being signed.
+func checkExact(dir string, m updsig.Manifest, own []string, extra string) error {
+	allowed := map[string]bool{}
+	for _, f := range m.Files {
+		allowed[f.Name] = true
+	}
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	for _, p := range own {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			return err
+		}
+		if filepath.Dir(abs) == absDir {
+			allowed[filepath.Base(abs)] = true
+		}
+	}
+	for _, name := range strings.Split(extra, ",") {
+		if name != "" {
+			allowed[name] = true
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			return fmt.Errorf("%s is not a regular file", e.Name())
+		}
+		if !allowed[e.Name()] {
+			return fmt.Errorf("%s is in the folder but not in the manifest", e.Name())
+		}
+	}
 	return nil
 }

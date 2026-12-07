@@ -267,3 +267,14 @@ func TestKeys(t *testing.T) {
 		t.Error("a short private key")
 	}
 }
+
+func TestCompareVersions(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{{"0.1.0", "0.1.0", 0}, {"0.1.1", "0.1.0", 1}, {"0.1.9", "0.1.10", -1}, {"0.2.0", "0.1.99", 1}, {"1.0.0", "0.99.99", 1}, {"0.0.9", "0.1.0", -1}} {
+		if got := CompareVersions(c.a, c.b); got != c.want {
+			t.Errorf("CompareVersions(%s, %s) = %d, want %d", c.a, c.b, got, c.want)
+		}
+	}
+}

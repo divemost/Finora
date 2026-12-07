@@ -41,9 +41,40 @@ The app refuses an update unless the signature verifies, the manifest's version 
 
 ## Releasing
 
-Before publishing, check the release also against the keys of the previous `v*` tag, because that is what the installed apps trust: `finora-sign verify -manifest finora-update.txt -sig finora-update.txt.minisig -dir . -pub <(git show <previous tag>:tools/finora-mcp/updsig/keys.txt)`. `-pub` takes a file with any number of key lines and the signature must verify with one of them. A release that passes CI but fails this check would be refused by every install.
+The owner makes a release; agents prepare the commit and never push a tag.
 
-The release workflow (see `CLAUDE.md`, section Releases) builds without secrets, signs in a separate job that holds the key but has no write token, verifies every file against the built-in keys, and only then publishes from a third job that has the write token but no key. Never publish a release without the manifest and its signature.
+1. Bump the version in `rust/apps/finora/Cargo.toml` (and the workspace), write the release notes, merge to `main` through a pull request. Finora's first release is `0.1.0`.
+2. Push an annotated tag on that `main` commit, with the release notes as its message: `git tag -a v0.1.0 -m "<notes>"` and `git push origin v0.1.0`. The tag ruleset lets only the owner do that. The tag is the only trigger of `.github/workflows/release.yml`; the workflow never creates a tag.
+3. The jobs `notices` and `build` run without any secret. When the `sign` job is waiting, GitHub asks the owner to approve the deployment to the environment `release`. **What the owner approves:** that this tag is the commit they meant (its `build` job is green: Go and `kb-update` tests, six archives) and that the workflow file at the tag is the one reviewed in a pull request. Approving releases the secret `FINORA_UPDATE_SIGNING_KEY` to exactly one step of that job. Reject the deployment if anything looks wrong.
+4. `sign`, `verify` and `publish` follow without further input. The GitHub release is created as a draft with every file and then published. Check it once by hand (see "Checking a release by hand").
+
+What the workflow does, job by job (the rules it must keep are in `CLAUDE.md`, section Releases):
+
+| Job | Permissions, secrets | What it does |
+|---|---|---|
+| `notices` | `contents: read`, none | THIRD-PARTY-NOTICES with cargo-about (installed fresh, no cache) |
+| `build` (six targets) | `contents: read`, none, no environment | checks the tag name, that the commit is on `main` and the version equals `Cargo.toml`; Go tests (incl. `updsig`), `cargo test -p kb-update`; builds with `FINORA_DIST=1`; one `Finora-<version>-<os>-<arch>.tar.gz` per target; the sha256 of every file as a job output |
+| `sign` | `contents: read`, environment `release` (approval); the key only in one step | builds `finora-sign` from the tag (`-trimpath`); compares the downloaded artifacts with the build job's digests and the exact file set; `manifest`; `sign` (key from env); `SHA256SUMS.txt`; verify (built-in keys, previous tag's keys, version == tag, newer than the previous tag, exact file set); uploads `signed-release`; its digests are a job output |
+| `verify` | `contents: read`, none | the signed folder equals the sign job's digests, and the same verification with its own `finora-sign` built from the tag |
+| `publish` | `contents: write`, no key | digests and verification once more, `gh release create --verify-tag --draft` with all files, then publishes |
+
+Before publishing, the release is also checked against the keys of the previous `v*` tag, because that is what the installed apps trust: `finora-sign verify -manifest finora-update.txt -sig finora-update.txt.minisig -dir . -pub <keys.txt of the previous tag>`. The workflow reads that file with `git show <previous tag>:tools/finora-mcp/updsig/keys.txt` from the repository, never from a release asset (anyone who can upload assets controls those), and the previous tag is the highest `vX.Y.Z` tag lower than the one being released. A release that passes CI but fails this check would be refused by every install. Further flags used by the workflow: `verify -version X.Y.Z` (the manifest is for exactly the tag's version: replay under a new tag fails), `-newer-than X.Y.Z` (downgrade) and `-dir DIR -exact -extra SHA256SUMS.txt` (the folder holds the manifest's files, the manifest, the signature and the sums, nothing else).
+
+Never publish a release without the manifest and its signature.
+
+## Initial migration: from unsigned to signed updates
+
+- **Finora** has never released anything unsigned. Its first release (`0.1.0`) is signed from day one, and there is no previous tag: the workflow logs `FIRST SIGNED RELEASE`, skips the previous-keys check on purpose and requires the version to be `0.1.0`. Every later release is checked against the keys of the tag before it.
+- **Kasboek** (the Electron app, separate repository) 0.24.0 and earlier are unsigned and cannot verify anything. They are protected only after the first signed Kasboek version has arrived through the old, unsigned path (steps K1 to K5 of the signing plan, which lives outside this repository): that one update is trusted the old way, and from then on every update must carry a signature that verifies against the keys built into the installed app. Until a user has taken that update, their install is exactly as safe as before. Kasboek has its own key pair and its own environment.
+
+## Rehearsal without a production key
+
+Nothing here needs the production key, a tag, a release or a workflow run:
+
+- `scripts/release-e2e.sh` (also run by the CI job `release workflow checks` of `rust-ci.yml`, on pull requests, where no secret exists) makes disposable keys, builds `finora-sign` with those keys built in, and runs the same `finora-sign` commands and `scripts/release-check.sh` as the workflow on a fake release folder and a throwaway git repository with tags. It proves that these are refused: tampered installer or manifest, wrong key, garbled, truncated, empty or missing signature, missing manifest, extra, missing or linked files, a wrong `SHA256SUMS.txt`, replay under a new tag, downgrade, a release signed by a key the previous release did not trust, an empty or missing previous `keys.txt`, a substituted artifact, a tag that is not on `main` or not the `Cargo.toml` version, and bad tag names. It proves that these pass: a valid chain, the first release, key rotation (signed by the backup while `keys.txt` rotates; the new primary after that). Locally: `docker run --rm -v "$PWD":/w:ro -w /w golang:1.25.10 bash scripts/release-e2e.sh`.
+- `scripts/check-workflows.sh` is the static policy check (pinned SHAs, secrets only in step B of `sign`, `permissions: {}`, no cache, no `pull_request_target`, `environment: release` only on `sign`, and more). `scripts/release-e2e.sh` also feeds it mutated copies of the workflows that it must refuse.
+- actionlint, pinned by version and image digest (`rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667`): `docker run --rm -v "$PWD":/repo -w /repo <image> -color=false .github/workflows/release.yml`.
+- What no local run can show: the approval prompt of the environment, the real secret reaching the one step, the matrix job outputs, artifact upload and download between the jobs, `gh release create` and the tag ruleset. The first real run is the first test of those; make it the first release, `0.1.0`, with the owner watching. A rehearsal in a separate test repository is out of scope.
 
 ## Rotation and revocation
 
