@@ -162,7 +162,10 @@
     "move_too_costly": "Diese Datei verlangt zum Öffnen mehr Speicher oder Zeit, als diese App erlaubt, und wurde deshalb nicht geöffnet.",
     "move_weak_password": "Dieses Passwort erfüllt die heutigen Anforderungen nicht: mindestens 12 Zeichen, drei Zeichenarten und kein häufiges oder leicht zu erratendes Passwort. Wähle ein neues Passwort.",
     "move_needs_new_password": "Du hast diese Datei mit dem Wiederherstellungsschlüssel geöffnet. Wähle deshalb ein neues Passwort für diesen Computer.",
-    "update_relaunch_failed": "Die neue Version wurde eingespielt, konnte aber nicht gestartet werden. Starte die App selbst noch einmal."
+    "update_relaunch_failed": "Die neue Version wurde eingespielt, konnte aber nicht gestartet werden. Starte die App selbst noch einmal.",
+    "update_signature_missing": "A new version was found, but it came without proof that it is genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_invalid": "A new version was found, but it could not be confirmed as genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_mismatch": "A new version was found, but its parts do not match each other, so it could not be confirmed as genuine. It was not downloaded and nothing was changed. Try again later."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"

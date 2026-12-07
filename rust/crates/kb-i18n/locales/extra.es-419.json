@@ -29,7 +29,10 @@
     "auth_device_disabled": "{{name}} está desactivado por una directiva de esta computadora.",
     "auth_device_busy": "{{name}} está ocupado. Inténtalo de nuevo en un momento.",
     "auth_device_retries_exhausted": "{{name}} se detuvo tras demasiados intentos fallidos. Inténtalo más tarde.",
-    "auth_no_device": "{{name}} no está disponible en esta computadora."
+    "auth_no_device": "{{name}} no está disponible en esta computadora.",
+    "update_signature_missing": "A new version was found, but it came without proof that it is genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_invalid": "A new version was found, but it could not be confirmed as genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_mismatch": "A new version was found, but its parts do not match each other, so it could not be confirmed as genuine. It was not downloaded and nothing was changed. Try again later."
   },
   "settings": {
     "logHint": "Lo que pasó hace poco en esta computadora, sin datos personales. No se envía nada.",

@@ -162,7 +162,10 @@
     "move_too_costly": "Dit bestand vraagt meer geheugen of tijd om te openen dan deze app toestaat, daarom is het niet geopend.",
     "move_weak_password": "Dat wachtwoord voldoet niet aan de huidige eisen: minstens 12 tekens, drie soorten tekens, en geen veelgebruikt of voorspelbaar wachtwoord. Kies een nieuw wachtwoord.",
     "move_needs_new_password": "Je hebt dit bestand geopend met de herstelsleutel, kies daarom een nieuw wachtwoord voor deze computer.",
-    "update_relaunch_failed": "De nieuwe versie is geplaatst, maar kon niet worden gestart. Start de app zelf opnieuw."
+    "update_relaunch_failed": "De nieuwe versie is geplaatst, maar kon niet worden gestart. Start de app zelf opnieuw.",
+    "update_signature_missing": "A new version was found, but it came without proof that it is genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_invalid": "A new version was found, but it could not be confirmed as genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_mismatch": "A new version was found, but its parts do not match each other, so it could not be confirmed as genuine. It was not downloaded and nothing was changed. Try again later."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"

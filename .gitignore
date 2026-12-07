@@ -12,5 +12,9 @@ release/
 *.tsbuildinfo
 build/mcp/
 
+# Private update-signing keys never belong in the repository (the TEST-ONLY key is public on purpose)
+*.key
+!tools/finora-mcp/updsig/testdata/TEST-ONLY.key
+
 # Rust build output
 rust/**/target/

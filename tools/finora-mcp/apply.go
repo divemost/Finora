@@ -21,6 +21,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"finora.app/finora-mcp/updsig"
 )
 
 // startedFile is written next to apply.json once the plan is checked and Finora's process is open:
@@ -55,6 +57,10 @@ type updatePlan struct {
 		// FailedNext is the last line of a failure: Finora opens again and explains it; {{code}} is its number.
 		FailedNext string `json:"failedNext"`
 	} `json:"texts"`
+	// Manifest and Signature are the signed update manifest of the release (the exact text of finora-update.txt and
+	// finora-update.txt.minisig). validatePlan checks them against the built-in keys before anything else happens.
+	Manifest  string `json:"manifest"`
+	Signature string `json:"signature"`
 	// Codes: the public code (AREA-NNN) for each failing outcome, for FailedNext. The helper can't know
 	// the numbers itself; an outcome without one shows no last line.
 	Codes map[string]string `json:"codes"`
@@ -139,6 +145,38 @@ func baseName(path string) string { return path[strings.LastIndexAny(path, `\/`)
 
 var hex64 = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 
+// planKeys are the keys a plan's manifest must be signed with: the ones built into this program (updsig/keys.txt). Tests
+// replace it.
+var planKeys = updsig.TrustedKeys
+
+// planVersion is the plan format: 2 carries the signed manifest. The app and the helper ship together, so a v1 plan is refused.
+const planVersion = 2
+
+// checkSigned: the manifest verifies against the built-in keys, is for the version being installed, and lists the msi with
+// exactly the hash the plan names. The locked file is later compared with that hash (lockAndHash), so the file that gets
+// installed is the one the signature covers.
+func checkSigned(p updatePlan) error {
+	keys, err := planKeys()
+	if err != nil {
+		return fmt.Errorf("plan: signature: %w", err)
+	}
+	m, err := updsig.Verify(keys, []byte(p.Manifest), []byte(p.Signature))
+	if err != nil {
+		return fmt.Errorf("plan: signature: %w", err)
+	}
+	if m.Version != p.ToVersion {
+		return errors.New("plan: signature: the manifest is for another version")
+	}
+	f, ok := m.Find(baseName(p.MSI))
+	if !ok {
+		return errors.New("plan: signature: the manifest does not list the update file")
+	}
+	if f.SHA256 != strings.ToLower(p.SHA256) {
+		return errors.New("plan: signature: the checksum differs from the manifest's")
+	}
+	return nil
+}
+
 // loadPlan reads and checks the plan: it came from a file on disk, so nothing in it is trusted
 // beyond what is checked here.
 func loadPlan(path string) (updatePlan, error) {
@@ -154,7 +192,7 @@ func loadPlan(path string) (updatePlan, error) {
 }
 
 func validatePlan(p updatePlan, dir string) error {
-	if p.V != 1 {
+	if p.V != planVersion {
 		return errors.New("plan: unknown version")
 	}
 	if p.PID <= 0 {
@@ -175,6 +213,9 @@ func validatePlan(p updatePlan, dir string) error {
 	}
 	if !strings.EqualFold(filepath.Ext(p.MSI), ".msi") {
 		return errors.New("plan: not an msi file")
+	}
+	if err := checkSigned(p); err != nil {
+		return err
 	}
 	if !strings.EqualFold(filepath.Base(p.Exe), "Finora.exe") {
 		return errors.New("plan: not Finora")

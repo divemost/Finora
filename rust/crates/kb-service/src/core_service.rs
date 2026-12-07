@@ -139,6 +139,8 @@ pub struct CoreOptions {
     /// The version of the program: only the app knows it (this crate's own is not it). It is the version of `app.info`, the
     /// updater, the files the app exports and the problem report.
     pub version: &'static str,
+    /// The keys the update check trusts instead of the ones built into the program (`keys.txt`). Only a test sets it.
+    pub update_keys: Option<Vec<kb_update::Key>>,
 }
 
 impl CoreOptions {
@@ -158,6 +160,7 @@ impl CoreOptions {
             op_log: Arc::new(NoOpLog),
             version: env!("CARGO_PKG_VERSION"),
             legacy_dir: None,
+            update_keys: None,
             data_dir,
             seal: Box::new(Unsupported),
             device: Box::new(NoDevice),
@@ -256,6 +259,7 @@ impl CoreService {
             op_log,
             legacy_dir,
             version,
+            update_keys,
         } = options;
         crate::paths::create_private_dir(&data_dir).map_err(|_| AppError::failed())?;
         let listeners = Arc::new(Listeners::default());
@@ -370,7 +374,7 @@ impl CoreService {
             tx: Mutex::new(tx),
             listeners,
             prefs,
-            update: Arc::new(UpdateState::new(data_dir.clone(), version)),
+            update: Arc::new(UpdateState::new(data_dir.clone(), version, update_keys)),
             version,
             data_dir,
             last_activity: activity,
@@ -438,11 +442,23 @@ impl CoreService {
         http: Arc<dyn Http>,
     ) -> Result<Self, AppError> {
         let mcp = Arc::new(McpSetup::isolated(data_dir.clone()));
-        Self::scenario_with_mcp(data_dir, clock, desktop, http, mcp, os_zone())
+        Self::scenario_with_mcp(data_dir, clock, desktop, http, mcp, os_zone(), None)
+    }
+
+    /// `scenario` that trusts these keys for update manifests instead of the built-in ones (for tests of the update check).
+    pub fn scenario_with_update_keys(
+        data_dir: PathBuf,
+        clock_ms: i64,
+        desktop: Arc<dyn Desktop>,
+        http: Arc<dyn Http>,
+        update_keys: Option<Vec<kb_update::Key>>,
+    ) -> Result<Self, AppError> {
+        let mcp = Arc::new(McpSetup::isolated(data_dir.clone()));
+        Self::scenario_with_mcp(data_dir, Arc::new(ManualClock::new(clock_ms)), desktop, http, mcp, os_zone(), update_keys)
     }
 
     /// `scenario_with_clock` on the given computer for the MCP setup (the `exec` key of the harness) and the given time zone
-    /// for the names of backup files.
+    /// for the names of backup files. `update_keys` replaces the keys the update check trusts (see `CoreOptions::update_keys`).
     pub fn scenario_with_mcp(
         data_dir: PathBuf,
         clock: Arc<ManualClock>,
@@ -450,8 +466,10 @@ impl CoreService {
         http: Arc<dyn Http>,
         mcp: Arc<McpSetup>,
         zone: Arc<dyn LocalZone>,
+        update_keys: Option<Vec<kb_update::Key>>,
     ) -> Result<Self, AppError> {
         let mut options = CoreOptions::new(data_dir);
+        options.update_keys = update_keys;
         options.mcp = mcp;
         options.backup_zone = zone;
         options.seal = Box::new(FileSeal::new([7; 32]));

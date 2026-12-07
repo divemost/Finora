@@ -116,7 +116,10 @@
     "move_too_costly": "Este ficheiro exige mais memória ou tempo para abrir do que esta aplicação permite, por isso não foi aberto.",
     "move_weak_password": "Essa palavra-passe não cumpre os requisitos atuais: pelo menos 12 caracteres, três tipos de caracteres e que não seja comum nem previsível. Escolha uma nova.",
     "move_needs_new_password": "Abriu este ficheiro com a sua chave de recuperação, por isso escolha uma nova palavra-passe para este computador.",
-    "update_relaunch_failed": "A nova versão foi instalada, mas não foi possível iniciá-la. Inicie a app de novo você mesmo."
+    "update_relaunch_failed": "A nova versão foi instalada, mas não foi possível iniciá-la. Inicie a app de novo você mesmo.",
+    "update_signature_missing": "A new version was found, but it came without proof that it is genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_invalid": "A new version was found, but it could not be confirmed as genuine, so it was not downloaded and nothing was changed. Try again later.",
+    "update_signature_mismatch": "A new version was found, but its parts do not match each other, so it could not be confirmed as genuine. It was not downloaded and nothing was changed. Try again later."
   },
   "toast": {
     "withAction": "{{message}}, {{action}}"

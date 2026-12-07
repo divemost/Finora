@@ -218,6 +218,9 @@
   "update.download_status": "UPD-030",
   "update.download_checksum": "UPD-031",
   "update.relaunch_failed": "UPD-032",
+  "update.signature_missing": "UPD-033",
+  "update.signature_invalid": "UPD-034",
+  "update.signature_mismatch": "UPD-035",
   "aiOnly": [
     "assistant.no_confirm",
     "op.unknown",

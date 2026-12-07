@@ -1,6 +1,7 @@
 //! Service operations: update.status, update.check, update.download, update.install, update.openPage (src/main/update.ts,
 //! src/core/update.ts; the pure parts are in `kb-update`). Finora asks GitHub for the latest release of this project (at the
-//! person's request), downloads the file for this computer, checks it against the SHA-256 the release gives, makes a backup and
+//! person's request), checks the release's signed manifest (`finora-update.txt` and its `.minisig`) against the keys built into
+//! the program, downloads the file for this computer, checks it against the SHA-256 the manifest gives, makes a backup and
 //! installs it:
 //! - Windows: a copy of the helper (`finora-mcp --apply-update`) installs the MSI after Finora closes, then starts Finora;
 //! - Linux AppImage: the file is replaced and started again;
@@ -8,8 +9,9 @@
 //!
 //! This runs downloaded installers, so it is strict. Only https addresses of this repository's release files are fetched, and
 //! only from GitHub's own hosts, also across redirects (`HttpRequest::only_hosts`). A file is written to `updates/` as a
-//! partial file and renamed only once its SHA-256 is the one the release gave; before anything is installed the file is checked
-//! to be a plain release file in that folder, and its checksum is checked again. No shell is involved, and the person's data
+//! partial file and renamed only once its SHA-256 is the one the signed manifest gave (GitHub's own record of a file and the
+//! SHA256SUMS file are not believed: whoever can upload release files controls both); before anything is installed the file is
+//! checked to be a plain release file in that folder, and its checksum is checked again. No shell is involved, and the person's data
 //! is never sent anywhere. Only the person runs these operations (they are not in the assistant's table and no service
 //! operation runs for another asker).
 use super::transfer::write_transfer;
@@ -22,10 +24,11 @@ use kb_crypto::transfer::{TransferKind, TRANSFER_EXTENSION};
 use kb_mcp::Exec;
 use kb_session::time::iso;
 use kb_update::{
-    build_update_plan, check_failed, checksum_from_sums, download, download_failure, http_failure, install_kind, is_per_machine_install,
-    is_update_file, judge_pending, newer, parse_release, pick_asset, safe_asset_name, sums_asset, update_failure, verify_file,
-    wait_for_helper_start, write_private, Asset, Chunk, Download, DownloadError, HelperProbe, HelperStart, Kind, PlanInput, PlanTexts,
-    Release, UpdateFailure, VerifyError, HELPER_START_LIMIT, HELPER_START_POLL, MAX_DOWNLOAD_BYTES, MAX_SUMS_BYTES, WINDOW_OUTCOMES,
+    bind, bind_release, build_update_plan, built_in_keys, check_failed, download, download_failure, http_failure, install_kind,
+    is_per_machine_install, is_update_file, judge_pending, newer, parse_release, pick_asset, safe_asset_name, signature_failure,
+    update_failure, verify, verify_file, wait_for_helper_start, write_private, Asset, Chunk, Download, DownloadError, HelperProbe,
+    HelperStart, Key, Kind, Manifest, PlanInput, PlanTexts, Release, SignatureError, UpdateFailure, VerifyError, HELPER_START_LIMIT,
+    HELPER_START_POLL, MANIFEST_ASSET, MAX_DOWNLOAD_BYTES, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES, SIGNATURE_ASSET, WINDOW_OUTCOMES,
 };
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -53,8 +56,6 @@ const HELPER_COPY: &str = "finora-update.exe";
 const LAST_DIR: &str = "updates-last";
 const KEPT_LOG_BYTES: usize = 256 * 1024;
 const KEPT_LOGS: [&str; 3] = ["install.log", "helper.log", "result.json"];
-const NO_CHECKSUM: &str =
-    "The release has no checksum for this file, so Finora won’t install it. Download it from the release page instead.";
 
 /// The operation of this file that is outside the contract.
 pub(crate) const OWN_OPS: [&str; 1] = ["update.openLogs"];
@@ -73,8 +74,14 @@ pub(super) fn register(table: &mut ServiceTable) {
 struct Found {
     name: String,
     url: String,
-    size: Option<u64>,
-    sha256: Option<String>,
+    /// The size and SHA-256 of the signed manifest's line for the file: the only ones that are believed.
+    size: u64,
+    sha256: String,
+    /// The signed manifest and its signature, as the release has them: the Windows helper checks them again (plan v2).
+    manifest: String,
+    signature: String,
+    /// The version the signed manifest names: the one that gets installed.
+    version: String,
 }
 
 #[derive(Default)]
@@ -97,12 +104,21 @@ struct Inner {
 pub(crate) struct UpdateState {
     data_dir: PathBuf,
     current: String,
+    /// The keys the manifests must be signed with: the ones built into the program, unless a test gives its own.
+    keys: Option<Vec<Key>>,
     inner: Mutex<Inner>,
 }
 
 impl UpdateState {
-    pub(crate) fn new(data_dir: PathBuf, current: &str) -> Self {
-        Self { data_dir, current: current.to_owned(), inner: Mutex::new(Inner::default()) }
+    pub(crate) fn new(data_dir: PathBuf, current: &str, keys: Option<Vec<Key>>) -> Self {
+        Self { data_dir, current: current.to_owned(), keys, inner: Mutex::new(Inner::default()) }
+    }
+
+    fn keys(&self) -> Result<Vec<Key>, SignatureError> {
+        match &self.keys {
+            Some(keys) => Ok(keys.clone()),
+            None => built_in_keys(),
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -423,16 +439,49 @@ fn is_ok(status: u16) -> bool {
     (200..300).contains(&status)
 }
 
-/// The checksum from GitHub's own record of the file, else from a SHA256SUMS.txt in the release.
-fn checksum(ctx: &JobCtx, assets: &[Asset], name: &str) -> Result<Option<String>, Stopped> {
-    if let Some(own) = assets.iter().find(|a| a.name == name).and_then(Asset::digest_sha256) {
-        return Ok(Some(own));
+/// One of the two files of the signed manifest, read whole (up to `max` bytes) from this repository's release files.
+fn manifest_file(ctx: &JobCtx, asset: &Asset, max: usize) -> Result<Vec<u8>, Stopped> {
+    if !allowed_download(&asset.url) {
+        return Err(Stopped::Say(signature_failure(&SignatureError::Invalid("the address of a manifest file is not allowed".into()))));
     }
-    let Some(sums) = sums_asset(assets).filter(|a| allowed_download(&a.url)) else { return Ok(None) };
-    let mut req = HttpRequest::get(&sums.url).header("Cache-Control", "no-cache").only_hosts(&FILE_HOSTS);
-    req.max_body = MAX_SUMS_BYTES;
-    let res = get(ctx, req)?;
-    Ok(is_ok(res.status).then(|| checksum_from_sums(&String::from_utf8_lossy(&res.body), name)).flatten())
+    let mut req = HttpRequest::get(&asset.url).header("Cache-Control", "no-cache").only_hosts(&FILE_HOSTS);
+    req.max_body = max;
+    ctx.cancel().check().map_err(cancelled)?;
+    match ctx.http().send(req) {
+        Ok(res) if is_ok(res.status) => Ok(res.body),
+        Ok(res) => Err(Stopped::Say(http_failure(res.status))),
+        Err(HttpError::Cancelled) => Err(cancelled(error("job.cancelled", "The job was cancelled."))),
+        Err(HttpError::TooLarge) => Err(Stopped::Say(signature_failure(&SignatureError::Invalid("a manifest file is too long".into())))),
+        Err(_) => Err(Stopped::Say(check_failed())),
+    }
+}
+
+/// A manifest that verified, with the exact texts it was read from.
+struct Signed {
+    manifest: Manifest,
+    text: String,
+    signature: String,
+}
+
+/// The release's signed manifest, verified against the trusted keys and bound to this release (its version is the tag's and is
+/// newer than this program's). Nothing of an unverified release is offered: every failure here ends the check as an error.
+fn signed_manifest(ctx: &JobCtx, st: &UpdateState, release: &Release, tag_version: &str) -> Result<Signed, Stopped> {
+    let say = |e: SignatureError| Stopped::Say(signature_failure(&e));
+    let find = |name: &str| release.assets.iter().find(|a| a.name == name);
+    let (Some(manifest), Some(signature)) = (find(MANIFEST_ASSET), find(SIGNATURE_ASSET)) else {
+        return Err(say(SignatureError::Missing));
+    };
+    let keys = st.keys().map_err(say)?;
+    let text = manifest_file(ctx, manifest, MAX_MANIFEST_BYTES)?;
+    let sig = manifest_file(ctx, signature, MAX_SIGNATURE_BYTES)?;
+    let verified = verify(&keys, &text, &sig).map_err(say)?;
+    bind_release(&verified, tag_version, &st.current).map_err(say)?;
+    // Both verified as text (ASCII, lines of LF), so these conversions do not lose anything.
+    Ok(Signed {
+        manifest: verified,
+        text: String::from_utf8_lossy(&text).into_owned(),
+        signature: String::from_utf8_lossy(&sig).into_owned(),
+    })
 }
 
 /// The latest release: `None` when the project has none (404).
@@ -466,7 +515,7 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     parse_input::<Empty>(input)?;
     let st = ctx.update()?;
     begin(ctx, st)?;
-    let (supported, failed_install) = {
+    let (supported, failed_install, ready_file) = {
         let mut g = st.lock();
         let supported = g.status.get("supported").and_then(Value::as_bool).unwrap_or(false);
         let state = g.status.get("state").and_then(Value::as_str).unwrap_or_default();
@@ -476,7 +525,8 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         if supported {
             g.checking = true;
         }
-        (supported, g.failed_install.clone())
+        let ready_file = if g.status.get("state") == Some(&json!("ready")) { g.file.clone() } else { None };
+        (supported, g.failed_install.clone(), ready_file)
     };
     if !supported {
         return Ok(set(ctx, st, json!({ "state": "idle", "supported": false })));
@@ -490,12 +540,17 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let _done = Done(st);
     let kept = failure_fields(failed_install.as_ref(), Some(&st.last_dir()));
     set(ctx, st, merged(json!({ "state": "checking" }), kept));
-    match run_check(ctx, st, failed_install) {
+    match run_check(ctx, st, failed_install, ready_file) {
         Ok(status) => Ok(status),
         Err(Stopped::Say(failure)) => {
             let now = ctx.with_core(|w| w.now_ms()).unwrap_or_default();
-            let patch = merged(json!({ "state": "error", "lastCheckedAt": iso(now) }), failure_fields(Some(&failure), None));
-            Ok(set(ctx, st, patch))
+            // Whatever an earlier check found is forgotten: nothing that is not verified now can be downloaded or installed.
+            st.lock().found = None;
+            let forgotten = json!({
+                "latest": null, "notes": null, "pageUrl": null, "kind": null, "sizeBytes": null, "progress": 0,
+                "state": "error", "lastCheckedAt": iso(now)
+            });
+            Ok(set(ctx, st, merged(forgotten, failure_fields(Some(&failure), None))))
         }
         Err(Stopped::Cancelled(e)) => {
             set(ctx, st, json!({ "state": "idle" }));
@@ -504,7 +559,8 @@ fn check(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     }
 }
 
-fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailure>) -> Result<Value, Stopped> {
+/// `ready_file` is the file of an earlier download that was ready (not yet installed), if there is one.
+fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailure>, ready_file: Option<PathBuf>) -> Result<Value, Stopped> {
     let json = latest_release(ctx)?;
     let release = json.as_ref().map(parse_release);
     let last_checked = iso(ctx.with_core(|w| w.now_ms()).map_err(cancelled)?);
@@ -515,29 +571,47 @@ fn run_check(ctx: &JobCtx, st: &UpdateState, failed_install: Option<UpdateFailur
         let patch = merged(json!({ "state": "none", "latest": latest, "lastCheckedAt": last_checked }), failure_fields(None, None));
         return Ok(set(ctx, st, patch));
     };
+    let signed = signed_manifest(ctx, st, r, r.version().unwrap_or_default())?;
     let kind = kind_here(ctx).map_err(cancelled)?;
     let candidate = kind.and_then(|k| pick_asset(&r.assets, |a| a.name.as_str(), k, std::env::consts::ARCH));
     // A file name ends up on disk and in the Windows update plan: refuse anything but plain names.
     let found = match candidate.filter(|a| safe_asset_name(&a.name) && allowed_download(&a.url)) {
-        Some(a) => Some(Found { name: a.name.clone(), url: a.url.clone(), size: a.size, sha256: checksum(ctx, &r.assets, &a.name)? }),
+        Some(a) => {
+            let entry = bind(&signed.manifest, r.version().unwrap_or_default(), &st.current, &a.name)
+                .map_err(|e| Stopped::Say(signature_failure(&e)))?;
+            Some(Found {
+                name: a.name.clone(),
+                url: a.url.clone(),
+                size: entry.size,
+                sha256: entry.sha256.clone(),
+                manifest: signed.text.clone(),
+                signature: signed.signature.clone(),
+                version: signed.manifest.version.clone(),
+            })
+        }
         None => None,
     };
-    // Downloaded before (e.g. "Later" after the download): ready again.
-    let have = {
-        let mut g = st.lock();
-        let have = found.as_ref().is_some_and(|f| st.dir().join(&f.name).exists())
-            && g.status.get("state") == Some(&json!("ready"))
-            && g.file.is_some();
-        g.found = found.clone();
-        have
-    };
+    // Downloaded before (e.g. "Later" after the download) and still the file of this verified manifest: ready again, no new
+    // download. The file is hashed against the manifest of this check, so a changed file is not taken for ready.
+    let have = found.as_ref().is_some_and(|f| {
+        let path = st.dir().join(&f.name);
+        ready_file.as_deref() == Some(path.as_path()) && verify_file(&path, &f.sha256).is_ok()
+    });
+    // A file that is not the one of this manifest (another name or hash) is dropped, so that it is never taken for ready.
+    if !have {
+        if let Some(old) = &ready_file {
+            let _ = std::fs::remove_file(old);
+            st.lock().file = None;
+        }
+    }
+    st.lock().found = found.clone();
     let patch = json!({
         "state": if have { "ready" } else { "available" },
         "latest": r.version(),
         "notes": r.body,
         "pageUrl": r.html_url,
         "kind": found.as_ref().and(kind).map(Kind::as_str),
-        "sizeBytes": found.as_ref().and_then(|f| f.size),
+        "sizeBytes": found.as_ref().map(|f| f.size),
         "progress": if have { 1 } else { 0 },
         "lastCheckedAt": last_checked,
     });
@@ -577,7 +651,6 @@ fn download_update(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
     let Some(found) = found else {
         return Err(error("update.none", "There is no update file for this computer in the latest release."));
     };
-    let Some(sha256) = found.sha256.clone() else { return Err(error("update.no_checksum", NO_CHECKSUM)) };
     let dir = st.dir();
     crate::paths::create_private_dir(&dir).map_err(|_| AppError::failed())?;
     {
@@ -591,7 +664,7 @@ fn download_update(ctx: &JobCtx, input: Value) -> Result<Value, AppError> {
         put(&mut g.status, failure_fields(None, None));
     }
     set(ctx, st, json!({}));
-    let job = Download { dir: &dir, name: &found.name, sha256: &sha256, size: found.size };
+    let job = Download { dir: &dir, name: &found.name, sha256: &found.sha256, size: Some(found.size) };
     let done = download(
         &job,
         &mut |offset| piece(ctx, &found.url, offset),
@@ -663,15 +736,14 @@ fn run_install(ctx: &JobCtx, st: &UpdateState) -> Result<Value, AppError> {
     }
 }
 
-/// The file is the one this installation downloaded, and its checksum is the release's: a plain release file of the right
+/// The file is the one this installation downloaded, and its checksum is the signed manifest's: a plain release file of the right
 /// kind in the updates folder, which still has the SHA-256 the release gave. A file that does not match is deleted.
 fn check_file(st: &UpdateState, file: &Path, kind: Kind, found: &Found) -> Result<(), AppError> {
-    let Some(sha256) = &found.sha256 else { return Err(error("update.no_checksum", NO_CHECKSUM)) };
     let named = file.file_name().and_then(|n| n.to_str()) == Some(found.name.as_str());
     if !named || !is_update_file(&st.dir(), file, kind, std::env::consts::ARCH) {
         return Err(error("update.bad_file", "The update file is not where Finora put it, so it was not installed. Download it again."));
     }
-    match verify_file(file, sha256) {
+    match verify_file(file, &found.sha256) {
         Ok(()) => Ok(()),
         Err(VerifyError::Io) => Err(AppError::failed()),
         Err(_) => {
@@ -725,7 +797,9 @@ fn backup_failed(e: AppError) -> AppError {
 }
 
 fn prepare_and_close(ctx: &JobCtx, st: &UpdateState, file: &Path, kind: Kind, found: Option<Found>) -> Result<Value, AppError> {
-    let Some(found) = found else { return Err(error("update.no_checksum", NO_CHECKSUM)) };
+    let Some(found) = found else {
+        return Err(error("update.none", "There is no update file for this computer in the latest release."));
+    };
     check_file(st, file, kind, &found)?;
     if kind == Kind::Msi {
         if let Ok(exe) = std::env::current_exe() {
@@ -746,12 +820,14 @@ fn prepare_and_close(ctx: &JobCtx, st: &UpdateState, file: &Path, kind: Kind, fo
         return Ok(set(ctx, st, json!({ "state": "opened" })));
     }
     // The note lets the next start tell whether the update went in.
-    let (latest, now) = (st.lock().status.get("latest").cloned().unwrap_or(Value::Null), ctx.with_core(|w| w.now_ms())?);
+    // The version of the signed manifest, not the status's text, is what is installed and what the note says.
+    let latest = found.version.clone();
+    let now = ctx.with_core(|w| w.now_ms())?;
     let pending = st.dir().join("pending.json");
-    write_private(&pending, json!({ "version": latest, "at": iso(now) }).to_string().as_bytes())
+    write_private(&pending, json!({ "version": &latest, "at": iso(now) }).to_string().as_bytes())
         .map_err(|_| error("update.start_failed", "The update could not be started: the note about it could not be written."))?;
     let started = check_file(st, file, kind, &found).and_then(|()| match kind {
-        Kind::Msi => start_helper(ctx, st, file, &found, latest.as_str().unwrap_or_default()),
+        Kind::Msi => start_helper(ctx, st, file, &found, &latest),
         _ => install_appimage(ctx.mcp()?.exec(), file),
     });
     if let Err(e) = started {
@@ -808,6 +884,9 @@ struct HelperJob<'a> {
     last_dir: &'a Path,
     msi: &'a Path,
     sha256: &'a str,
+    /// The signed manifest and its signature for the plan.
+    manifest: &'a str,
+    signature: &'a str,
     /// This program and its process id: the helper waits for the process to end, then starts the program again.
     exe: &'a Path,
     pid: u32,
@@ -872,6 +951,8 @@ fn run_helper(j: &HelperJob<'_>) -> Result<(), AppError> {
         args: Vec::new(),
         msi: &text_of(j.msi),
         sha256: j.sha256,
+        manifest: j.manifest,
+        signature: j.signature,
         log: &text_of(&log),
         result: &text_of(&result),
         updates_dir: &text_of(j.dir),
@@ -919,7 +1000,6 @@ fn run_helper(j: &HelperJob<'_>) -> Result<(), AppError> {
 
 fn start_helper(ctx: &JobCtx, st: &UpdateState, msi: &Path, found: &Found, to_version: &str) -> Result<(), AppError> {
     let mcp = ctx.mcp()?;
-    let sha256 = found.sha256.as_deref().ok_or_else(|| error("update.no_checksum", NO_CHECKSUM))?;
     let exe = std::env::current_exe()
         .map_err(|_| error("update.plan", "Finora’s program file was not found, so the update was not started. Finora was left open."))?;
     let language = pref_text(&st.data_dir, "language").unwrap_or_else(|| "en".into());
@@ -930,7 +1010,9 @@ fn start_helper(ctx: &JobCtx, st: &UpdateState, msi: &Path, found: &Found, to_ve
         dir: &st.dir(),
         last_dir: &st.last_dir(),
         msi,
-        sha256,
+        sha256: &found.sha256,
+        manifest: &found.manifest,
+        signature: &found.signature,
         exe: &exe,
         pid: std::process::id(),
         to_version,
@@ -1076,6 +1158,9 @@ mod tests {
         Rig { _root: root, dir, last, helper, exe, msi }
     }
 
+    const MANIFEST_TEXT: &str = "finora-update 1\nversion 0.31.0\n";
+    const SIGNATURE_TEXT: &str = "untrusted comment: x\nsignature line\ntrusted comment: y\nglobal line\n";
+
     fn job<'a>(r: &'a Rig, exec: &'a dyn Exec) -> HelperJob<'a> {
         HelperJob {
             exec,
@@ -1084,6 +1169,8 @@ mod tests {
             last_dir: &r.last,
             msi: &r.msi,
             sha256: "AB12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12",
+            manifest: MANIFEST_TEXT,
+            signature: SIGNATURE_TEXT,
             exe: &r.exe,
             pid: 4242,
             to_version: "0.31.0",
@@ -1136,8 +1223,10 @@ mod tests {
         let plan: Value = serde_json::from_slice(&std::fs::read(r.dir.join("apply.json")).unwrap()).unwrap();
         assert_eq!(
             (plan["v"].as_u64(), plan["pid"].as_u64(), plan["toVersion"].as_str(), plan["theme"].as_str()),
-            (Some(1), Some(4242), Some("0.31.0"), Some("dark"))
+            (Some(2), Some(4242), Some("0.31.0"), Some("dark"))
         );
+        // Plan v2 carries the exact manifest and signature text, for the helper to check against its own keys.
+        assert_eq!((plan["manifest"].as_str(), plan["signature"].as_str()), (Some(MANIFEST_TEXT), Some(SIGNATURE_TEXT)));
         assert_eq!(plan["msi"].as_str(), Some(r.msi.to_string_lossy().as_ref()));
         assert_eq!(plan["exe"].as_str(), Some(r.exe.to_string_lossy().as_ref()));
         assert_eq!(plan["sha256"].as_str(), Some("ab12".repeat(16).as_str()));
@@ -1341,7 +1430,7 @@ mod tests {
     }
 
     fn state(dir: &Path) -> (UpdateState, Inner) {
-        let st = UpdateState::new(dir.to_path_buf(), "0.30.0");
+        let st = UpdateState::new(dir.to_path_buf(), "0.30.0", None);
         let inner = Inner { status: initial_status("0.30.0", true), ..Inner::default() };
         (st, inner)
     }
@@ -1392,7 +1481,7 @@ mod tests {
         // The new version runs: the folder goes (the note last).
         std::fs::remove_dir_all(&kept).unwrap();
         let mut g = Inner { status: initial_status("0.31.0", true), ..Inner::default() };
-        let st = UpdateState::new(root.path().to_path_buf(), "0.31.0");
+        let st = UpdateState::new(root.path().to_path_buf(), "0.31.0", None);
         after_restart(&st, &mut g, now);
         assert!(!updates.exists());
         // ... but the logs of the update that went in outlive the clean-up.

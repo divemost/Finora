@@ -16,6 +16,12 @@ on:
       - 'src/core/**'
       - 'src/shared/**'
       - 'src/main/**'
+      - 'tools/finora-mcp/updsig/**'
+      - 'tools/finora-mcp/cmd/**'
+      - 'scripts/release-*.sh'
+      - 'scripts/check-workflows.*'
+      - 'scripts/vendor/**'
+      - '.github/workflows/*.yml'
       - 'package-lock.json'
       - '.github/workflows/rust-ci.yml'
   pull_request:
@@ -25,6 +31,12 @@ on:
       - 'src/core/**'
       - 'src/shared/**'
       - 'src/main/**'
+      - 'tools/finora-mcp/updsig/**'
+      - 'tools/finora-mcp/cmd/**'
+      - 'scripts/release-*.sh'
+      - 'scripts/check-workflows.*'
+      - 'scripts/vendor/**'
+      - '.github/workflows/*.yml'
       - 'package-lock.json'
       - '.github/workflows/rust-ci.yml'
   workflow_dispatch:
@@ -241,3 +253,27 @@ jobs:
         run: cargo install cargo-deny --version "$CARGO_DENY_VERSION" --locked
       - name: cargo deny check
         run: cargo deny --manifest-path rust/Cargo.toml check -W unmaintained
+
+  # The release machinery without any secret: the policy of the workflow files, the end-to-end test of the signing checks with
+  # throwaway keys (scripts/release-e2e.sh) and actionlint (pinned image) on the release workflow. Runs on pull requests, where no
+  # signing key exists.
+  release-checks:
+    name: release workflow checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/finora-mcp/go.mod
+          cache: false
+      - name: Workflow policy (PyYAML from the hash-pinned archive in scripts/vendor)
+        run: scripts/check-workflows.sh
+      - name: actionlint (release workflow)
+        run: docker run --rm -v "$PWD:/repo" -w /repo "$ACTIONLINT_IMAGE" -color=false .github/workflows/release.yml
+      - name: Release end-to-end test (throwaway keys)
+        run: scripts/release-e2e.sh

@@ -1,6 +1,7 @@
 //! The plan the Windows update helper reads (`finora-mcp --apply-update apply.json`; `buildUpdatePlan` of src/core/update.ts).
 //! The helper checks the same again; here a bad plan is caught before Finora closes.
 use crate::release::safe_asset_name;
+use crate::signature::{MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -41,6 +42,10 @@ pub struct UpdatePlan {
     pub to_version: String,
     pub theme: String,
     pub texts: PlanTexts,
+    /// The release's signed manifest (the exact text of `finora-update.txt`) and its minisign signature: the helper checks both
+    /// against its own built-in keys before it does anything (`validatePlan` in tools/finora-mcp/apply.go).
+    pub manifest: String,
+    pub signature: String,
     /// The public code (`AREA-NNN`) of each outcome in `WINDOW_OUTCOMES`, for the last line of the helper's window.
     pub codes: BTreeMap<String, String>,
 }
@@ -56,6 +61,8 @@ pub struct PlanInput<'a> {
     /// The folder that holds the downloaded file, the log and the result.
     pub updates_dir: &'a str,
     pub to_version: &'a str,
+    pub manifest: &'a str,
+    pub signature: &'a str,
     /// "light" or "dark".
     pub theme: &'a str,
     pub texts: PlanTexts,
@@ -127,6 +134,9 @@ pub fn build_update_plan(i: PlanInput<'_>) -> Result<UpdatePlan, String> {
     if i.sha256.len() != 64 || !i.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("The update checksum is not a SHA-256.".into());
     }
+    if i.manifest.is_empty() || i.manifest.len() > MAX_MANIFEST_BYTES || i.signature.is_empty() || i.signature.len() > MAX_SIGNATURE_BYTES {
+        return Err("The update plan has no usable signed manifest.".into());
+    }
     for f in [i.msi, i.log, i.result] {
         if !inside_folder(i.updates_dir, f, i.windows) {
             return Err("An update path is outside the updates folder.".into());
@@ -140,7 +150,7 @@ pub fn build_update_plan(i: PlanInput<'_>) -> Result<UpdatePlan, String> {
         return Err("The update plan has start arguments, which the installed Finora does not use. Finora was left open.".into());
     }
     Ok(UpdatePlan {
-        v: 1,
+        v: 2,
         pid: i.pid,
         exe: i.exe.to_owned(),
         args: i.args,
@@ -151,6 +161,8 @@ pub fn build_update_plan(i: PlanInput<'_>) -> Result<UpdatePlan, String> {
         to_version: i.to_version.to_owned(),
         theme: i.theme.to_owned(),
         texts: i.texts,
+        manifest: i.manifest.to_owned(),
+        signature: i.signature.to_owned(),
         codes: i.codes,
     })
 }
@@ -213,6 +225,8 @@ mod tests {
             result: &result,
             updates_dir: WIN_DIR,
             to_version: "0.30.0",
+            manifest: "finora-update 1\n",
+            signature: "signature\n",
             theme: "dark",
             texts: texts(),
             codes: BTreeMap::from([("busy".to_owned(), "UPD-019".to_owned())]),
@@ -231,7 +245,9 @@ mod tests {
         let plan = win(&format!("{WIN_DIR}\\Finora-0.30.0-win-x64.msi")).unwrap();
         assert_eq!(plan.sha256, "ab12".repeat(16));
         let json = serde_json::to_value(&plan).unwrap();
-        assert_eq!(json["v"], 1);
+        assert_eq!(json["v"], 2);
+        assert_eq!(json["manifest"], "finora-update 1\n");
+        assert_eq!(json["signature"], "signature\n");
         assert_eq!(json["toVersion"], "0.30.0");
         assert_eq!(json["texts"]["notClosed"], "n");
         assert_eq!(json["texts"]["failedNext"], "fn {{code}}");
@@ -268,6 +284,30 @@ mod tests {
         assert!(plan(&msi, WIN_EXE, "abc", &[]).unwrap_err().contains("not a SHA-256"));
         assert!(plan(&msi, "C:\\x\\electron.exe", SUM, &[]).unwrap_err().contains("development run"));
         assert!(plan(&msi, WIN_EXE, SUM, &["--x"]).unwrap_err().contains("start arguments"));
+        let (log, result) = (format!("{WIN_DIR}\\install.log"), format!("{WIN_DIR}\\result.json"));
+        for (manifest, signature) in
+            [("", "s"), ("m", ""), (&"m".repeat(MAX_MANIFEST_BYTES + 1)[..], "s"), ("m", &"s".repeat(MAX_SIGNATURE_BYTES + 1)[..])]
+        {
+            let e = build_update_plan(PlanInput {
+                pid: 42,
+                exe: WIN_EXE,
+                args: Vec::new(),
+                msi: &msi,
+                sha256: SUM,
+                log: &log,
+                result: &result,
+                updates_dir: WIN_DIR,
+                to_version: "0.30.0",
+                manifest,
+                signature,
+                theme: "dark",
+                texts: texts(),
+                codes: BTreeMap::new(),
+                windows: true,
+            })
+            .unwrap_err();
+            assert!(e.contains("signed manifest"), "{e}");
+        }
     }
 
     #[test]
@@ -283,6 +323,8 @@ mod tests {
                 result: "/data/Finora/updates/r",
                 updates_dir: "/data/Finora/updates",
                 to_version: "1",
+                manifest: "m",
+                signature: "s",
                 theme: "light",
                 texts: texts(),
                 codes: BTreeMap::new(),

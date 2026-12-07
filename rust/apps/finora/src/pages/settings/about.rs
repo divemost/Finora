@@ -307,9 +307,17 @@ mod tests {
         crate::testkit::run(|| {
             let api = "https://api.github.com/repos/divemost/Finora/releases/latest";
             // The file of every platform and architecture: the page offers the one of the machine the test runs on.
-            let assets: Vec<Value> = ["Finora-0.31.0-win-x64.msi", "Finora-0.31.0-win-arm64.msi", "Finora-0.31.0-mac-x64.dmg",
-                "Finora-0.31.0-mac-arm64.dmg", "Finora-0.31.0-x86_64.AppImage", "Finora-0.31.0-arm64.AppImage",
-                "finora_0.31.0_amd64.deb", "finora_0.31.0_arm64.deb"]
+            let names = [
+                "Finora-0.31.0-win-x64.msi",
+                "Finora-0.31.0-win-arm64.msi",
+                "Finora-0.31.0-mac-x64.dmg",
+                "Finora-0.31.0-mac-arm64.dmg",
+                "Finora-0.31.0-x86_64.AppImage",
+                "Finora-0.31.0-arm64.AppImage",
+                "finora_0.31.0_amd64.deb",
+                "finora_0.31.0_arm64.deb",
+            ];
+            let assets: Vec<Value> = names
             .iter()
             .map(|name| json!({ "name": name, "size": 5_000_000, "browser_download_url": format!("https://github.com/divemost/Finora/releases/download/v0.31.0/{name}") }))
             .collect();
@@ -317,7 +325,31 @@ mod tests {
                 "tag_name": "v0.31.0", "html_url": "https://github.com/divemost/Finora/releases/tag/v0.31.0", "body": "", "draft": false,
                 "prerelease": false, "assets": assets
             });
-            let h = Harness::new(vec![Recorded::new(api, 503, ""), Recorded::new(api, 200, &release.to_string())], "light", "en");
+            // The release's signed manifest (TEST-ONLY key), which the check reads before it offers anything.
+            let base = "https://github.com/divemost/Finora/releases/download/v0.31.0";
+            // It lists the file of every platform, so the page offers a download on whichever machine the test runs.
+            let lines: String = names.iter().map(|name| format!("file {} 5000000 {name}\n", "ab".repeat(32))).collect();
+            let manifest = format!("finora-update 1\nversion 0.31.0\n{lines}");
+            let key = kb_update::signing::PrivateKey::test_only();
+            let signature = String::from_utf8(key.sign_manifest(manifest.as_bytes()).unwrap()).unwrap();
+            let mut release = release;
+            for file in ["finora-update.txt", "finora-update.txt.minisig"] {
+                release["assets"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({ "name": file, "size": 1, "browser_download_url": format!("{base}/{file}") }));
+            }
+            let h = Harness::with_update_keys(
+                vec![
+                    Recorded::new(api, 503, ""),
+                    Recorded::new(api, 200, &release.to_string()),
+                    Recorded::new(&format!("{base}/finora-update.txt"), 200, &manifest),
+                    Recorded::new(&format!("{base}/finora-update.txt.minisig"), 200, &signature),
+                ],
+                "light",
+                "en",
+                Some(vec![key.public()]),
+            );
             h.ui.global::<crate::ShellState>().set_page("settings".into());
             crate::pages::show(&h.ctl, &h.ui, "settings");
             let st = h.ui.global::<AboutState>();

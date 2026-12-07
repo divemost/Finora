@@ -488,6 +488,7 @@ fn run_in(dir: &Path, original: &Value, clock_ms: i64, languages: Vec<String>) -
             fake_http.clone(),
             mcp,
             backup_zone()?,
+            None,
         )?;
         Backend::Service { service: Box::new(service), http: fake_http, exec: fake_exec.clone(), clock }
     } else {

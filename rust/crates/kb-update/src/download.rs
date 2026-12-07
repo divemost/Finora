@@ -9,8 +9,6 @@ use std::path::{Path, PathBuf};
 
 /// The most a release file may be. The installers are about a tenth of this.
 pub const MAX_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
-/// The most a SHA256SUMS file may be.
-pub const MAX_SUMS_BYTES: usize = 1024 * 1024;
 
 /// A piece of the file as the source got it.
 pub struct Chunk {

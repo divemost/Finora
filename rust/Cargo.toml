@@ -21,6 +21,8 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 hex = "0.4"
+# Ed25519 checking of update manifests (kb-update). Already in the lock file through rustls; no default features, so no extra code.
+ring = { version = "0.17", default-features = false }
 cc = "1"
 hkdf = "0.12"
 hmac = "0.12"

@@ -2,6 +2,7 @@
 //! restart, the messages for an update that did not go in, and waiting for the Windows helper to say it has started.
 use crate::download::DownloadError;
 use crate::release::newer;
+use crate::signature::SignatureError;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -139,6 +140,29 @@ pub fn check_failed() -> UpdateFailure {
 /// GitHub answered the look for updates with this status.
 pub fn http_failure(status: u16) -> UpdateFailure {
     failure("update.http", &[("status", status.to_string())], format!("GitHub answered {status}."))
+}
+
+/// The release's files could not be trusted, so nothing of it is offered. None of the three points people to the releases page:
+/// the person is told that nothing was downloaded or changed and to try later. The English text is for the log and names what
+/// was wrong; the person sees the text of the code.
+pub fn signature_failure(e: &SignatureError) -> UpdateFailure {
+    match e {
+        SignatureError::Missing => failure(
+            "update.signature_missing",
+            &[],
+            "The release has no signed update manifest or no signature for it, so Finora won’t offer it.",
+        ),
+        SignatureError::Invalid(why) => failure(
+            "update.signature_invalid",
+            &[],
+            format!("The release’s signed update manifest could not be verified ({why}), so Finora won’t offer it. Try again later."),
+        ),
+        SignatureError::Mismatch(why) => failure(
+            "update.signature_mismatch",
+            &[],
+            format!("The release’s signed update manifest does not match this release ({why}), so Finora won’t offer it. Try again later."),
+        ),
+    }
 }
 
 /// Why a download ended: `None` when the person stopped it.
@@ -379,6 +403,19 @@ mod tests {
         }
         // Stopped by the person: no error.
         assert_eq!(download_failure(DownloadError::Cancelled), None);
+    }
+
+    #[test]
+    fn a_release_that_cannot_be_trusted_has_its_own_codes() {
+        let missing = signature_failure(&SignatureError::Missing);
+        assert_eq!(missing.code, "update.signature_missing");
+        assert!(missing.message.contains("no signed update manifest"));
+        let invalid = signature_failure(&SignatureError::Invalid("bad signature".into()));
+        assert_eq!(invalid.code, "update.signature_invalid");
+        assert!(invalid.message.contains("bad signature") && !invalid.message.contains("release page"));
+        let mismatch = signature_failure(&SignatureError::Mismatch("another version".into()));
+        assert_eq!(mismatch.code, "update.signature_mismatch");
+        assert!(mismatch.message.contains("another version") && !mismatch.message.contains("release page"));
     }
 
     #[test]

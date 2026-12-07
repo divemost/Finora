@@ -61,10 +61,22 @@ pub(crate) struct Harness {
 
 impl Harness {
     pub fn new(answers: Vec<Recorded>, theme: &str, lang: &str) -> Self {
+        Self::with_update_keys(answers, theme, lang, None)
+    }
+
+    /// `new`, with these keys trusted for the signatures of update manifests instead of the built-in ones.
+    pub fn with_update_keys(answers: Vec<Recorded>, theme: &str, lang: &str, update_keys: Option<Vec<kb_update::Key>>) -> Self {
         let dir = tempfile::tempdir().expect("folder");
         let http = Arc::new(FakeHttp::new(answers));
         let service: Arc<dyn AppService> = Arc::new(
-            CoreService::scenario(dir.path().join("data"), 1_794_650_400_000, Arc::new(NoDesktop), http.clone()).expect("service"),
+            CoreService::scenario_with_update_keys(
+                dir.path().join("data"),
+                1_794_650_400_000,
+                Arc::new(NoDesktop),
+                http.clone(),
+                update_keys,
+            )
+            .expect("service"),
         );
         let window = crate::testkit::window();
         let ui = App::new().expect("ui");
