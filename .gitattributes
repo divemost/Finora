@@ -2,3 +2,6 @@
 *.go text eol=lf
 go.mod text eol=lf
 go.sum text eol=lf
+# The signature fixtures and the key list are compared byte for byte and the signature parser refuses CRLF, so they stay LF on Windows too.
+tools/finora-mcp/updsig/testdata/* text eol=lf
+tools/finora-mcp/updsig/keys.txt text eol=lf

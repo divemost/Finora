@@ -599,7 +599,7 @@ fn without_trusted_keys_nothing_verifies() {
 fn a_genuine_manifest_that_is_not_about_this_release_is_refused() {
     // A fake tag that carries a genuine older manifest.
     let mut g = Github::new("linux", b"x");
-    g.publish(&manifest_text("0.30.0", &[(deb(), b"x"), (DEB_ARM, b"x")]));
+    g.publish(&manifest_text("0.30.0", &[(DEB, b"x"), (DEB_ARM, b"x")]));
     assert_refused(&rig_with("linux", false, g, Vec::new()), "update.signature_mismatch");
     // Genuine files of another release: the manifest does not list this one's installer.
     let mut g = Github::new("linux", b"x");
