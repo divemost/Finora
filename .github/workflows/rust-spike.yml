@@ -97,7 +97,7 @@ jobs:
       # Node: the db spike builds sqlite3mc from the amalgamation inside better-sqlite3-multiple-ciphers, and its cross-open
       # test and the PDF corpus use the app's own code. Scripts are skipped (no Electron download); the package ships
       # prebuilt binaries for all six targets, so nothing is compiled.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm

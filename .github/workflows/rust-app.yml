@@ -151,7 +151,7 @@ jobs:
 
       # The update and MCP helper (tools/finora-mcp, Go): tested, then built for this target. Windows needs it to install an
       # update, so the job fails when it does not build or its tests fail, and the Stage step below fails without it.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/finora-mcp/go.mod
           cache: false
